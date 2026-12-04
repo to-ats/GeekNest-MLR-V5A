@@ -49,5 +49,17 @@ replacement = """static void key_input(uint32_t now) {
   }
 }"""
 text = text[:start] + replacement + text[end:]
+# Keep the advertised SW range inside the SI4732-A10's documented 2.3–26.1 MHz range.
+# The V5A front end provides the RF path; it does not extend the SI4732's SW tuning limits.
+model = upstream / "src" / "radio" / "model.c"
+model_text = model.read_text()
+old_band = '{"SW", 1711000, 30000000, 7100000, false, true, false, true}'
+new_band = '{"SW", 2300000, 26100000, 7100000, false, true, false, true}'
+if old_band in model_text:
+    model_text = model_text.replace(old_band, new_band, 1)
+elif new_band not in model_text:
+    raise SystemExit("Could not locate expected SW band definition; refusing unsafe patch")
+model.write_text(model_text)
+
 receiver.write_text(text)
-print("MLR channel banks overlaid: side keys B/C select banks on BAND focus and channels on FREQUENCY focus.")
+print("MLR overlay applied: fixed banks plus SI4732-safe SW limits (2.3–26.1 MHz).")
