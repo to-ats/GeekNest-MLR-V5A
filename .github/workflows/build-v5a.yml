@@ -1,4 +1,4 @@
-name: Build GeekNest V5A firmware
+name: Build and publish GeekNest V5A firmware
 
 on:
   push:
@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-v5a:
@@ -31,19 +31,37 @@ jobs:
       - name: Install PlatformIO
         run: python -m pip install platformio==6.1.18
 
-      - name: Apply MLR channel-bank customization
+      - name: Apply MLR V5A customization
         run: python tools/apply_mlr.py
 
       - name: Run source tests
         run: make -C upstream test
 
-      - name: Build and package GeekNest V5A only
+      - name: Build and package GeekNest V5A
         run: make -C upstream package BOARDS=v5a PYTHON=python OUTPUT=dist ALLOW_DIRTY=1
 
-      - name: Upload firmware and installation files
+      - name: Verify firmware image and flash layout
+        run: python tools/verify_v5a_package.py
+
+      - name: Upload workflow artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: GeekNest-V5A-MLR-${{ github.sha }}
           path: upstream/dist/*
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 90
+
+      - name: Publish downloadable GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v5a-${{ github.run_number }}-${{ github.run_attempt }}"
+          gh release create "$TAG" \
+            upstream/dist/geeknest-v5a-firmware.bin \
+            upstream/dist/geeknest-v5a-full.bin \
+            upstream/dist/geeknest-v5a-install.zip \
+            upstream/dist/geeknest-v5a-build-info.json \
+            upstream/dist/geeknest-v5a-sha256sums.txt \
+            --title "GeekNest V5A MLR - build ${{ github.run_number }}" \
+            --notes "Build automatica GeekNest V5A. Il file geeknest-v5a-firmware.bin è l'immagine applicativa da scrivere a 0x10000. Il file geeknest-v5a-full.bin è un'immagine completa da 4 MiB e cancella le impostazioni/dati. Usare esclusivamente su GeekNest V5A ESP32 classico da 4 MiB. Integrità e layout verificati automaticamente; il funzionamento sulla radio fisica non è certificato finché non viene provato sull'hardware." \
+            --latest
