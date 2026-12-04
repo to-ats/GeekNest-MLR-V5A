@@ -11,8 +11,8 @@ int main(void) {
   assert(near(lat, 45.5, 1e-9));
   assert(near(lon, 9.0, 1e-9));
   assert(mlr_maidenhead_to_latlon("jn45ab", &lat, &lon));
-  assert(near(lat, 45.5208333333, 1e-8));
-  assert(near(lon, 9.0416666667, 1e-8));
+  assert(near(lat, 45.0625, 1e-8));
+  assert(near(lon, 8.0416666667, 1e-8));
   assert(mlr_maidenhead_to_latlon("JN45AB12", &lat, &lon));
   assert(mlr_dx_distance_bearing(0, 0, 0, 1, &km, &az));
   assert(near(km, 111.195, 0.02));
