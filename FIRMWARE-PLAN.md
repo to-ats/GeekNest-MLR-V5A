@@ -6,7 +6,7 @@ Il firmware deve privilegiare il ricevitore, mantenendo la base TinyRadio V5A, i
 
 ### Requisiti funzionali
 
-1. **HF:** sintonia continua e libera su tutta la gamma HF prevista dal progetto, fino a 30 MHz, senza obbligo di selezionare canali preimpostati. La copertura effettiva deve rispettare i limiti reali del front-end e del SI4732; non dichiarare copertura fuori dalle specifiche verificate.
+1. **HF:** sintonia continua e libera su tutta la gamma HF prevista dal progetto, fino al limite effettivo del SI4732-A10 (2,3–26,1 MHz), senza obbligo di selezionare canali preimpostati. Il limite hardware documentato del SI4732-A10 in SW è 2,3–26,1 MHz. Il desiderio di arrivare a 30 MHz viene mantenuto come obiettivo, ma non è tecnicamente ottenibile con la sola catena SI4732 documentata.
 2. **FM broadcasting:** ricezione delle normali stazioni FM con sintonia libera.
 3. **Air Band:** ricezione AM della banda aeronautica 118–137 MHz tramite la catena hardware V5A con SA602 e Si5351, se confermata dalla configurazione del firmware.
 4. **Banchi fissi:** scorciatoie preimpostate per broadcasting MW/SW e bande radioamatoriali HF. Sono facoltative: non sostituiscono la sintonia continua e non devono essere memorie personalizzabili dall'utente.
@@ -24,7 +24,7 @@ Internet Radio, streaming web e televisione via Internet sono esclusi per rispar
 - Nessun flash automatico.
 
 ### Fase 2 – sintonia e bande (priorità)
-- Verificare e preservare la sintonia libera HF fino a 30 MHz nei limiti hardware.
+- Verificare e preservare la sintonia libera HF 2,3–26,1 MHz, limite documentato del SI4732-A10.
 - Verificare FM broadcasting e Air Band AM 118–137 MHz sulla V5A.
 - Non sostituire i normali controlli di sintonia con una navigazione obbligatoria tra memorie.
 - Mantenere corretti i modi AM/USB/LSB/FM secondo la banda e il firmware.
@@ -41,7 +41,7 @@ Internet Radio, streaming web e televisione via Internet sono esclusi per rispar
 
 ## Limiti hardware
 
-Il SI4732 non offre copertura continua universale da 100 kHz a 50 MHz: i limiti dipendono dal chip, dal front-end e dalla configurazione. La V5A documenta AIR 118–137 MHz con mixer SA602 e Si5351. La copertura effettiva HF fino a 30 MHz e la ricezione Air AM devono essere verificate sulla configurazione V5A concreta. NFM 70–80 MHz non è inclusa nei requisiti.
+Il SI4732 non offre copertura continua universale da 100 kHz a 50 MHz: i limiti dipendono dal chip, dal front-end e dalla configurazione. La V5A documenta AIR 118–137 MHz con mixer SA602 e Si5351. La copertura effettiva HF fino al limite effettivo del SI4732-A10 (2,3–26,1 MHz) e la ricezione Air AM devono essere verificate sulla configurazione V5A concreta. NFM 70–80 MHz non è inclusa nei requisiti.
 
 ## Sicurezza
 
