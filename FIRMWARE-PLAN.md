@@ -16,7 +16,7 @@ Firmware radio-first per GeekNest V5A, basato sulla piattaforma ESP32 della V5A 
 ## Modi digitali: requisito prioritario
 
 Non dichiarare il progetto completo e non distribuire un firmware finale finché non esiste una schermata digitale concreta e testata. Ordine di lavoro:
-1. Percorso audio stabile dal ricevitore all'ESP32-S3 e misurazione di CPU/RAM.
+1. Percorso audio stabile dal ricevitore all'ESP32 classico della V5A e misurazione di CPU/RAM.
 2. Orologio UTC preciso tramite NTP quando è disponibile Wi-Fi/Internet; prevedere mantenimento/avviso quando offline.
 3. Decodifica e visualizzazione FT8/FT4 come prima priorità, solo se le risorse reali lo consentono; altrimenti trasferimento audio/dati a un dispositivo esterno senza fingere una decodifica locale.
 4. Valutare successivamente CW, RTTY, PSK31, WSPR e NAVTEX, un decoder alla volta.
@@ -90,14 +90,14 @@ Tenere separati stato, impostazioni e schermate dei seguenti moduli:
 
 ### Ordine di porting e prove
 
-- **D1 – inventario hardware/audio**: confermare modello ESP32, flash/PSRAM, display, codec/uscita audio e percorso audio realmente acquisibile sulla V5A. Misurare RAM e CPU libere.
+- **D1 – inventario hardware/audio**: confermare ESP32 classico, flash e assenza di PSRAM abilitata, display e ADC audio su GPIO34. Misurare RAM e CPU libere; creare un test di acquisizione continua a 16 kHz con contatore di overrun e verifica della qualità del campione.
 - **D2 – servizi di base**: NTP UTC, stato Wi-Fi e QTH configurabile manualmente con locator Maidenhead; nessun geolocalizzatore automatico obbligatorio.
-- **D3 – primo decoder**: prova FT8 su campioni audio noti, quindi ingresso audio dal ricevitore. Confrontare messaggi, frequenza e timestamp con un decoder di riferimento.
+- **D3 – primo decoder**: prova FT8 su campioni audio noti, quindi flusso ADC continuo dal ricevitore. Valutare resampling 16 kHz → 12 kHz se richiesto dal decoder scelto. Confrontare messaggi, frequenza e timestamp con un decoder di riferimento.
 - **D4 – dati DX**: calcolo Maidenhead/distanza/azimut e mappa; aggiungere lookup nominativo/paese solo con sorgenti attendibili e indicazione offline/online.
 - **D5 – propagazione e meteo**: pannelli separati, cache e timeout di rete; radio e sintonia devono continuare a funzionare senza Wi-Fi.
 - **D6 – altri modi**: CW, RTTY, PSK31, WSPR, NAVTEX e altri, uno alla volta dopo test del decoder.
 
-Non iniziare un porting di decoder finché non è chiarito se la V5A espone l'audio digitale del SI4732 o solo un segnale analogico accessibile. L'uscita audio verso l'amplificatore non equivale automaticamente a un ingresso audio campionabile dall'ESP32. Se manca un percorso hardware di acquisizione, si valuta un collegamento esterno senza modifiche rischiose alla scheda.
+Il percorso hardware è già individuato nel codice V5A: l'uscita analogica sinistra del SI4732 arriva a GPIO34 / ADC1_CH6; il firmware acquisisce blocchi a 16 kHz per lo spettro. Questo è un ingresso analogico campionabile, non un'uscita digitale I2S del SI4732. Prima di un decoder occorre sostituire la lettura sporadica usata dallo spettro con un'acquisizione continua a DMA e un buffer circolare senza perdita di campioni, condiviso in modo controllato con lo spettro. Il progetto V5A usa ESP32 classico e non abilita PSRAM: misurare memoria e carico CPU prima di tentare FT8 locale.
 
 ### Regole di sicurezza e dichiarazioni
 
