@@ -2,45 +2,34 @@
 
 Aggiornato il 4 dicembre 2026.
 
-## Requisiti confermati
+## Requisiti definitivi
 
-- Sintonia libera e continua in HF 2,3–26,1 MHz, limite documentato del SI4732-A10.
+- HF con sintonia libera: 2,3–26,1 MHz, limite SI4732-A10.
 - FM broadcasting con sintonia libera.
-- Air Band in AM 118–137 MHz tramite la catena V5A SA602/Si5351, da verificare sulla radio.
-- Banchi fissi di frequenze broadcasting e radioamatoriali come scorciatoie facoltative.
-- Nessuna memoria utente personalizzabile.
-- Nessuna Internet Radio, streaming web o TV via Internet.
-- Modi digitali solo in una fase successiva, dopo verifica di CPU, RAM e percorso audio.
+- Air Band AM 118–137 MHz tramite catena V5A SA602/Si5351, ancora da verificare sulla radio concreta.
+- Banchi fissi Broadcasting e Radioamatori, opzionali; nessuna memoria utente.
+- Display a colori e analizzatore di spettro audio.
+- Esclusi Internet Radio, streaming web e TV.
+- Modi digitali prioritari: FT8/FT4; poi CW, RTTY, PSK31, WSPR e NAVTEX se sostenibili.
 
-## Modifica MLR già inserita
+## Schermata digitale richiesta
 
-È stato aggiunto un primo modulo di banchi canali preimpostati:
-- Broadcasting: onde medie e frequenze di radiodiffusione in onde corte.
-- Radioamatori: canali indicativi 80, 40, 20, 17, 15 e 10 metri con LSB/USB.
-- La navigazione attuale usa i tasti laterali per banco e canale.
+Prima di definire il progetto completo deve essere implementata e testata una schermata che mostri, per ogni stazione realmente decodificata: nominativo, messaggio, paese/entità DXCC, locator Maidenhead, frequenza/banda, modo, SNR, UTC, distanza in km e azimut dal QTH. Nome operatore solo se ottenuto da lookup affidabile. QTH impostabile tramite locator inserito dall'utente. Mappa stazioni e linea giorno/notte desiderate se le risorse grafiche lo consentono.
 
-Questa prima implementazione non è ancora sufficiente a dimostrare che la sintonia libera HF, FM e Air Band siano preservate. In particolare, la sostituzione della gestione dei tasti in receiver.c deve essere riesaminata per non compromettere i controlli originali e l'accesso libero a tutte le bande.
+NTP via Internet deve fornire UTC preciso quando il Wi-Fi è disponibile. Internet non va usato per streaming radio. Se la decodifica FT8/FT4 locale non è sostenibile, valutare un percorso audio/dati verso un dispositivo esterno; non simulare la decodifica.
 
-## Verifica build
+## Stato del codice e build
 
-La build personalizzata MLR è riuscita su GitHub Actions:
-- Run: https://github.com/to-ats/GeekNest-MLR-V5A/actions/runs/47310792967
-- Commit: 74386cf7f1a27c9ffdff2eda4cdc4886dc43cfbb
-- Artifact: GeekNest-V5A-MLR-74386cf7f1a27c9ffdff2eda4cdc4886dc43cfbb
+È presente un primo modulo di banchi fissi Broadcasting e Radioamatori. La gestione dei tasti in receiver.c sostituisce parte del comportamento originale e richiede revisione: non è ancora provato che encoder, sintonia libera e volume restino corretti.
 
-La build riuscita dimostra che il codice attualmente integrato compila e viene impacchettato. Non dimostra ancora il corretto funzionamento della sintonia libera, della FM, della Air Band o dei controlli sulla radio reale. Il BIN non va considerato definitivo prima della revisione e dei test funzionali.
+La precedente build MLR run 47310792967 era riuscita, ma non dimostra il funzionamento hardware. La successiva run 47313460872 è fallita nei test sorgente; il packaging è stato saltato. È stata corretta la patch automatica dei test per allineare i limiti a 26,1 MHz e avviata una nuova build.
 
-## Prossimi passi
+## Criteri prima dell'installazione
 
-1. Ispezionare e correggere l'integrazione dei tasti per preservare encoder, sintonia libera e selezione delle bande.
-2. Verificare le bande e i limiti di sintonia realmente supportati dalla V5A.
-3. Aggiungere/controllare i banchi fissi come scorciatoie non obbligatorie; rimosso il preset 28,4 MHz fuori dal limite SW documentato.
-4. Eseguire una nuova build e controllare artefatti e checksum.
-5. Solo dopo, preparare una prova prudente sulla radio, preceduta da backup completo della flash.
-6. Valutare i decoder digitali in base alle risorse effettivamente disponibili.
+1. Test sorgente superati e build/package completati.
+2. Revisione dei controlli per preservare sintonia libera e comportamento originale.
+3. Verifica documentale delle bande V5A e prova hardware prudente.
+4. Implementazione e test della schermata digitale/UTC/QTH prima di chiamare il progetto completo.
+5. Backup completo e verificato della flash originale da 4 MiB prima di qualsiasi flash.
 
-## Limiti e sicurezza
-
-Il SI4732-A10 documenta SW 2,3–26,1 MHz, AM 520–1710 kHz e LW 153–279 kHz; non offre copertura continua universale 100 kHz–50 MHz. La copertura HF fino al limite effettivo del SI4732-A10 (2,3–26,1 MHz) deve essere verificata sulla specifica implementazione V5A; AIR 118–137 MHz utilizza la catena SA602/Si5351. NFM 70–80 MHz non è inclusa nei requisiti.
-
-Prima di qualsiasi prova fare e verificare un backup completo della flash originale. Per un aggiornamento applicativo non usare full.bin. La compilazione positiva non equivale a una verifica hardware.
+Non installare ancora alcun BIN: la decodifica FT8/FT4, NTP e mappa QTH non sono attualmente implementati e verificati.
