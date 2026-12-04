@@ -61,5 +61,16 @@ elif new_band not in model_text:
     raise SystemExit("Could not locate expected SW band definition; refusing unsafe patch")
 model.write_text(model_text)
 
+# Keep the native model test aligned with the SI4732-A10 SW upper limit.
+test_file = upstream / "test" / "native" / "model_test.c"
+test_text = test_file.read_text()
+old_expected = "assert(radio_model_frequency(&model) == 29999800);"
+new_expected = "assert(radio_model_frequency(&model) == 26099800);"
+if old_expected in test_text:
+    test_text = test_text.replace(old_expected, new_expected, 1)
+elif new_expected not in test_text:
+    raise SystemExit("Could not locate expected HF boundary assertion in model_test.c")
+test_file.write_text(test_text)
+
 receiver.write_text(text)
 print("MLR overlay applied: fixed banks plus SI4732-safe SW limits (2.3–26.1 MHz).")
