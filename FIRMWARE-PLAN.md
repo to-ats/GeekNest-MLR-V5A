@@ -90,7 +90,7 @@ Tenere separati stato, impostazioni e schermate dei seguenti moduli:
 
 ### Ordine di porting e prove
 
-- **D1 – inventario hardware/audio**: confermare ESP32 classico, flash e assenza di PSRAM abilitata, display e ADC audio su GPIO34. Misurare RAM e CPU libere; creare un test di acquisizione continua a 16 kHz con contatore di overrun e verifica della qualità del campione.
+- **D1 – inventario hardware/audio**: confermare ESP32 classico, flash e assenza di PSRAM abilitata, display e ADC audio su GPIO34. Misurare RAM e CPU libere; verificare la continuità dei blocchi I2S-DMA a 16 kHz, aggiungere contatore di overrun e valutare qualità/livello del segnale.
 - **D2 – servizi di base**: NTP UTC, stato Wi-Fi e QTH configurabile manualmente con locator Maidenhead; nessun geolocalizzatore automatico obbligatorio.
 - **D3 – primo decoder**: prova FT8 su campioni audio noti, quindi flusso ADC continuo dal ricevitore. Valutare resampling 16 kHz → 12 kHz se richiesto dal decoder scelto. Confrontare messaggi, frequenza e timestamp con un decoder di riferimento.
 - **D4 – dati DX**: calcolo Maidenhead/distanza/azimut e mappa; aggiungere lookup nominativo/paese solo con sorgenti attendibili e indicazione offline/online.
@@ -105,3 +105,14 @@ Il percorso hardware è già individuato nel codice V5A: l'uscita analogica sini
 - Ogni modulo digitale deve avere un test verificabile e dati reali; niente nominativi, distanze, propagazione o meteo inventati.
 - Il Wi-Fi serve a NTP, database, lookup, propagazione e meteo; niente Internet Radio, streaming o TV.
 - Nessun flash sulla radio reale prima di backup completo verificato e prova di compatibilità specifica V5A.
+
+
+### Modifiche hardware: approccio minimo e reversibile
+
+- **Prima prova senza saldature:** il SI4732 fornisce già l'audio analogico sinistro a GPIO34 / ADC1_CH6 e la V5A lo campiona con I2S0-DMA a 16 kHz. Non aggiungere componenti finché non abbiamo misurato livello, clipping, rumore e continuità dei campioni.
+- **Se l'audio è troppo basso/alto o distorto:** valutare un piccolo stadio buffer/partitore ad alta impedenza e condensatore di accoppiamento, dimensionato dopo misure con oscilloscopio o scheda audio; non collegare direttamente l'uscita amplificata dell'altoparlante al GPIO34.
+- **Se il decoder locale non ha risorse sufficienti:** predisporre un'uscita audio analogica a livello linea verso PC/telefono tramite buffer e attenuazione protetta. È una modifica separata e non deve caricare il nodo ADC esistente né alterare la ricezione.
+- **Memoria:** la scheda V5A ha PSRAM fisica, ma la configurazione firmware attuale la lascia disabilitata per la criticità del pin GPIO12/strap VDD_SDIO. Non abilitarla alla cieca; prima va risolta e testata la sequenza di alimentazione.
+- Nessuna modifica al SI4732, al front-end RF, alle piste RF o al firmware originale della radio durante la prima fase.
+
+La prima versione adattata include funzioni matematiche verificate per convertire locator Maidenhead (4/6/8 caratteri) in coordinate e calcolare distanza/azimut. Questo è il nucleo dati per la futura mappa DX, ma non costituisce ancora un decoder FT8 né una schermata digitale.
