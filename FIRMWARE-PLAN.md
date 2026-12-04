@@ -1,25 +1,45 @@
 # Piano tecnico MLR – GeekNest V5A
 
-## Fase 1 – baseline riproducibile
+## Stato verificato al 4 dicembre 2026
+
+- La pipeline di compilazione V5A e riuscita e ha prodotto un pacchetto baseline TinyRadio.
+- La baseline comprende gia display a colori con cinque temi, spettro audio, sintonia multibanda, memorie di sintonia per banda, RTC e sensore ambientale.
+- Non e ancora la versione MLR personalizzata.
+- La verifica tecnica dettagliata e in [MLR-IMPLEMENTATION-STATUS.md](MLR-IMPLEMENTATION-STATUS.md).
+
+## Fase 1 – baseline riproducibile (completata)
+
 - Sorgente TinyRadio upstream fissato al commit 21f9b52bfa57de85717beb8728c41059d63e1d4c.
-- Compilazione mirata per ESP32 classico della GeekNest V5A (ambiente PlatformIO v5a).
-- Test host e pacchetto installabile generati da GitHub Actions.
+- Compilazione mirata per ESP32 classico della GeekNest V5A.
+- Test host e pacchetto generati da GitHub Actions.
 - Nessun flash automatico e nessuna modifica alla radio.
 
-## Fase 2 – personalizzazione UI e funzioni
-- Conservare la UI e la logica SI4732 funzionanti come base.
-- Migliorare schermata multicolore e spettro audio senza aumentare inutilmente l'uso RAM.
-- Aggiungere banchi di memoria per broadcasting e frequenze radioamatoriali.
-- Separare in modo netto la modalità Internet Radio dalla ricezione SI4732.
-- Valutare meteo e propagazione come strumenti leggeri, con rete disponibile.
+## Fase 2 – personalizzazione MLR
 
-## Fase 3 – audio digitale
-La base TinyRadio non decodifica FT8, RTTY, PSK31, NAVTEX o altri modi digitali. Prima di implementare occorre verificare il punto di prelievo audio, la possibilità di campionamento continuo e la memoria/CPU realmente disponibili. Non promettere decodifica completa finché non è stata provata.
+1. Conservare UI, spettro e logica SI4732 funzionanti.
+2. Aggiungere banchi di canali nominati e separati: broadcasting, radioamatori e servizi. Ogni voce deve salvare frequenza e modo e rispettare i limiti reali del ricevitore.
+3. Integrare una schermata di navigazione semplice per selezionare ricevitore e banchi.
+4. Non modificare la gestione alimentazione, i pin o i driver del front-end senza test specifici sulla V5A.
+
+## Fase 3 – ricezione digitale
+
+- Verificare campionamento audio continuo e stabilita dei buffer.
+- Misurare risorse CPU/RAM disponibili sulla V5A.
+- Sviluppare e testare un decoder alla volta. FT8, RTTY, PSK31 e NAVTEX non sono presenti nella baseline e non vanno indicati come disponibili finche non sono integrati e verificati su segnali reali.
+
+## Fase 4 – Internet Radio e strumenti connessi
+
+- Internet Radio deve essere una modalita separata dal ricevitore SI4732.
+- La V5A documenta il percorso audio analogico SI4732 → amplificatore; non e ancora dimostrato un percorso ESP32 → amplificatore. Verificare schema e punti di collegamento prima di implementare lo streaming; potrebbe servire una piccola modifica hardware.
+- Meteo e propagazione saranno strumenti opzionali, attivi solo con rete disponibile.
 
 ## Limiti di frequenza
-Il SI4732 non copre in modo continuo 100 kHz–50 MHz. I limiti nominali documentati per il chip sono LW 153–279 kHz, MW 520–1710 kHz, SW 2.3–26.1 MHz e FM 64–108 MHz. La V5A aggiunge AIR 118–137 MHz tramite mixer SA602 e Si5351, non tramite una banda nativa SI4732. Ogni estensione deve essere qualificata come sperimentale e verificata sul banco.
+
+Il SI4732 non copre in modo continuo 100 kHz–50 MHz. AIR 118–137 MHz usa il mixer SA602 e il Si5351 della V5A. La modalita NFM e l'uso 70–80 MHz non sono ancora qualificati come funzioni operative.
 
 ## Sicurezza
-- Non installare il firmware sperimentale prima di avere un backup verificato della flash originale da 4 MiB.
+
+- Non installare la baseline come firmware MLR finale.
+- Prima di ogni prova verificare il backup completo della flash originale da 4 MiB.
 - Non usare l'immagine completa `full.bin` per un normale aggiornamento applicativo.
-- Preferire test su banco e verifica dei file/hash prima di qualsiasi scrittura sulla radio.
+- Preferire test su banco, controlli hash e verifica della build prima di qualsiasi scrittura sulla radio.
