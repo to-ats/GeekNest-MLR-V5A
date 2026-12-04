@@ -2,7 +2,7 @@
 
 ## Obiettivo
 
-Firmware radio-first per GeekNest V5A, basato su TinyRadio e SI4732-A10. Priorità a ricezione, sintonia libera, display a colori e successiva integrazione digitale.
+Firmware radio-first per GeekNest V5A, basato sulla piattaforma ESP32 della V5A e sul SI4732-A10. Priorità a ricezione, sintonia libera, display a colori e integrazione progressiva delle funzioni digitali ispirate a DIAMOND RADIO.
 
 ## Funzioni radio
 
@@ -66,3 +66,42 @@ Il profilo "segnale forte" non deve applicare automaticamente attenuazione in og
 - La selezione di un profilo deve aggiornare solo i parametri del modo corrente; la modifica successiva dell'utente resta attiva e salvata.
 - Evitare filtri troppo stretti per FT8/FT4: il preset USB da 3 kHz è il punto di partenza, non un decoder integrato.
 - Nessun comando di attenuatore RF esterno va mostrato finché non è verificato che la scheda V5A disponga di un attenuatore hardware controllabile.
+
+
+## Studio e porting delle funzioni DIAMOND RADIO
+
+DIAMOND RADIO è il riferimento funzionale per decodifica digitale, mappa FTx, gray-line, EiBi, propagazione, Wi-Fi/NTP e strumenti meteo. Non è però un firmware intercambiabile con quello V5A:
+
+- Il firmware DIAMOND ATS Mini è dichiarato per ATS Mini con ESP32-S3 e specifiche varianti di memoria/PSRAM. La GeekNest V5A usa una piattaforma ESP32 diversa, con propria mappatura di display, GPIO, audio e periferiche.
+- Il firmware DIAMOND ATS-25 è per una diversa scheda ESP32/Si4735 e display touch. Anche questo BIN non va scritto sulla V5A.
+- Il codice sorgente DIAMOND pubblicato nel repository ATS-25 non è disponibile integralmente (repository binario); quindi non si può copiare direttamente il decoder proprietario. Si possono studiare le funzioni documentate e integrare librerie/protocolli indipendenti compatibili con le licenze.
+- Vietato provare i BIN ATS Mini/ATS-25 sulla V5A. Il lavoro sarà un porting selettivo sulla base V5A già compilabile, non un flash incrociato.
+
+### Architettura modulare richiesta
+
+Tenere separati stato, impostazioni e schermate dei seguenti moduli:
+1. **RX analogico**: sintonia, bande, encoder, volume, memorie fisse e spettro audio esistenti.
+2. **RF**: BW, AGC/ATT e soft-mute per modo; profili rapidi modificabili, senza modificare i controlli originali.
+3. **DIGITAL**: ingresso audio, campionamento, decodificatori e log. FT8/FT4 è la prima prova; non mostrare decodifiche simulate. Se il budget CPU/RAM non basta, predisporre invio audio via USB/Wi-Fi a PC/telefono.
+4. **DX MAP**: QTH Maidenhead, locator delle stazioni realmente decodificate, distanza e azimut calcolati, mappa e gray-line solo quando i dati sono validi.
+5. **PROPAGATION**: NTP UTC, dati solari (SFI, Kp/Ap o indici effettivamente forniti dalla sorgente), condizioni per banda e fascia giorno/notte. Visualizzare fonte e ora dell'ultimo aggiornamento.
+6. **WEATHER**: meteo locale/area QTH via Wi-Fi, con temperatura, vento, pioggia e avvisi disponibili. Non deve interferire con la ricezione e deve funzionare come pagina opzionale.
+7. **DATABASE**: EiBi e tabelle frequenze come dati aggiornabili, mantenuti separati dal firmware applicativo quando possibile.
+
+### Ordine di porting e prove
+
+- **D1 – inventario hardware/audio**: confermare modello ESP32, flash/PSRAM, display, codec/uscita audio e percorso audio realmente acquisibile sulla V5A. Misurare RAM e CPU libere.
+- **D2 – servizi di base**: NTP UTC, stato Wi-Fi e QTH configurabile manualmente con locator Maidenhead; nessun geolocalizzatore automatico obbligatorio.
+- **D3 – primo decoder**: prova FT8 su campioni audio noti, quindi ingresso audio dal ricevitore. Confrontare messaggi, frequenza e timestamp con un decoder di riferimento.
+- **D4 – dati DX**: calcolo Maidenhead/distanza/azimut e mappa; aggiungere lookup nominativo/paese solo con sorgenti attendibili e indicazione offline/online.
+- **D5 – propagazione e meteo**: pannelli separati, cache e timeout di rete; radio e sintonia devono continuare a funzionare senza Wi-Fi.
+- **D6 – altri modi**: CW, RTTY, PSK31, WSPR, NAVTEX e altri, uno alla volta dopo test del decoder.
+
+Non iniziare un porting di decoder finché non è chiarito se la V5A espone l'audio digitale del SI4732 o solo un segnale analogico accessibile. L'uscita audio verso l'amplificatore non equivale automaticamente a un ingresso audio campionabile dall'ESP32. Se manca un percorso hardware di acquisizione, si valuta un collegamento esterno senza modifiche rischiose alla scheda.
+
+### Regole di sicurezza e dichiarazioni
+
+- I BIN DIAMOND per ATS Mini/ATS-25 non sono immagini di test per V5A.
+- Ogni modulo digitale deve avere un test verificabile e dati reali; niente nominativi, distanze, propagazione o meteo inventati.
+- Il Wi-Fi serve a NTP, database, lookup, propagazione e meteo; niente Internet Radio, streaming o TV.
+- Nessun flash sulla radio reale prima di backup completo verificato e prova di compatibilità specifica V5A.
