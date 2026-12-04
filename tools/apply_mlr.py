@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Apply only low-risk V5A analog-range customization to pinned TinyRadio."""
+"""Apply V5A band limits and portable MLR/DX helpers to pinned TinyRadio."""
 from pathlib import Path
 import shutil
 
@@ -12,6 +12,11 @@ app = upstream / "src" / "app"
 app.mkdir(parents=True, exist_ok=True)
 shutil.copy2(root / "mlr" / "mlr_channel_banks.h", app / "mlr_channel_banks.h")
 shutil.copy2(root / "mlr" / "mlr_channel_banks.c", app / "mlr_channel_banks.c")
+shutil.copy2(root / "mlr" / "mlr_dx.h", app / "mlr_dx.h")
+shutil.copy2(root / "mlr" / "mlr_dx.c", app / "mlr_dx.c")
+
+# Keep the portable DX math test in the pinned upstream test tree.
+shutil.copy2(root / "test" / "native" / "dx_test.c", upstream / "test" / "native" / "dx_test.c")
 
 # Restrict SW tuning to the SI4732-A10 documented range.
 model = upstream / "src" / "radio" / "model.c"
@@ -40,4 +45,4 @@ if ("radio_model_frequency(&model) == 29999800" in test_text or
     raise SystemExit("Unpatched legacy 30 MHz model expectation remains in native tests")
 test_file.write_text(test_text)
 
-print("MLR analog overlay applied: original controls preserved; SW range 2.3–26.1 MHz.")
+print("MLR overlay applied: original controls preserved; SW 2.3–26.1 MHz; DX locator helpers added.")
