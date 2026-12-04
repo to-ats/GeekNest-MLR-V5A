@@ -21,7 +21,7 @@ new = 'view.notice = power_pending ? "Release to power off" : theme_notice ? the
 if old in text and new not in text:
     text = text.replace(old, new, 1)
 start = text.index("static void key_input(uint32_t now) {")
-end = text.index("\\n#if BOARD_CAN_POWER_OFF", start)
+end = text.index("\n#if BOARD_CAN_POWER_OFF", start)
 replacement = """static void key_input(uint32_t now) {
   uint8_t repeats;
   const uint8_t pressed = board_keys_read(now, &repeats);
@@ -31,7 +31,7 @@ replacement = """static void key_input(uint32_t now) {
     const int direction = (volume_keys & BOARD_KEY_B) ? 1 : -1;
     if (field == UI_FIELD_BAND) {
       mlr_channel_bank_turn(direction);
-      if (mlr_channel_step(&model, 1)) {
+      if (mlr_channel_step(&model, 0)) {
         changed_configuration();
         snprintf(channel_notice, sizeof channel_notice, "%s: %s", mlr_channel_bank_name(), mlr_channel_name());
         channel_notice_at = now; dirty = true;
