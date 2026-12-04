@@ -52,6 +52,7 @@ bool mlr_channel_step(radio_model_t* model, int delta) {
   for (size_t i = 0; i < sizeof channels / sizeof channels[0]; ++i)
     if (channels[i].bank == active_bank) ++count;
   if (!count) return false;
+  if (delta == 0) return apply(model, active_channel);
   int position = 0;
   for (size_t i = 0; i < sizeof channels / sizeof channels[0]; ++i) {
     if (channels[i].bank == active_bank && i == active_channel) break;
