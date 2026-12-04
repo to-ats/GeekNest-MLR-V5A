@@ -5,6 +5,13 @@ Stato: specifica preliminare di verifica hardware; NON è un'istruzione per sald
 
 ## Obiettivo
 
+## Controllo volume (richiesta ATS Mini)
+
+Il firmware TinyRadio di base per V5A include già il controllo volume SI4732 da 0 a 63, visualizzazione percentuale e mute. La UI evidenzia il controllo quando è selezionato; i tasti fisici B/C regolano il volume a passi di 2. Il livello è applicato con l'API volume del SI4732 e il mute è gestito anche lato ricevitore.
+
+Per la nuova interfaccia MLR il controllo volume va mantenuto ben visibile nella schermata principale, con indicazione percentuale, icona altoparlante e accesso immediato al mute. Non richiede una nuova modifica hardware. Prima di cambiare la logica dei tasti, verificare la mappatura effettiva dei comandi sulla V5A.
+
+
 Usare l'audio del ricevitore per i decoder digitali eseguiti dall'ESP32 della V5A, mantenendo intatta la catena RF e l'ascolto analogico. L'eventuale intervento deve essere minimo e reversibile.
 
 ## Riscontro sul firmware V5A
