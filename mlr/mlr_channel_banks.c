@@ -27,11 +27,9 @@ static const mlr_channel_t channels[] = {
   {MLR_BANK_AMATEUR, 2, 14200000, SI473X_USB, "20m 14200 USB"},
   {MLR_BANK_AMATEUR, 2, 18100000, SI473X_USB, "17m 18100 USB"},
   {MLR_BANK_AMATEUR, 2, 21200000, SI473X_USB, "15m 21200 USB"},
-  {MLR_BANK_AMATEUR, 2, 28400000, SI473X_USB, "10m 28400 USB"},
 };
 static mlr_channel_bank_t active_bank = MLR_BANK_BROADCAST;
 static size_t active_channel = 0;
-static bool channel_initialized = false;
 static int wrap(int value, int count) { return (value % count + count) % count; }
 
 const char* mlr_channel_bank_name(void) {
@@ -72,6 +70,6 @@ bool mlr_channel_step(radio_model_t* model, int delta) {
 void mlr_channel_bank_turn(int delta) {
   active_bank = (mlr_channel_bank_t)wrap((int)active_bank + (delta < 0 ? -1 : 1), MLR_BANK_COUNT);
   for (size_t i = 0; i < sizeof channels / sizeof channels[0]; ++i) {
-    if (channels[i].bank == active_bank) { active_channel = i; channel_initialized = false; return; }
+    if (channels[i].bank == active_bank) { active_channel = i; return; }
   }
 }
