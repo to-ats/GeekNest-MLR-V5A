@@ -1,46 +1,51 @@
 # Piano tecnico MLR – GeekNest V5A
 
-## Priorità assoluta: banchi di memoria
+## Obiettivo principale: ricezione multibanda e sintonia libera
 
-Internet Radio e streaming audio sono esclusi dal progetto per risparmiare flash/RAM e mantenere le risorse disponibili per il ricevitore. Nessun lavoro su web radio è pianificato.
+Il firmware deve privilegiare il ricevitore, mantenendo la base TinyRadio V5A, il display a colori e l'analizzatore di spettro audio.
+
+### Requisiti funzionali
+
+1. **HF:** sintonia continua e libera su tutta la gamma HF prevista dal progetto, fino a 30 MHz, senza obbligo di selezionare canali preimpostati. La copertura effettiva deve rispettare i limiti reali del front-end e del SI4732; non dichiarare copertura fuori dalle specifiche verificate.
+2. **FM broadcasting:** ricezione delle normali stazioni FM con sintonia libera.
+3. **Air Band:** ricezione AM della banda aeronautica 118–137 MHz tramite la catena hardware V5A con SA602 e Si5351, se confermata dalla configurazione del firmware.
+4. **Banchi fissi:** scorciatoie preimpostate per broadcasting MW/SW e bande radioamatoriali HF. Sono facoltative: non sostituiscono la sintonia continua e non devono essere memorie personalizzabili dall'utente.
+5. **Modi digitali:** valutazione successiva, dopo aver stabilizzato ricezione e sintonia; procedere un decoder alla volta solo se CPU, RAM e percorso audio lo consentono.
+
+### Funzioni escluse
+
+Internet Radio, streaming web e televisione via Internet sono esclusi per risparmiare flash/RAM e lasciare risorse alla ricezione.
+
+## Fasi di lavoro
 
 ### Fase 1 – baseline riproducibile (completata)
-
 - Sorgente TinyRadio fissato a un commit.
 - Build dedicata ESP32 GeekNest V5A, test host e pacchetto artifact.
 - Nessun flash automatico.
 
-### Fase 2 – banchi memoria (in sviluppo)
+### Fase 2 – sintonia e bande (priorità)
+- Verificare e preservare la sintonia libera HF fino a 30 MHz nei limiti hardware.
+- Verificare FM broadcasting e Air Band AM 118–137 MHz sulla V5A.
+- Non sostituire i normali controlli di sintonia con una navigazione obbligatoria tra memorie.
+- Mantenere corretti i modi AM/USB/LSB/FM secondo la banda e il firmware.
 
-- Banchi separati Broadcasting e Radioamatori.
-- Canali iniziali MW/SW e bande amatoriali 80/40/20/17/15/10 m con LSB/USB.
-- Navigazione con tasti laterali.
-- Da completare: memorie utente aggiungibili/modificabili/cancellabili, nome personalizzato e salvataggio persistente dopo spegnimento.
-- Struttura dati compatta: frequenza, banda, modo e nome breve; evitare allocazioni dinamiche e liste pesanti.
+### Fase 3 – banchi fissi
+- Banchi separati per Broadcasting e Radioamatori.
+- Canali iniziali MW/SW e bande amatoriali HF con modo corretto.
+- Navigazione rapida senza compromettere sintonia libera, encoder e tasti originali.
+- Nessuna funzione per creare, modificare o cancellare memorie utente.
 
-### Fase 3 – affidabilità e usabilità memorie
-
-- Richiamo diretto, scorrimento e selezione banco.
-- Protezione da frequenze non valide per la banda/modalità.
-- Test di persistenza, ripristino e comportamento con memoria piena.
-- Mantenere inalterate le funzioni display e spettro della baseline.
-
-### Fase 4 – ricezione digitale (solo dopo i banchi)
-
+### Fase 4 – ricezione digitale
 - Verificare percorso audio, buffer, CPU e RAM disponibili.
 - Valutare un decoder leggero alla volta. FT8, RTTY, PSK31 e NAVTEX non sono presenti finché non integrati e verificati su segnali reali.
 
-## Funzioni escluse
-
-- Internet Radio, streaming web e riproduzione audio di rete: escluse per risparmiare risorse.
-- Televisione via Internet: esclusa.
-
 ## Limiti hardware
 
-Il SI4732 non copre in modo continuo 100 kHz–50 MHz. AIR 118–137 MHz usa il mixer SA602 e il Si5351 della V5A. NFM 70–80 MHz non è ancora qualificata come funzione operativa.
+Il SI4732 non offre copertura continua universale da 100 kHz a 50 MHz: i limiti dipendono dal chip, dal front-end e dalla configurazione. La V5A documenta AIR 118–137 MHz con mixer SA602 e Si5351. La copertura effettiva HF fino a 30 MHz e la ricezione Air AM devono essere verificate sulla configurazione V5A concreta. NFM 70–80 MHz non è inclusa nei requisiti.
 
 ## Sicurezza
 
-- Non installare il firmware finché la build MLR non è riuscita e l'artefatto non è verificato.
+- Non installare il firmware finché la build personalizzata non è riuscita e l'artefatto non è verificato.
 - Prima di ogni prova fare e verificare il backup completo della flash originale da 4 MiB.
-- Non usare l'immagine completa full.bin per un normale aggiornamento applicativo.
+- Per un normale aggiornamento applicativo non usare l'immagine completa full.bin.
+- Una build riuscita non sostituisce la prova funzionale sulla radio reale.
