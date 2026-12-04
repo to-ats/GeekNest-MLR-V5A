@@ -4,7 +4,7 @@ Aggiornato il 4 dicembre 2026.
 
 ## Requisiti confermati
 
-- Sintonia libera e continua in HF fino a 30 MHz, entro i limiti effettivi del circuito e del SI4732.
+- Sintonia libera e continua in HF 2,3–26,1 MHz, limite documentato del SI4732-A10.
 - FM broadcasting con sintonia libera.
 - Air Band in AM 118–137 MHz tramite la catena V5A SA602/Si5351, da verificare sulla radio.
 - Banchi fissi di frequenze broadcasting e radioamatoriali come scorciatoie facoltative.
@@ -34,13 +34,13 @@ La build riuscita dimostra che il codice attualmente integrato compila e viene i
 
 1. Ispezionare e correggere l'integrazione dei tasti per preservare encoder, sintonia libera e selezione delle bande.
 2. Verificare le bande e i limiti di sintonia realmente supportati dalla V5A.
-3. Aggiungere/controllare i banchi fissi come scorciatoie non obbligatorie.
+3. Aggiungere/controllare i banchi fissi come scorciatoie non obbligatorie; rimosso il preset 28,4 MHz fuori dal limite SW documentato.
 4. Eseguire una nuova build e controllare artefatti e checksum.
 5. Solo dopo, preparare una prova prudente sulla radio, preceduta da backup completo della flash.
 6. Valutare i decoder digitali in base alle risorse effettivamente disponibili.
 
 ## Limiti e sicurezza
 
-Il SI4732 non offre copertura continua universale 100 kHz–50 MHz. La copertura HF fino a 30 MHz deve essere verificata sulla specifica implementazione V5A; AIR 118–137 MHz utilizza la catena SA602/Si5351. NFM 70–80 MHz non è inclusa nei requisiti.
+Il SI4732-A10 documenta SW 2,3–26,1 MHz, AM 520–1710 kHz e LW 153–279 kHz; non offre copertura continua universale 100 kHz–50 MHz. La copertura HF fino al limite effettivo del SI4732-A10 (2,3–26,1 MHz) deve essere verificata sulla specifica implementazione V5A; AIR 118–137 MHz utilizza la catena SA602/Si5351. NFM 70–80 MHz non è inclusa nei requisiti.
 
 Prima di qualsiasi prova fare e verificare un backup completo della flash originale. Per un aggiornamento applicativo non usare full.bin. La compilazione positiva non equivale a una verifica hardware.
