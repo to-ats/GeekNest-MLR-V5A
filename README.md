@@ -5,7 +5,7 @@ Firmware personalizzato per GeekNest V5A, con priorità alla ricezione multiband
 ## Obiettivi
 
 - Conservare la base TinyRadio V5A: display a colori, temi, analizzatore di spettro audio e ricezione SI4732.
-- Sintonia libera HF fino a 30 MHz, nei limiti effettivi del circuito e del chip.
+- Sintonia libera HF fino al limite effettivo del SI4732-A10 (2,3–26,1 MHz), nei limiti effettivi del circuito e del chip.
 - Ricezione FM broadcasting con sintonia libera.
 - Ricezione Air Band AM 118–137 MHz tramite la catena hardware V5A, da verificare sulla radio.
 - Banchi fissi broadcasting e radioamatoriali come scorciatoie facoltative, senza sostituire la sintonia continua.
@@ -32,7 +32,7 @@ La prima build MLR è stata completata con successo su GitHub Actions, ma la sin
 
 ## Limiti hardware
 
-La copertura effettiva dipende dalla catena RF e dalla configurazione SI4732 della V5A. Il SI4732 non offre copertura continua universale da 100 kHz a 50 MHz. Air Band 118–137 MHz utilizza la catena SA602/Si5351. Non dichiarare frequenze o modi non verificati.
+La copertura effettiva dipende dalla catena RF e dalla configurazione SI4732 della V5A. Il SI4732-A10 documenta SW 2,3–26,1 MHz, AM 520–1710 kHz e LW 153–279 kHz; non offre copertura continua universale da 100 kHz a 50 MHz. Air Band 118–137 MHz utilizza la catena SA602/Si5351. Non dichiarare frequenze o modi non verificati.
 
 ## Installazione e sicurezza
 
