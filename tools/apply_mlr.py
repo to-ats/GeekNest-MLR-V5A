@@ -50,7 +50,6 @@ replacement = """static void key_input(uint32_t now) {
 }"""
 text = text[:start] + replacement + text[end:]
 # Keep the advertised SW range inside the SI4732-A10's documented 2.3–26.1 MHz range.
-# The V5A front end provides the RF path; it does not extend the SI4732's SW tuning limits.
 model = upstream / "src" / "radio" / "model.c"
 model_text = model.read_text()
 old_band = '{"SW", 1711000, 30000000, 7100000, false, true, false, true}'
@@ -64,12 +63,14 @@ model.write_text(model_text)
 # Keep the native model test aligned with the SI4732-A10 SW upper limit.
 test_file = upstream / "test" / "native" / "model_test.c"
 test_text = test_file.read_text()
-old_expected = "assert(radio_model_frequency(&model) == 29999800);"
-new_expected = "assert(radio_model_frequency(&model) == 26099800);"
-if old_expected in test_text:
-    test_text = test_text.replace(old_expected, new_expected, 1)
-elif new_expected not in test_text:
-    raise SystemExit("Could not locate expected HF boundary assertion in model_test.c")
+test_text = test_text.replace("radio_model_set_frequency(&model, 30000000);",
+                              "radio_model_set_frequency(&model, 26100000);")
+test_text = test_text.replace("radio_model_frequency(&model) == 29999800",
+                              "radio_model_frequency(&model) == 26099800")
+test_text = test_text.replace("si473x_encode_frequency(SI473X_USB, 30000001, &word)",
+                              "si473x_encode_frequency(SI473X_USB, 26100001, &word)")
+if "radio_model_frequency(&model) == 29999800" in test_text or "30000001" in test_text:
+    raise SystemExit("Unpatched legacy 30 MHz expectation remains in native tests")
 test_file.write_text(test_text)
 
 receiver.write_text(text)
