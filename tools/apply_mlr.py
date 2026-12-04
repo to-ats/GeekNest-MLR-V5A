@@ -18,6 +18,14 @@ shutil.copy2(root / "mlr" / "mlr_dx.c", app / "mlr_dx.c")
 # Keep the portable DX math test in the pinned upstream test tree.
 shutil.copy2(root / "test" / "native" / "dx_test.c", upstream / "test" / "native" / "dx_test.c")
 
+native_tests = upstream / "tools" / "test.sh"
+tests_text = native_tests.read_text()
+dx_test = 'run dx test/native/dx_test.c src/app/mlr_dx.c -lm'
+if dx_test not in tests_text:
+    tests_text = tests_text.replace('run spectrum test/native/spectrum_test.c src/services/spectrum.c -lm',
+                                    'run spectrum test/native/spectrum_test.c src/services/spectrum.c -lm\\n' + dx_test)
+    native_tests.write_text(tests_text)
+
 # Restrict SW tuning to the SI4732-A10 documented range.
 model = upstream / "src" / "radio" / "model.c"
 model_text = model.read_text()
