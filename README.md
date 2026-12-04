@@ -4,30 +4,29 @@ Repository di lavoro per il firmware personalizzato della radio GeekNest V5A.
 
 ## Stato del progetto
 
-- Base tecnica individuata: [lsongdev/tinyradio](https://github.com/lsongdev/tinyradio), compatibile con la scheda GeekNest V5A.
-- Build V5A: sperimentale; il progetto upstream dichiara verificati display, encoder, tasti laterali, FM, memorie, accensione/spegnimento, spettro audio e sensori temperatura/umidità.
-- Questa repository contiene una procedura automatica che scarica una revisione precisa del sorgente, esegue i test e compila **solo** il firmware V5A.
-- Il primo risultato della procedura è un firmware di base, non ancora la personalizzazione MLR concordata.
+- Base tecnica: [lsongdev/tinyradio](https://github.com/lsongdev/tinyradio), con supporto alla scheda GeekNest V5A.
+- La pipeline GitHub Actions ha completato con successo la prima compilazione dedicata V5A il 4 dicembre 2026.
+- Il pacchetto prodotto e una **baseline TinyRadio V5A**: non e ancora il firmware MLR completo.
+- La base contiene gia display ST7789 a colori con cinque temi, analizzatore di spettro audio, sintonia multibanda, memoria di sintonia per banda, RTC e sensore ambientale.
+- La personalizzazione MLR deve aggiungere i banchi di canali, la navigazione dedicata e le funzioni digitali che supereranno le verifiche tecniche.
 
-## Come ottenere il file compilato
+## Documenti
 
-1. Aprire la scheda **Actions** di questa repository.
-2. Selezionare **Build GeekNest V5A firmware**.
-3. Premere **Run workflow**.
-4. Al termine, aprire la relativa esecuzione e scaricare l'artefatto `GeekNest-V5A-baseline-...`.
+- [Verifica tecnica e stato delle funzioni MLR](MLR-IMPLEMENTATION-STATUS.md)
+- [Piano tecnico MLR](FIRMWARE-PLAN.md)
 
-L'artefatto contiene il firmware e i file d'installazione generati dal progetto sorgente. **Non installarlo ancora sulla radio principale:** prima dobbiamo controllare il risultato e verificare il backup completo della flash originale.
+## Priorita concordate
 
-## Personalizzazione MLR prevista
+1. Conservare la ricezione SI4732 stabile e l'interfaccia a colori.
+2. Aggiungere banchi di memoria distinti per broadcasting e radioamatori.
+3. Tenere Internet Radio separata dalla ricezione SI4732; prima va verificato/realizzato il percorso audio ESP32 verso l'amplificatore.
+4. Valutare la decodifica digitale partendo dall'acquisizione audio reale, senza promettere FT8/RTTY/PSK31/NAVTEX prima dell'integrazione e dei test.
+5. Aggiungere strumenti meteo e propagazione leggeri e opzionali.
 
-Priorità concordate: interfaccia a colori migliorata, spettro audio, ricezione SI4732, banchi di memoria per bande radioamatoriali e broadcasting, strumenti meteo/propagazione leggeri. Internet Radio deve restare separata dalla ricezione SI4732.
+## Limiti hardware
 
-Le funzioni di decodifica digitale (FT8, RTTY, PSK31, NAVTEX ecc.) non sono incluse nella base TinyRadio: richiedono un progetto separato di elaborazione audio e vanno valutate rispetto alle risorse dell'ESP32 e al percorso audio effettivo della V5A.
+Il SI4732 non fornisce copertura continua 100 kHz–50 MHz. La V5A aggiunge AIR 118–137 MHz con mixer SA602 e Si5351, non come banda nativa SI4732. FM stretta/NFM 70–80 MHz non e ancora verificata nel firmware. I dettagli e le cautele sono nel documento di verifica tecnica.
 
-## Limiti hardware da rispettare
+## Installazione
 
-Il SI4732 non offre una copertura continua 100 kHz–50 MHz. La documentazione hardware del progetto riporta LW 153–279 kHz, MW 520–1710 kHz, SW nominale 2.3–26.1 MHz e FM 64–108 MHz. La ricezione AIR 118–137 MHz della V5A usa invece il mixer e l'oscillatore locali presenti sulla scheda. Non dichiareremo bande non realmente supportate.
-
-## Sorgente e licenze
-
-La base è fissata al commit `21f9b52bfa57de85717beb8728c41059d63e1d4c` di TinyRadio. Consultare il progetto originale per licenza MIT, patch SSB, dipendenze e avvertenze hardware.
+**Non installare la baseline appena compilata come se fosse la versione MLR finale.** Prima di ogni prova sulla radio principale occorre avere un backup completo della flash originale, verificarlo e controllare che il pacchetto sia quello corretto per la V5A. Non usare l'immagine completa di flash per un normale aggiornamento applicativo.
