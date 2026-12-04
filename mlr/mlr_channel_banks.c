@@ -30,7 +30,8 @@ static const mlr_channel_t channels[] = {
   {MLR_BANK_AMATEUR, 2, 28400000, SI473X_USB, "10m 28400 USB"},
 };
 static mlr_channel_bank_t active_bank = MLR_BANK_BROADCAST;
-static size_t active_channel = 0;\nstatic bool channel_initialized = false;
+static size_t active_channel = 0;
+static bool channel_initialized = false;
 static int wrap(int value, int count) { return (value % count + count) % count; }
 
 const char* mlr_channel_bank_name(void) {
