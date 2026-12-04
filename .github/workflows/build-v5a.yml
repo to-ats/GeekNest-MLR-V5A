@@ -38,7 +38,7 @@ jobs:
         run: make -C upstream test
 
       - name: Build and package GeekNest V5A only
-        run: make -C upstream package BOARDS=v5a PYTHON=python OUTPUT=dist
+        run: make -C upstream package BOARDS=v5a PYTHON=python OUTPUT=dist ALLOW_DIRTY=1
 
       - name: Upload firmware and installation files
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
