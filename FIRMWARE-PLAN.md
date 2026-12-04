@@ -1,38 +1,41 @@
 # Piano tecnico MLR – GeekNest V5A
 
-## Stato al 4 dicembre 2026
+## Priorità assoluta: banchi di memoria
 
-- Baseline TinyRadio V5A compilata con successo.
-- Primo modulo MLR di banchi preimpostati Broadcasting e Radioamatori aggiunto e collegato ai tasti laterali.
-- La build MLR aggiornata è in verifica automatica; non distribuire il BIN prima dell'esito positivo.
-- Dettagli: [MLR-IMPLEMENTATION-STATUS.md](MLR-IMPLEMENTATION-STATUS.md).
+Internet Radio e streaming audio sono esclusi dal progetto per risparmiare flash/RAM e mantenere le risorse disponibili per il ricevitore. Nessun lavoro su web radio è pianificato.
 
-## Fase 1 – baseline riproducibile (completata)
+### Fase 1 – baseline riproducibile (completata)
 
 - Sorgente TinyRadio fissato a un commit.
 - Build dedicata ESP32 GeekNest V5A, test host e pacchetto artifact.
 - Nessun flash automatico.
 
-## Fase 2 – banchi di canali (prima versione in verifica)
+### Fase 2 – banchi memoria (in sviluppo)
 
-- Broadcasting: MW e canali SW selezionati.
-- Radioamatori: canali indicativi 80/40/20/17/15/10 m con LSB/USB.
-- Controllo con tasti laterali B/C: selezione banco quando è selezionato BAND; selezione canale quando è selezionato FREQUENCY.
-- Da completare: memorie personalizzate, aggiunta/modifica/cancellazione e persistenza dopo spegnimento.
+- Banchi separati Broadcasting e Radioamatori.
+- Canali iniziali MW/SW e bande amatoriali 80/40/20/17/15/10 m con LSB/USB.
+- Navigazione con tasti laterali.
+- Da completare: memorie utente aggiungibili/modificabili/cancellabili, nome personalizzato e salvataggio persistente dopo spegnimento.
+- Struttura dati compatta: frequenza, banda, modo e nome breve; evitare allocazioni dinamiche e liste pesanti.
 
-## Fase 3 – ricezione digitale
+### Fase 3 – affidabilità e usabilità memorie
 
-- Verificare campionamento audio continuo e stabilità dei buffer.
-- Misurare risorse CPU/RAM disponibili.
-- Sviluppare un decoder alla volta. FT8, RTTY, PSK31 e NAVTEX non sono disponibili finché non integrati e verificati su segnali reali.
+- Richiamo diretto, scorrimento e selezione banco.
+- Protezione da frequenze non valide per la banda/modalità.
+- Test di persistenza, ripristino e comportamento con memoria piena.
+- Mantenere inalterate le funzioni display e spettro della baseline.
 
-## Fase 4 – Internet Radio e strumenti connessi
+### Fase 4 – ricezione digitale (solo dopo i banchi)
 
-- Internet Radio separata dalla ricezione SI4732.
-- La V5A documenta il percorso audio analogico SI4732 → amplificatore; non è ancora dimostrato un percorso ESP32 → amplificatore.
-- Meteo e propagazione saranno strumenti opzionali, attivi solo con rete disponibile.
+- Verificare percorso audio, buffer, CPU e RAM disponibili.
+- Valutare un decoder leggero alla volta. FT8, RTTY, PSK31 e NAVTEX non sono presenti finché non integrati e verificati su segnali reali.
 
-## Limiti di frequenza
+## Funzioni escluse
+
+- Internet Radio, streaming web e riproduzione audio di rete: escluse per risparmiare risorse.
+- Televisione via Internet: esclusa.
+
+## Limiti hardware
 
 Il SI4732 non copre in modo continuo 100 kHz–50 MHz. AIR 118–137 MHz usa il mixer SA602 e il Si5351 della V5A. NFM 70–80 MHz non è ancora qualificata come funzione operativa.
 
