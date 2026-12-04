@@ -67,10 +67,8 @@ test_text = test_text.replace("radio_model_set_frequency(&model, 30000000);",
                               "radio_model_set_frequency(&model, 26100000);")
 test_text = test_text.replace("radio_model_frequency(&model) == 29999800",
                               "radio_model_frequency(&model) == 26099800")
-test_text = test_text.replace("si473x_encode_frequency(SI473X_USB, 30000001, &word)",
-                              "si473x_encode_frequency(SI473X_USB, 26100001, &word)")
-if "radio_model_frequency(&model) == 29999800" in test_text or "30000001" in test_text:
-    raise SystemExit("Unpatched legacy 30 MHz expectation remains in native tests")
+if "radio_model_frequency(&model) == 29999800" in test_text or "radio_model_set_frequency(&model, 30000000)" in test_text:
+    raise SystemExit("Unpatched legacy 30 MHz model expectation remains in native tests")
 test_file.write_text(test_text)
 
 receiver.write_text(text)
