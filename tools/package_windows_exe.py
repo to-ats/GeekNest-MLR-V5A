@@ -11,7 +11,6 @@ PREFIX = "geeknest-v5a"
 PAYLOADS = (
     f"{PREFIX}-bootloader.bin",
     f"{PREFIX}-partitions.bin",
-    f"{PREFIX}-boot_app0.bin",
     f"{PREFIX}-firmware.bin",
     f"{PREFIX}-full.bin",
 )
