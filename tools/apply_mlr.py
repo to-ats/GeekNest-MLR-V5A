@@ -484,7 +484,7 @@ static void clock_network_update(uint32_t now) {
 if "clock_command_active" not in receiver_text:
     receiver_text = receiver_text.replace(
         "static void serial_input(void) {",
-        "static char clock_command[112]; static size_t clock_command_length = 0; static bool clock_command_active = false;\nstatic void serial_input(void) {", 1)
+        "static void clock_wifi_save(const char* args);\nstatic void clock_set_manual_utc(const char* args);\nstatic char clock_command[112]; static size_t clock_command_length = 0; static bool clock_command_active = false;\nstatic void serial_input(void) {", 1)
     receiver_text = receiver_text.replace(
         "    if (c < 0) break;\n    if (c >= '0' && c <= '4')",
         """    if (c < 0) break;
