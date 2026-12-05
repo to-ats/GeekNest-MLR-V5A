@@ -40,7 +40,6 @@ class V5AInstaller:
     def __init__(self, root: tk.Tk):
         self.root = root
         self.root.title("GeekNest V5A - Installazione assistita")
-        self.root.geometry("720x560")
         self.root.minsize(650, 500)
         self.events: queue.Queue = queue.Queue()
         self.busy = False
@@ -276,7 +275,7 @@ class V5AInstaller:
         if port != self.checked_port:
             messagebox.showwarning("Porta diversa", "La porta selezionata è diversa da quella controllata. Ripeti il controllo sulla porta corretta.")
             return
-        if not messagebox.askyesno("Avvia backup", "Il controllo radio è terminato.\\n\\nOra vuoi avviare manualmente la lettura e la verifica del backup completo da 4 MB?"):
+        if not messagebox.askyesno("Avvia backup", "Il controllo radio è terminato.\n\nOra vuoi avviare manualmente la lettura e la verifica del backup completo da 4 MB?"):
             return
         self.busy = True
         self.check_button.configure(state="disabled")
@@ -307,7 +306,7 @@ class V5AInstaller:
             if not backup.is_file() or backup.stat().st_size != FLASH_SIZE:
                 raise RuntimeError("Il backup non ha superato la verifica. Nessun firmware è stato scritto.")
             first_hash = sha256_file(backup)
-            backup.with_suffix(".bin.sha256").write_text(f"{first_hash}  {backup.name}\\n", encoding="ascii")
+            backup.with_suffix(".bin.sha256").write_text(f"{first_hash}  {backup.name}\n", encoding="ascii")
             self.backup_path = backup
             self.backup_port = port
             self.emit("log", f"BACKUP VERIFICATO: {backup}")
