@@ -185,17 +185,11 @@ class V5AInstaller:
             backup_dir.mkdir(parents=True, exist_ok=True)
             stamp = time.strftime("%Y%m%d-%H%M%S")
             backup = backup_dir / f"geeknest-v5a-flash-{stamp}.bin"
-            verify = backup.with_suffix(".verify.bin")
-            self.emit("status", "Sto salvando tutta la memoria della radio (4 MB). Non scollegare il cavo…")
-            self.esptool_call(port, "read-flash", "0x0", hex(FLASH_SIZE), str(backup))
+            self.emit("status", "Verifico il backup confrontandolo con la memoria della radio…")
+            self.esptool_call(port, "verify-flash", "0x0", str(backup))
             if not backup.is_file() or backup.stat().st_size != FLASH_SIZE:
-                raise RuntimeError("Il backup non ha la dimensione prevista. Nessun firmware è stato scritto.")
+                raise RuntimeError("Il backup non ha superato la verifica. Nessun firmware è stato scritto.")
             first_hash = sha256_file(backup)
-            self.emit("status", "Controllo il backup con una seconda lettura…")
-            self.esptool_call(port, "read-flash", "0x0", hex(FLASH_SIZE), str(verify))
-            if not verify.is_file() or verify.stat().st_size != FLASH_SIZE or sha256_file(verify) != first_hash:
-                raise RuntimeError("Le due letture del backup non coincidono. Non installerò il firmware.")
-            verify.unlink(missing_ok=True)
             backup.with_suffix(".bin.sha256").write_text(f"{first_hash}  {backup.name}\n", encoding="ascii")
             self.backup_path = backup
             self.backup_port = port
