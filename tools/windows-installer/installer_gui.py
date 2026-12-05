@@ -22,7 +22,6 @@ FLASH_SIZE = 0x400000
 PAYLOADS = [
     ("0x1000", "geeknest-v5a-bootloader.bin"),
     ("0x8000", "geeknest-v5a-partitions.bin"),
-    ("0xE000", "geeknest-v5a-boot_app0.bin"),
     ("0x10000", "geeknest-v5a-firmware.bin"),
 ]
 MANIFEST = "geeknest-v5a-sha256sums.txt"
@@ -380,7 +379,7 @@ class V5AInstaller:
             self.emit("status", "Verifica che i dati scritti coincidano con i file originali…")
             for index, (offset, filename) in enumerate(PAYLOADS):
                 self.esptool_call(port, "verify-flash", offset, str(APP_DIR / filename))
-                self.emit_progress(75 + (index + 1) * 6, f"Verifica file {index + 1}/4")
+                self.emit_progress(75 + (index + 1) * 6, f"Verifica file {index + 1}/{len(PAYLOADS)}")
             self.emit_progress(100, "Installazione verificata")
             self.emit("installed", "Scrittura terminata. Lascia riavviare la radio senza scollegare il cavo.")
         except Exception as exc:
