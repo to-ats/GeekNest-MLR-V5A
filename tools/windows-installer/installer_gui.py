@@ -260,18 +260,18 @@ class V5AInstaller:
             self.emit_progress(5, "Avvio")
             self.emit("status", "Controllo integrità pacchetto e collegamento radio…")
             self.verify_package()
-            self.progress(35, "Pacchetto OK")
+            self.emit_progress(35, "Pacchetto OK")
             self.emit("log", "Integrità dei file del firmware: OK.")
             self.emit("status", f"Identificazione ESP32 sulla porta {port}…")
             chip = self.esptool_call(port, "chip-id")
-            self.progress(65, "ESP32 rilevato")
+            self.emit_progress(65, "ESP32 rilevato")
             if "ESP32" not in chip.upper():
                 raise RuntimeError("Il dispositivo non è stato riconosciuto come ESP32 classico.")
             self.emit("status", "Lettura identificativo memoria flash…")
             flash = self.esptool_call(port, "flash-id")
             if not re.search(r"Detected flash size:\s*4\s*MB", flash, re.IGNORECASE):
                 raise RuntimeError("Non posso confermare una memoria flash da 4 MB. Mi fermo senza modificare la radio.")
-            self.progress(100, "Controllo concluso")
+            self.emit_progress(100, "Controllo concluso")
             self.emit("check_ok", f"Radio riconosciuta su {port}: ESP32 classico, flash 4 MB. Controllo completato. Nessun backup creato e nessun dato scritto.")
         except Exception as exc:
             self.emit("log", f"CONTROLLO NON SUPERATO: {exc}")
@@ -302,7 +302,7 @@ class V5AInstaller:
 
     def backup_worker(self, port: str):
         try:
-            self.progress(5, "Preparazione backup")
+            self.emit_progress(5, "Preparazione backup")
             self.emit("status", "Riconfermo la radio prima di leggere la memoria…")
             chip = self.esptool_call(port, "chip-id")
             if "ESP32" not in chip.upper():
@@ -314,25 +314,25 @@ class V5AInstaller:
             backup_dir.mkdir(parents=True, exist_ok=True)
             stamp = time.strftime("%Y%m%d-%H%M%S")
             backup = backup_dir / f"geeknest-v5a-flash-{stamp}.bin"
-            self.progress(20, "Radio verificata")
+            self.emit_progress(20, "Radio verificata")
             self.emit("status", "Backup manuale: lettura completa della memoria flash (4 MB)…")
             self.esptool_call(port, "read-flash", "0x0", hex(FLASH_SIZE), str(backup))
-            self.progress(70, "Lettura completata")
+            self.emit_progress(70, "Lettura completata")
             if not backup.is_file() or backup.stat().st_size != FLASH_SIZE:
                 raise RuntimeError("Backup assente o incompleto (dimensione diversa da 4 MB). Nessun firmware è stato scritto.")
-            self.progress(80, "Verifica backup")
+            self.emit_progress(80, "Verifica backup")
             self.emit("status", "Verifico il backup confrontandolo con la memoria della radio…")
             self.esptool_call(port, "verify-flash", "0x0", str(backup))
             if not backup.is_file() or backup.stat().st_size != FLASH_SIZE:
                 raise RuntimeError("Il backup non ha superato la verifica. Nessun firmware è stato scritto.")
-            self.progress(95, "Calcolo impronta SHA-256")
+            self.emit_progress(95, "Calcolo impronta SHA-256")
             first_hash = sha256_file(backup)
             backup.with_suffix(".bin.sha256").write_text(f"{first_hash}  {backup.name}\n", encoding="ascii")
             self.backup_path = backup
             self.backup_port = port
             self.emit("log", f"BACKUP VERIFICATO: {backup}")
             self.emit("log", f"SHA-256: {first_hash}")
-            self.progress(100, "Backup verificato")
+            self.emit_progress(100, "Backup verificato")
             self.emit("backup_ok", str(backup))
         except Exception as exc:
             self.emit("log", f"BACKUP INTERROTTO: {exc}")
@@ -369,19 +369,19 @@ class V5AInstaller:
 
     def flash_worker(self, port: str):
         try:
-            self.progress(5, "Preparazione scrittura")
+            self.emit_progress(5, "Preparazione scrittura")
             self.emit("status", "Scrittura del firmware in corso. Non scollegare la radio…")
             args = ["write-flash", "--flash-mode", "dio", "--flash-freq", "40m", "--flash-size", "4MB"]
             for offset, filename in PAYLOADS:
                 args.extend([offset, str(APP_DIR / filename)])
-            self.progress(15, "Scrittura flash")
+            self.emit_progress(15, "Scrittura flash")
             self.esptool_call(port, *args)
-            self.progress(75, "Scrittura completata")
+            self.emit_progress(75, "Scrittura completata")
             self.emit("status", "Verifica che i dati scritti coincidano con i file originali…")
             for index, (offset, filename) in enumerate(PAYLOADS):
                 self.esptool_call(port, "verify-flash", offset, str(APP_DIR / filename))
-                self.progress(75 + (index + 1) * 6, f"Verifica file {index + 1}/4")
-            self.progress(100, "Installazione verificata")
+                self.emit_progress(75 + (index + 1) * 6, f"Verifica file {index + 1}/4")
+            self.emit_progress(100, "Installazione verificata")
             self.emit("installed", "Scrittura terminata. Lascia riavviare la radio senza scollegare il cavo.")
         except Exception as exc:
             self.emit("log", f"ERRORE DURANTE LA SCRITTURA: {exc}")
