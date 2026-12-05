@@ -36,7 +36,10 @@ void mlr_rtty_init(mlr_rtty_t* decoder) {
 }
 
 void mlr_rtty_set_reverse(mlr_rtty_t* decoder, bool reverse) {
-  if (decoder) { decoder->reverse = reverse; decoder->last_tone = 1; // logical mark idle after polarity normalization }
+  if (decoder) {
+    decoder->reverse = reverse;
+    decoder->last_tone = 1; // logical mark idle after polarity normalization
+  }
 }
 
 static uint8_t classify(const int16_t* window) {
