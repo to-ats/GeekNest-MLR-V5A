@@ -12,6 +12,16 @@ Aggiornato il 5 dicembre 2026.
 - Esclusi Internet Radio, streaming web e TV.
 - Modi digitali prioritari: FT8/FT4; poi CW, RTTY, PSK31, WSPR e NAVTEX se sostenibili.
 
+## Primo modo digitale integrato nella revisione
+
+La branch di revisione aggiunge un decoder RTTY locale ITA2 a 45,45 baud e 170 Hz di shift, con toni audio mark 2125 Hz / space 2295 Hz a 16 kHz. Supporta tabella lettere/cifre, shift FIGS/LTRS e inversione mark/space per USB/LSB. Il testo decodificato viene mostrato nell'area testo principale con etichetta RTTY 45.45.
+
+Attivazione: mettere il fuoco su MODE e tenere premuto l'encoder, oppure inviare il carattere d dalla seriale. Richiede LSB o USB; la selezione di un modo AM/FM lo disattiva. Per il primo collaudo usare USB, filtro SSB adeguato e segnali RTTY 45,45/170 Hz.
+
+Il test nativo genera una trama FSK nota (E, FIGS, 1, LTRS, A) e verifica sia polarità normale sia invertita. Il test C è stato compilato ed eseguito localmente con GCC e ha restituito E1A senza errori di framing. La pipeline GitHub della revisione non è ancora stata eseguita e non è stata fatta una prova sulla V5A fisica: questo non è ancora un decoder certificato per segnali reali.
+
+FT8/FT4, CW, PSK31, WSPR e NAVTEX non sono ancora implementati. FT8/FT4 restano la priorità successiva, ma richiedono benchmark di CPU/RAM e confronto con decoder di riferimento.
+
 ## Schermata digitale richiesta
 
 Prima di definire il progetto completo deve essere implementata e testata una schermata che mostri, per ogni stazione realmente decodificata: nominativo, messaggio, paese/entità DXCC, locator Maidenhead, frequenza/banda, modo, SNR, UTC, distanza in km e azimut dal QTH. Nome operatore solo se ottenuto da lookup affidabile. QTH impostabile tramite locator inserito dall'utente. Mappa stazioni e linea giorno/notte desiderate se le risorse grafiche lo consentono.
