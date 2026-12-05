@@ -17,6 +17,7 @@ Stato: specifica di integrazione; non dichiarare FT8/FT4 o mappe live operative 
 - Il percorso audio previsto dalla scheda è SI4732 LOUT analogico -> rete audio originale -> GPIO34 / ADC1_CH6 -> I2S0 DMA a 16 kHz.
 - Il repository aggiunge un task di acquisizione e un FIFO circolare da 4096 campioni (circa 256 ms a 16 kHz), con contatore di overrun.
 - Sono presenti metriche RMS/picco/clipping e funzioni Maidenhead/distanza/azimut.
+- Il modulo dei banchi broadcast/amatoriali è presente ma l'overlay si limita a copiarlo: non è ancora collegato ai controlli/UI, quindi non va considerato già selezionabile dalla radio.
 - Non è ancora integrato un decoder FT8/FT4 nel firmware, né una schermata di decodifica, né servizi NTP/meteo/propagazione, né una mappa di stazioni decodificate.
 - La presenza di un FIFO o di calcoli Maidenhead non equivale a ricezione digitale completa.
 
