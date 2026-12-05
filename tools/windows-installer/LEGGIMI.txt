@@ -1,21 +1,26 @@
-# Installazione guidata Windows — GeekNest V5A
+# GeekNest V5A — installazione assistita per Windows
 
 ## Prima di iniziare
-- Usare esclusivamente su GeekNest V5A con ESP32 classico e flash da 4 MiB.
-- Serve un cavo USB dati e Python 3 per Windows (la procedura installa esptool 5.7.0 e pyserial se mancano).
-- La prima installazione cambia la tabella delle partizioni: usa il pacchetto completo, non il solo firmware BIN.
-- Non avviare se non sei certo del modello o della dimensione della flash.
+- Pacchetto destinato esclusivamente a GeekNest V5A con ESP32 classico e flash da 4 MB.
+- Serve un cavo USB dati funzionante.
+- Non usare su ATS Mini, V5 non-A o altri dispositivi.
+- La prima installazione aggiorna la tabella delle partizioni: usare il pacchetto completo.
 
-## Procedura
-1. Estrai TUTTO il contenuto di questo ZIP in una cartella del PC.
+## Procedura semplice
+1. Estrai tutto il contenuto di \`geeknest-v5a-install.zip\` in una cartella del PC.
 2. Collega la radio accesa con un cavo USB dati.
-3. Fai doppio clic su **INSTALLA_V5A.bat**.
-4. Lo script controlla i file e la porta seriale, identifica l'ESP32 e salva prima un backup integrale da 4 MiB nella cartella `backup_originale`.
-5. Solo dopo un backup verificato chiede di digitare `INSTALLA`. Se non lo digiti, non scrive il firmware.
-6. Non scollegare il cavo durante la scrittura.
+3. Fai doppio clic su \`INSTALLA_V5A.exe\`. Non serve installare Python.
+4. Seleziona la porta COM della radio e premi **1. Controlla radio e crea BACKUP**.
+5. L'app verifica il dispositivo, controlla che la flash sia da 4 MB e salva tutta la memoria. Esegue anche una seconda lettura per confrontare il backup.
+6. Il backup e il relativo SHA-256 vengono salvati in \`Documenti\GeekNest V5A\backup_originale\`.
+7. Solo dopo il backup verificato si abilita il pulsante **2. Installa nuovo firmware**. Puoi anche chiudere l'app e fermarti al backup.
+8. Se scegli di installare, conferma nella finestra. Non scollegare il cavo durante la scrittura.
 
-## Recupero
-Il backup `backup_originale\geeknest-v5a-flash-....bin` conserva la flash precedente. Non tentare ripristini manuali se non si conoscono porta, modalità boot e offset: chiedere assistenza e conservare il file.
+## Se qualcosa non funziona
+- Se non appare una porta COM, prova un altro cavo USB dati e controlla il driver CH340/CP210x.
+- Se il dispositivo o la flash non vengono riconosciuti, l'app si ferma senza scrivere il firmware.
+- Se il backup non supera il controllo doppio, l'installazione resta bloccata.
+- Se la scrittura si interrompe, non ripetere tentativi casuali: conserva il backup e chiedi assistenza.
 
 ## Limiti
-Il programma automatizza controlli, backup e scrittura dei quattro file ai rispettivi offset. Non può verificare da solo ricezione, display, AIR o decoder sulla radio fisica. La connessione USB e il driver CH340/CP210x devono funzionare prima dell'installazione.
+L'app automatizza controlli, backup e scrittura dei quattro file ai rispettivi indirizzi. Non può certificare ricezione, display, AIR o decoder senza prove sulla radio fisica. Il backup è conservato, ma il ripristino non è ancora automatizzato.
