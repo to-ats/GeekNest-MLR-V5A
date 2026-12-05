@@ -185,6 +185,10 @@ class V5AInstaller:
             backup_dir.mkdir(parents=True, exist_ok=True)
             stamp = time.strftime("%Y%m%d-%H%M%S")
             backup = backup_dir / f"geeknest-v5a-flash-{stamp}.bin"
+            self.emit("status", "Creo il backup completo della memoria flash (4 MB)…")
+            self.esptool_call(port, "read-flash", "0x0", hex(FLASH_SIZE), str(backup))
+            if not backup.is_file() or backup.stat().st_size != FLASH_SIZE:
+                raise RuntimeError("Backup assente o incompleto (dimensione diversa da 4 MB). Nessun firmware è stato scritto.")
             self.emit("status", "Verifico il backup confrontandolo con la memoria della radio…")
             self.esptool_call(port, "verify-flash", "0x0", str(backup))
             if not backup.is_file() or backup.stat().st_size != FLASH_SIZE:
