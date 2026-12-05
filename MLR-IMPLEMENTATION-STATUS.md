@@ -34,6 +34,22 @@ Attivazione: mettere il fuoco su MODE e tenere premuto l'encoder, oppure inviare
 
 L'acquisizione digitale audio è opt-in e separata dal percorso analogico SI4732 → amplificatore. Il task usa letture I2S con timeout limitato; se la creazione del task fallisce, lo spettro può ricadere sulla lettura I2S foreground. Il FIFO digitale viene riavviato pulito dopo riconfigurazione/sintonia. Queste modifiche proteggono la pipeline software, ma non dimostrano sensibilità RF o stabilità analogica misurata.
 
+### Orologio, RTC e sincronizzazione NTP (nuova revisione in compilazione)
+
+Il baseline V5A dispone già del RTC PCF8523: il firmware lo legge all'avvio, mantiene UTC anche a radio spenta e mostra HH:MM nella barra superiore; data e ora completa sono nell'area inferiore del display. Il clock precedente poteva anche essere corretto dal servizio RDS CT.
+
+La revisione corrente aggiunge:
+- sincronizzazione NTP via Wi-Fi con server `pool.ntp.org` e `time.google.com`, senza bloccare il ciclo della radio;
+- fuso Europe/Rome con passaggio automatico CET/CEST quando NTP è attivo;
+- mantenimento UTC nel PCF8523 per funzionare anche offline;
+- indicazione della sorgente sul display: NTP, MANUAL, RTC o RDS;
+- comando di impostazione manuale UTC via seriale: `TYYYYMMDDhhmmss` seguito da Invio;
+- configurazione Wi-Fi via seriale: `WSSID,PASSWORD` seguito da Invio. Le credenziali sono conservate in NVS, non nel firmware sorgente.
+
+Esempi di comandi (valori dimostrativi): `T20261205143000` imposta il 5 dicembre 2026 alle 14:30:00 UTC; `WNomeRete,PasswordRete` salva la rete Wi-Fi. Non inviare password in chat. La regolazione manuale da menu/encoder sul display resta da realizzare: per questa revisione è disponibile il comando seriale, mentre la visualizzazione è sul display.
+
+Questa integrazione è stata appena aggiunta al generatore di patch; la build PlatformIO e il controllo dell'immagine sono ancora in corso. Non considerarla verificata finché entrambi non terminano con successo. La sincronizzazione UTC è il requisito per FT8/FT4; non dimostra ancora la precisione sub-secondo richiesta dal decoder, che va misurata prima di dichiarare FT8 operativo.
+
 ## Build automatica verificata
 
 Commit di revisione: `d81e530bdc8eaee57518a9fab7f4ce85365d2c56`.
@@ -48,7 +64,7 @@ Commit di revisione: `d81e530bdc8eaee57518a9fab7f4ce85365d2c56`.
 
 ## Funzioni ancora da implementare
 
-FT8/FT4, CW, PSK31, WSPR e NAVTEX non sono ancora decoder operativi in questa revisione. Mancano inoltre NTP/UTC integrato, schermata digitale completa, configurazione QTH nella UI, log DX, mappa QTH/grayline, pannelli meteo e propagazione.
+FT8/FT4, CW, PSK31, WSPR e NAVTEX non sono ancora decoder operativi in questa revisione. La regolazione manuale da menu/encoder resta da completare; mancano inoltre schermata digitale completa, configurazione QTH nella UI, log DX, mappa QTH/grayline, pannelli meteo e propagazione.
 
 FT8/FT4 sono il prossimo obiettivo, ma prima occorre misurare CPU, heap e stack sull'ESP32 classico senza PSRAM abilitata. Il decoder dovrà essere confrontato con campioni WAV di riferimento e un decoder desktop; non verranno mostrati nominativi simulati. Se il budget non basta, predisporre un percorso audio verso PC/telefono senza dichiarare FT8 locale.
 
