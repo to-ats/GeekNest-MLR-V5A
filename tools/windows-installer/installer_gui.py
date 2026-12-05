@@ -44,6 +44,8 @@ class V5AInstaller:
         self.root.minsize(650, 500)
         self.events: queue.Queue = queue.Queue()
         self.busy = False
+        self.checked_port: str | None = None
+        self.backup_port: str | None = None
         self.backup_path: Path | None = None
         self.selected_port = tk.StringVar()
         self.status = tk.StringVar(value="Collega la radio accesa al PC con un cavo USB dati.")
@@ -54,7 +56,7 @@ class V5AInstaller:
 
     def _build_ui(self):
         ttk.Label(self.root, text="GeekNest V5A", font=("Segoe UI", 21, "bold")).pack(pady=(15, 2))
-        ttk.Label(self.root, text="Procedura semplice: prima controlliamo e salviamo la radio, poi decidi se installare.",
+        ttk.Label(self.root, text="Tre passaggi separati: controllo, backup manuale e installazione solo dopo backup verificato.",
                   font=("Segoe UI", 10), wraplength=670).pack(pady=(0, 12))
 
         warning = ttk.LabelFrame(self.root, text="ATTENZIONE - modello supportato")
@@ -74,9 +76,11 @@ class V5AInstaller:
 
         steps = ttk.Frame(self.root)
         steps.pack(fill="x", padx=18, pady=4)
-        self.backup_button = ttk.Button(steps, text="1. Controlla radio e crea BACKUP", command=self.start_backup)
+        self.check_button = ttk.Button(steps, text="1. Controlla radio (solo rapporto)", command=self.start_check)
+        self.check_button.pack(fill="x", pady=4)
+        self.backup_button = ttk.Button(steps, text="2. Esegui BACKUP manualmente", command=self.start_backup, state="disabled")
         self.backup_button.pack(fill="x", pady=4)
-        self.install_button = ttk.Button(steps, text="2. Installa nuovo firmware", command=self.start_install, state="disabled")
+        self.install_button = ttk.Button(steps, text="3. Installa nuovo firmware", command=self.start_install, state="disabled")
         self.install_button.pack(fill="x", pady=4)
 
         self.log = tk.Text(self.root, height=14, wrap="word", state="disabled", font=("Consolas", 9))
@@ -153,6 +157,42 @@ class V5AInstaller:
             raise RuntimeError("Seleziona una porta COM valida.")
         return value
 
+    def start_check(self):
+        if self.busy:
+            return
+        try:
+            port = self.selected_com()
+        except RuntimeError as exc:
+            messagebox.showwarning("Porta USB", str(exc))
+            return
+        self.checked_port = None
+        self.backup_path = None
+        self.backup_port = None
+        self.busy = True
+        self.check_button.configure(state="disabled")
+        self.backup_button.configure(state="disabled")
+        self.install_button.configure(state="disabled")
+        self.log_line("=== CONTROLLO RADIO: nessuna scrittura e nessun backup ===")
+        threading.Thread(target=self.check_worker, args=(port,), daemon=True).start()
+
+    def check_worker(self, port: str):
+        try:
+            self.emit("status", "Controllo integrità pacchetto e collegamento radio…")
+            self.verify_package()
+            self.emit("log", "Integrità dei file del firmware: OK.")
+            self.emit("status", f"Identificazione ESP32 sulla porta {port}…")
+            chip = self.esptool_call(port, "chip-id")
+            if "ESP32" not in chip.upper():
+                raise RuntimeError("Il dispositivo non è stato riconosciuto come ESP32 classico.")
+            self.emit("status", "Lettura identificativo memoria flash…")
+            flash = self.esptool_call(port, "flash-id")
+            if not re.search(r"Detected flash size:\\s*4\\s*MB", flash, re.IGNORECASE):
+                raise RuntimeError("Non posso confermare una memoria flash da 4 MB. Mi fermo senza modificare la radio.")
+            self.emit("check_ok", f"Radio riconosciuta su {port}: ESP32 classico, flash 4 MB. Controllo completato. Nessun backup creato e nessun dato scritto.")
+        except Exception as exc:
+            self.emit("log", f"CONTROLLO NON SUPERATO: {exc}")
+            self.emit("check_failed", f"Controllo non completato: {exc}")
+
     def start_backup(self):
         if self.busy:
             return
@@ -161,31 +201,37 @@ class V5AInstaller:
         except RuntimeError as exc:
             messagebox.showwarning("Porta USB", str(exc))
             return
-        if not messagebox.askyesno("Conferma modello",
-            "Confermi che è una GeekNest V5A con ESP32 classico e flash da 4 MB?\n\nSe hai dubbi, premi NO."):
+        if not self.checked_port:
+            messagebox.showwarning("Controllo necessario", "Prima esegui «1. Controlla radio». Il backup non parte automaticamente.")
+            return
+        if port != self.checked_port:
+            messagebox.showwarning("Porta diversa", "La porta selezionata è diversa da quella controllata. Ripeti il controllo sulla porta corretta.")
+            return
+        if not messagebox.askyesno("Avvia backup", "Il controllo radio è terminato.
+
+Ora vuoi avviare manualmente la lettura e la verifica del backup completo da 4 MB?"):
             return
         self.busy = True
+        self.check_button.configure(state="disabled")
         self.backup_button.configure(state="disabled")
         self.install_button.configure(state="disabled")
+        self.log_line("=== BACKUP AVVIATO SU COMANDO MANUALE ===")
         threading.Thread(target=self.backup_worker, args=(port,), daemon=True).start()
 
     def backup_worker(self, port: str):
         try:
-            self.emit("status", "Controllo dei file e dei collegamenti…")
-            self.verify_package()
-            self.emit("log", "Integrità dei file del firmware: OK.")
-            self.emit("status", f"Verifica della radio sulla porta {port}…")
+            self.emit("status", "Riconfermo la radio prima di leggere la memoria…")
             chip = self.esptool_call(port, "chip-id")
             if "ESP32" not in chip.upper():
-                raise RuntimeError("Il dispositivo non è stato riconosciuto come ESP32 classico.")
+                raise RuntimeError("La radio non risponde come ESP32 classico.")
             flash = self.esptool_call(port, "flash-id")
-            if not re.search(r"Detected flash size:\s*4\s*MB", flash, re.IGNORECASE):
-                raise RuntimeError("Non posso confermare una memoria flash da 4 MB. Mi fermo senza modificare la radio.")
+            if not re.search(r"Detected flash size:\\s*4\\s*MB", flash, re.IGNORECASE):
+                raise RuntimeError("Memoria flash da 4 MB non confermata. Backup interrotto.")
             backup_dir = Path.home() / "Documents" / "GeekNest V5A" / "backup_originale"
             backup_dir.mkdir(parents=True, exist_ok=True)
             stamp = time.strftime("%Y%m%d-%H%M%S")
             backup = backup_dir / f"geeknest-v5a-flash-{stamp}.bin"
-            self.emit("status", "Creo il backup completo della memoria flash (4 MB)…")
+            self.emit("status", "Backup manuale: lettura completa della memoria flash (4 MB)…")
             self.esptool_call(port, "read-flash", "0x0", hex(FLASH_SIZE), str(backup))
             if not backup.is_file() or backup.stat().st_size != FLASH_SIZE:
                 raise RuntimeError("Backup assente o incompleto (dimensione diversa da 4 MB). Nessun firmware è stato scritto.")
@@ -194,14 +240,15 @@ class V5AInstaller:
             if not backup.is_file() or backup.stat().st_size != FLASH_SIZE:
                 raise RuntimeError("Il backup non ha superato la verifica. Nessun firmware è stato scritto.")
             first_hash = sha256_file(backup)
-            backup.with_suffix(".bin.sha256").write_text(f"{first_hash}  {backup.name}\n", encoding="ascii")
+            backup.with_suffix(".bin.sha256").write_text(f"{first_hash}  {backup.name}
+", encoding="ascii")
             self.backup_path = backup
             self.backup_port = port
             self.emit("log", f"BACKUP VERIFICATO: {backup}")
             self.emit("log", f"SHA-256: {first_hash}")
             self.emit("backup_ok", str(backup))
         except Exception as exc:
-            self.emit("log", f"OPERAZIONE FERMATA: {exc}")
+            self.emit("log", f"BACKUP INTERROTTO: {exc}")
             self.emit("backup_failed", "Backup non completato. Il nuovo firmware NON è stato scritto.")
 
     def start_install(self):
@@ -227,8 +274,10 @@ class V5AInstaller:
             messagebox.showwarning("Porta diversa", "La porta selezionata non è quella usata per il backup. Seleziona la stessa radio e ripeti il controllo.")
             return
         self.busy = True
+        self.check_button.configure(state="disabled")
         self.backup_button.configure(state="disabled")
         self.install_button.configure(state="disabled")
+        self.log_line("=== INSTALLAZIONE FIRMWARE ===")
         threading.Thread(target=self.flash_worker, args=(port,), daemon=True).start()
 
     def flash_worker(self, port: str):
@@ -254,12 +303,30 @@ class V5AInstaller:
                     self.log_line(value)
                 elif kind == "status":
                     self.status.set(value)
+                elif kind == "check_ok":
+                    self.busy = False
+                    self.checked_port = self.selected_com()
+                    self.check_button.configure(state="normal")
+                    self.backup_button.configure(state="normal")
+                    self.install_button.configure(state="disabled")
+                    self.status.set("Controllo completato. Nessun backup è stato avviato.")
+                    self.log_line(value)
+                    messagebox.showinfo("Controllo radio completato", value + "\n\nIl backup NON è partito. Per crearlo, premi il pulsante 2.")
+                elif kind == "check_failed":
+                    self.busy = False
+                    self.checked_port = None
+                    self.check_button.configure(state="normal")
+                    self.backup_button.configure(state="disabled")
+                    self.install_button.configure(state="disabled")
+                    self.status.set(value)
+                    messagebox.showwarning("Controllo radio non superato", value)
                 elif kind == "backup_ok":
                     self.busy = False
+                    self.check_button.configure(state="normal")
                     self.backup_button.configure(state="normal")
                     self.install_button.configure(state="normal")
                     self.status.set("Backup completo e verificato. Ora puoi decidere se installare.")
-                    messagebox.showinfo("Backup completato", f"Backup verificato e salvato in:\n{value}\n\nPuoi fermarti qui oppure premere il pulsante 2.")
+                    messagebox.showinfo("Backup completato", f"Backup verificato e salvato in:\n{value}\n\nPuoi fermarti qui oppure premere il pulsante 3.")
                 elif kind == "installed":
                     self.busy = False
                     self.backup_button.configure(state="normal")
@@ -268,12 +335,14 @@ class V5AInstaller:
                     messagebox.showinfo("Scrittura terminata", value + "\n\nLa ricezione e il display dovranno essere verificati sulla radio.")
                 elif kind == "backup_failed":
                     self.busy = False
-                    self.backup_button.configure(state="normal")
+                    self.check_button.configure(state="normal")
+                    self.backup_button.configure(state="normal" if self.checked_port else "disabled")
                     self.install_button.configure(state="disabled")
                     self.status.set(value)
                     messagebox.showwarning("Backup non completato", value)
                 elif kind == "flash_failed":
                     self.busy = False
+                    self.check_button.configure(state="disabled")
                     self.backup_button.configure(state="disabled")
                     self.install_button.configure(state="disabled")
                     self.status.set(value)
