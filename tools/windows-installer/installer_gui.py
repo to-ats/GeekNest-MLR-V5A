@@ -17,7 +17,7 @@ import io
 import esptool
 from serial.tools import list_ports
 
-APP_DIR = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent
+APP_DIR = Path(sys._MEIPASS) if getattr(sys, "frozen", False) else Path(__file__).resolve().parent
 FLASH_SIZE = 0x400000
 PAYLOADS = [
     ("0x1000", "geeknest-v5a-bootloader.bin"),
@@ -142,11 +142,8 @@ class V5AInstaller:
             if not target.is_file() or sha256_file(target) != expected:
                 raise RuntimeError(f"File danneggiato o modificato: {filename}. Scarica nuovamente il pacchetto.")
         required = {name for _, name in PAYLOADS} | {"geeknest-v5a-full.bin"}
-        allowed = required | {"INSTALLA_V5A.exe"}
-        if not required.issubset(seen) or not seen.issubset(allowed):
-            raise RuntimeError("L'elenco di integrità non contiene esattamente i file previsti.")
-        if getattr(sys, "frozen", False) and "INSTALLA_V5A.exe" not in seen:
-            raise RuntimeError("Manca il controllo di integrità dell'applicazione Windows.")
+        if seen != required:
+            raise RuntimeError("Manifest dei controlli di integrità incompleto o non valido.")
         if (APP_DIR / "geeknest-v5a-firmware.bin").read_bytes()[:1] != bytes([0xE9]):
             raise RuntimeError("Il firmware non ha una firma ESP32 valida.")
 
