@@ -2,7 +2,7 @@ name: Build and publish GeekNest V5A firmware
 
 on:
   push:
-    branches: [main]
+    branches: [main, review/digital-tools-foundation]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -54,7 +54,7 @@ jobs:
           retention-days: 90
 
       - name: Publish downloadable GitHub Release
-        if: github.event_name != 'pull_request'
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
