@@ -93,7 +93,10 @@ if '#include "app/mlr_audio_ring.h"' not in board_text:
     size_t bytes = 0;
     if (!audio_sampling) { vTaskDelay(pdMS_TO_TICKS(20)); continue; }
     const esp_err_t result = i2s_read(I2S_NUM_0, block, sizeof block, &bytes, portMAX_DELAY);
-    if (result != ESP_OK || bytes != sizeof block) continue;
+    if (result != ESP_OK || bytes != sizeof block) {
+      vTaskDelay(pdMS_TO_TICKS(1));
+      continue;
+    }
     if (audio_discard) { audio_discard = false; continue; }
     for (size_t i = 0; i < AUDIO_BLOCK; ++i) block[i] &= 0x0FFF;
     portENTER_CRITICAL(&audio_mux);
