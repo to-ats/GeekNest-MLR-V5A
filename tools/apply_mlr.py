@@ -22,7 +22,7 @@ shutil.copy2(root / "test" / "native" / "dx_test.c", upstream / "test" / "native
 native_tests = upstream / "tools" / "test.sh"
 tests_text = native_tests.read_text()
 dx_test = 'run dx test/native/dx_test.c src/app/mlr_dx.c -lm'
-channel_test = 'run channel_bands test/native/channel_bands_test.c src/app/mlr_channel_banks.c'
+channel_test = 'run channel_bands test/native/channel_bands_test.c src/app/mlr_channel_banks.c src/radio/model.c'
 if channel_test not in tests_text:
     tests_text += chr(10) + channel_test
     native_tests.write_text(tests_text)
