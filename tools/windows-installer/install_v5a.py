@@ -103,7 +103,7 @@ def main():
     esptool(port, "chip-id")
     flash_info = esptool(port, "flash-id")
     flash_text = (flash_info.stdout or "") + (flash_info.stderr or "")
-    if not re.search(r"Detected flash size:\\s*4\\s*MB", flash_text, re.IGNORECASE):
+    if not re.search(r"Detected flash size:\s*4\s*MB", flash_text, re.IGNORECASE):
         stop("Non posso confermare una flash da 4 MiB. Per sicurezza NON eseguo backup/installazione: verifica il modello.")
     print("\n3. BACKUP COMPLETO della flash (4 MiB).")
     backup_dir = ROOT / "backup_originale"
