@@ -24,8 +24,11 @@ with zipfile.ZipFile(archive_path, "a", compression=zipfile.ZIP_DEFLATED, compre
 sums_path = dist / "geeknest-v5a-sha256sums.txt"
 if not sums_path.is_file():
     raise SystemExit(f"Missing checksums: {sums_path}")
-lines = [line for line in sums_path.read_text(encoding="utf-8").splitlines()
-         if line.split(maxsplit=1)[-1].strip() != "geeknest-v5a-install.zip"]
+lines = []
+for line in sums_path.read_text(encoding="utf-8").splitlines():
+    parts = line.split(maxsplit=1)
+    if len(parts) == 2 and parts[1].strip() != "geeknest-v5a-install.zip":
+        lines.append(line)
 digest = hashlib.sha256(archive_path.read_bytes()).hexdigest()
 lines.append(f"{digest}  geeknest-v5a-install.zip")
 sums_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
