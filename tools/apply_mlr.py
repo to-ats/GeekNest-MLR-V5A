@@ -360,9 +360,12 @@ if "mlr_rtty_process(&rtty_decoder" not in receiver_text:
     rtty_stream_active = true;
   }
   if (rtty_enabled && rtty_stream_active && audio_ready && !reconfigure && !chip.tuning && !chip.seeking) {
+    /* Drain at most two 16 ms blocks per UI pass: catch up after brief delays
+       without allowing digital DSP to monopolize the foreground loop. */
     uint16_t audio_samples[256];
-    const size_t audio_count = board_audio_stream_read(audio_samples, 256);
-    if (audio_count) {
+    for (uint8_t batch = 0; batch < 2; ++batch) {
+      const size_t audio_count = board_audio_stream_read(audio_samples, 256);
+      if (!audio_count) break;
       char decoded[32];
       const size_t decoded_count = mlr_rtty_process(&rtty_decoder, audio_samples, audio_count, decoded, sizeof decoded);
       if (decoded_count) {
