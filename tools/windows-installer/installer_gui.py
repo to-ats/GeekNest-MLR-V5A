@@ -204,7 +204,7 @@ class V5AInstaller:
             self.emit("backup_ok", str(backup))
         except Exception as exc:
             self.emit("log", f"OPERAZIONE FERMATA: {exc}")
-            self.emit("failed", "Backup non completato. Il nuovo firmware NON è stato scritto.")
+            self.emit("backup_failed", "Backup non completato. Il nuovo firmware NON è stato scritto.")
 
     def start_install(self):
         if self.busy or not self.backup_path or not self.backup_path.is_file():
@@ -240,10 +240,13 @@ class V5AInstaller:
             for offset, filename in PAYLOADS:
                 args.extend([offset, str(APP_DIR / filename)])
             self.esptool_call(port, *args)
+            self.emit("status", "Verifica che i dati scritti coincidano con i file originali…")
+            for offset, filename in PAYLOADS:
+                self.esptool_call(port, "verify-flash", offset, str(APP_DIR / filename))
             self.emit("installed", "Scrittura terminata. Lascia riavviare la radio senza scollegare il cavo.")
         except Exception as exc:
             self.emit("log", f"ERRORE DURANTE LA SCRITTURA: {exc}")
-            self.emit("failed", "La scrittura non è stata confermata. Non ripetere tentativi: conserva il backup e chiedi assistenza.")
+            self.emit("flash_failed", "La scrittura o la verifica non è stata confermata. Non ripetere tentativi: conserva il backup e chiedi assistenza.")
 
     def poll_events(self):
         try:
@@ -265,12 +268,18 @@ class V5AInstaller:
                     self.install_button.configure(state="disabled")
                     self.status.set("Installazione terminata. Attendi il riavvio della radio.")
                     messagebox.showinfo("Scrittura terminata", value + "\n\nLa ricezione e il display dovranno essere verificati sulla radio.")
-                elif kind == "failed":
+                elif kind == "backup_failed":
                     self.busy = False
                     self.backup_button.configure(state="normal")
-                    self.install_button.configure(state="normal" if self.backup_path else "disabled")
+                    self.install_button.configure(state="disabled")
                     self.status.set(value)
-                    messagebox.showwarning("Procedura fermata", value)
+                    messagebox.showwarning("Backup non completato", value)
+                elif kind == "flash_failed":
+                    self.busy = False
+                    self.backup_button.configure(state="disabled")
+                    self.install_button.configure(state="disabled")
+                    self.status.set(value)
+                    messagebox.showwarning("Scrittura non verificata", value)
         except queue.Empty:
             pass
         self.root.after(150, self.poll_events)
