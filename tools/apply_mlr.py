@@ -384,7 +384,7 @@ receiver = upstream / "src" / "app" / "receiver.c"
 receiver_text = receiver.read_text()
 if '#include "services/mlr_network_clock.h"' not in receiver_text:
     receiver_text = receiver_text.replace('#include "services/device_clock.h"',
-        '#include "services/device_clock.h"\n#include "services/mlr_network_clock.h"', 1)
+        '#include "services/device_clock.h"\n#include "services/calendar.h"\n#include "services/mlr_network_clock.h"', 1)
 if "clock_command_active" not in receiver_text:
     receiver_text = receiver_text.replace(
         "static void serial_input(void) {",
