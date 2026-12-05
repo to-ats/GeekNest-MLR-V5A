@@ -44,12 +44,13 @@ with zipfile.ZipFile(INSTALL) as archive:
         sys.exit("ERROR: standalone app BIN differs from installation ZIP app BIN")
     if archive.read(f"{PREFIX}-full.bin") != full:
         sys.exit("ERROR: full BIN differs from installation ZIP full BIN")
-    required_installer = ("INSTALLA_V5A.bat", "install_v5a.py", "LEGGIMI_INSTALLAZIONE.txt", f"{PREFIX}-sha256sums.txt")
+    required_installer = ("INSTALLA_V5A.bat", "install_v5a.py", "installer_gui.py", "LEGGIMI_INSTALLAZIONE.txt", f"{PREFIX}-sha256sums.txt")
     for name in required_installer:
         if name not in archive.namelist():
             sys.exit(f"ERROR: installation ZIP is missing Windows installer component {name}")
     installer_source = archive.read("install_v5a.py").decode("utf-8")
     compile(installer_source, "install_v5a.py", "exec")
+    compile(archive.read("installer_gui.py").decode("utf-8"), "installer_gui.py", "exec")
     for line in archive.read(f"{PREFIX}-sha256sums.txt").decode("utf-8").splitlines():
         digest, filename = line.split(maxsplit=1)
         payload = archive.read(filename.strip())
