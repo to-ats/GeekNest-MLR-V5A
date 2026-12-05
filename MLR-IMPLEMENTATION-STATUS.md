@@ -7,6 +7,7 @@ Aggiornato il 5 dicembre 2026.
 - HF con sintonia libera: 1,711–30 MHz, come configurato dal modello upstream TinyRadio V5A; i limiti estesi vanno verificati sull'hardware perché oltrepassano l'intervallo del datasheet breve.
 - FM broadcasting con sintonia libera.
 - Air Band AM 118–137 MHz già prevista dal firmware upstream per V5A tramite banda convertita SA602/Si5351; resta da verificare la ricezione reale sulla radio concreta. Seek non disponibile; canali 8,33 kHz non supportati.
+- Sintonia libera continua LW/MW/SW: 153 kHz–30 MHz (0 MHz non è ricevibile dal SI4732); bande HF radioamatoriali selezionabili tramite banchi rapidi separati per 160, 80, 60, 40, 30, 20, 17, 15, 12 e 10 metri. La selezione rapida non restringe la sintonia continua SW.
 - Banchi fissi Broadcasting e Radioamatori, opzionali; nessuna memoria utente.
 - Display a colori e analizzatore di spettro audio.
 - Esclusi Internet Radio, streaming web e TV.
@@ -30,7 +31,7 @@ NTP via Internet deve fornire UTC preciso quando il Wi-Fi è disponibile. Intern
 
 ## Stato del codice e build
 
-È presente un primo modulo di banchi fissi Broadcasting e Radioamatori. La gestione dei tasti in receiver.c sostituisce parte del comportamento originale e richiede revisione: non è ancora provato che encoder, sintonia libera e volume restino corretti.
+Il banco Radioamatori ora contiene dieci richiami rapidi da 160 m a 10 m, con frequenze nominali e modo LSB/USB appropriato; il banco Broadcasting resta separato. Il test nativo dedicato verifica tutte le dieci memorie e il ritorno ciclico. La UI non è ancora collegata al selettore di questi banchi: la sintonia libera resta invariata. La gestione dei tasti in receiver.c sostituisce parte del comportamento originale e richiede revisione: non è ancora provato che encoder, sintonia libera e volume restino corretti.
 
 La build 60 precedente non dimostra il funzionamento hardware. La revisione del 5 dicembre corregge un errore dell'overlay che restringeva indebitamente SW a 2,3–26,1 MHz: il baseline TinyRadio fissato nel progetto supporta 1,711–30 MHz e contiene già la gestione AIR convertita per V5A. La pipeline di questa revisione deve ancora essere eseguita; non è disponibile un nuovo BIN verificato.
 
