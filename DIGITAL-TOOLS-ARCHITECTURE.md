@@ -9,7 +9,7 @@ Stato: specifica di integrazione; non dichiarare FT8/FT4 o mappe live operative 
 3. Aggiungere UTC/NTP e configurazione QTH tramite locator Maidenhead inserito dall'utente.
 4. Provare FT8 e FT4 su campioni audio di riferimento e poi sull'audio reale della radio.
 5. Solo dopo, aggiungere mappa DX, propagazione e meteo come pannelli indipendenti e non bloccanti.
-6. Valutare CW e RTTY come decoder locali leggeri in parallelo al benchmark FT8/FT4; poi PSK31, WSPR e NAVTEX uno alla volta.
+6. Dopo il primo decoder RTTY, valutare CW come decoder locale leggero; poi PSK31, WSPR e NAVTEX uno alla volta.
 
 ## Stato reale rilevato nel repository
 
@@ -18,7 +18,7 @@ Stato: specifica di integrazione; non dichiarare FT8/FT4 o mappe live operative 
 - Il repository aggiunge un task di acquisizione e un FIFO circolare da 4096 campioni (circa 256 ms a 16 kHz), con contatore di overrun.
 - Sono presenti metriche RMS/picco/clipping e funzioni Maidenhead/distanza/azimut.
 - Il modulo dei banchi broadcast/amatoriali è presente ma l'overlay si limita a copiarlo: non è ancora collegato ai controlli/UI, quindi non va considerato già selezionabile dalla radio.
-- Non è ancora integrato un decoder FT8/FT4 nel firmware, né una schermata di decodifica, né servizi NTP/meteo/propagazione, né una mappa di stazioni decodificate.
+- La revisione integra il primo decoder RTTY ITA2 45,45 baud / 170 Hz e collega il testo all'area principale della UI. Il test FSK sintetico copre lettere/cifre e polarità normale/invertita; la CI della revisione e la prova hardware sono ancora pendenti. FT8/FT4, CW, PSK31, WSPR, NAVTEX, NTP, meteo, propagazione e mappa DX non sono ancora integrati.
 - La presenza di un FIFO o di calcoli Maidenhead non equivale a ricezione digitale completa.
 - Il baseline TinyRadio fissato nel workflow abilita già AIR sulla V5A (`BOARD_HAS_AIR`): banda convertita 118–137 MHz AM, con LNA, SA602 e Si5351 CLK0 a RF − 10,7 MHz e SI4732 in AM a IF fissa 10,7 MHz. Seek non segue il convertitore; la spaziatura 8,33 kHz non è supportata.
 - Il modello upstream definisce SW 1,711–30 MHz. Il datasheet breve SI4732-A10 riporta 2,3–26,1 MHz: l'estensione usata dal firmware deve essere verificata sulla radio e non va presentata come garanzia del datasheet.
