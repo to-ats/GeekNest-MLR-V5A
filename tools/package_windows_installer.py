@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Add the guided Windows installer to the self-contained V5A install ZIP."""
+"""Add the guided Windows installer and an internal payload checksum list."""
 from pathlib import Path
 import hashlib
 import zipfile
@@ -12,14 +12,30 @@ members = {
     "install_v5a.py": root / "install_v5a.py",
     "LEGGIMI_INSTALLAZIONE.txt": root / "LEGGIMI.txt",
 }
+payloads = (
+    "geeknest-v5a-bootloader.bin",
+    "geeknest-v5a-partitions.bin",
+    "geeknest-v5a-boot_app0.bin",
+    "geeknest-v5a-firmware.bin",
+    "geeknest-v5a-full.bin",
+)
 if not archive_path.is_file():
     raise SystemExit(f"Missing install archive: {archive_path}")
 for name, path in members.items():
     if not path.is_file():
         raise SystemExit(f"Missing installer component: {path}")
+
 with zipfile.ZipFile(archive_path, "a", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
     for name, path in members.items():
         archive.write(path, arcname=name)
+    lines = []
+    for name in payloads:
+        try:
+            data = archive.read(name)
+        except KeyError:
+            raise SystemExit(f"Missing firmware payload in install ZIP: {name}")
+        lines.append(f"{hashlib.sha256(data).hexdigest()}  {name}")
+    archive.writestr("geeknest-v5a-sha256sums.txt", "\n".join(lines) + "\n")
 
 sums_path = dist / "geeknest-v5a-sha256sums.txt"
 if not sums_path.is_file():
@@ -32,4 +48,4 @@ for line in sums_path.read_text(encoding="utf-8").splitlines():
 digest = hashlib.sha256(archive_path.read_bytes()).hexdigest()
 lines.append(f"{digest}  geeknest-v5a-install.zip")
 sums_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
-print("Guided Windows installer added to install ZIP; SHA-256 refreshed.")
+print("Guided installer and internal payload checksums added to install ZIP; outer SHA-256 refreshed.")
