@@ -596,3 +596,198 @@ if "radio_model_set_frequency(&model, 30000000);" not in test_text or "radio_mod
     raise SystemExit("Expected 30 MHz native boundary test not found")
 
 print("MLR overlay applied: SW 1.711–30 MHz preserved; V5A converted AIR 118–137 MHz preserved; DX helpers and opt-in audio FIFO added.")
+
+
+# Add a dedicated encoder-driven Wi-Fi / digital-modes menu to the V5A UI.
+# Unsupported decoders are displayed as unavailable, never as working toggles.
+receiver = upstream / "src" / "app" / "receiver.c"
+receiver_text = receiver.read_text()
+ui_h = upstream / "src" / "ui" / "ui.h"
+ui_header = ui_h.read_text()
+menu_decl = """void ui_draw_digital_menu(ui_theme_id_t theme, uint8_t selected, bool wifi_enabled,
+                          bool wifi_connected, bool ntp_enabled, bool rtty_enabled);
+"""
+if "ui_draw_digital_menu" not in ui_header:
+    ui_header = ui_header.replace("void ui_capture(void);", "void ui_capture(void);\n" + menu_decl)
+    ui_h.write_text(ui_header)
+
+ui_cpp = upstream / "src" / "ui" / "ui.cpp"
+ui_source = ui_cpp.read_text()
+menu_renderer = r'''
+extern "C" void ui_draw_digital_menu(ui_theme_id_t theme_id, uint8_t selected,
+                                      bool wifi_enabled, bool wifi_connected,
+                                      bool ntp_enabled, bool rtty_enabled) {
+  const auto& theme = *ui_theme_get(theme_id);
+  auto& g = board_display_device();
+  g.fillScreen(theme.background);
+  g.setFont(&fonts::Font0); g.setTextSize(1);
+  g.setTextDatum(lgfx::textdatum_t::top_left);
+  g.setTextColor(theme.accent, theme.background);
+  g.drawString("DIGITALI / WIFI", 14, 9);
+  g.drawFastHLine(12, 27, 296, theme.border_subtle);
+  const char* labels[] = {
+    "Wi-Fi", "Sincronizzazione NTP", "Configura rete / ora",
+    "RTTY 45.45 baud", "CW", "PSK31", "FT8 / FT4", "NAVTEX", "Esci"
+  };
+  char value[48];
+  for (uint8_t i = 0; i < 9; ++i) {
+    const int y = 33 + i * 19;
+    const bool focused = i == selected;
+    const uint16_t fg = focused ? theme.control_focus : theme.text_primary;
+    if (focused) {
+      g.fillRoundRect(10, y - 2, 300, 18, 3, theme.border_subtle);
+    }
+    g.setTextColor(fg, focused ? theme.border_subtle : theme.background);
+    g.drawString(labels[i], 17, y + 2);
+    switch (i) {
+      case 0: snprintf(value, sizeof value, "%s  %s", wifi_enabled ? "ON" : "OFF",
+                       wifi_connected ? "CONNESSO" : wifi_enabled ? "IN ATTESA" : "SPENTO"); break;
+      case 1: snprintf(value, sizeof value, "%s", ntp_enabled ? "AUTO" : "OFF"); break;
+      case 2: snprintf(value, sizeof value, "SERIALE"); break;
+      case 3: snprintf(value, sizeof value, "%s", rtty_enabled ? "ON" : "OFF"); break;
+      case 4: case 5: case 6: case 7: snprintf(value, sizeof value, "NON DISP."); break;
+      default: value[0] = 0; break;
+    }
+    g.setTextDatum(lgfx::textdatum_t::top_right);
+    g.setTextColor((i >= 4 && i <= 7) ? theme.control_disabled : fg,
+                   focused ? theme.border_subtle : theme.background);
+    g.drawString(value, 301, y + 2);
+    g.setTextDatum(lgfx::textdatum_t::top_left);
+  }
+  g.drawFastHLine(12, 207, 296, theme.border_subtle);
+  g.setTextColor(theme.text_secondary, theme.background);
+  g.drawString("Ruota: seleziona   Premi: conferma   Tieni: esci", 14, 218);
+}
+'''
+if "extern \"C\" void ui_draw_digital_menu" not in ui_source:
+    ui_source += "\n" + menu_renderer
+    ui_cpp.write_text(ui_source)
+
+net_h = upstream / "src" / "services" / "mlr_network_clock.h"
+net_header = net_h.read_text()
+if "mlr_clock_network_set_enabled" not in net_header:
+    net_header = net_header.replace(
+        "bool mlr_clock_network_update(int64_t* utc_seconds, int16_t* utc_offset_minutes);",
+        "bool mlr_clock_network_update(int64_t* utc_seconds, int16_t* utc_offset_minutes);\n"
+        "void mlr_clock_network_set_enabled(bool enabled);\n"
+        "bool mlr_clock_network_enabled(void);\n"
+        "bool mlr_clock_network_connected(void);\n"
+        "void mlr_clock_network_set_ntp_enabled(bool enabled);\n"
+        "bool mlr_clock_network_ntp_enabled(void);"
+    )
+    net_h.write_text(net_header)
+
+net_cpp = upstream / "src" / "services" / "mlr_network_clock.cpp"
+net_source = net_cpp.read_text()
+if "static bool network_enabled" not in net_source:
+    net_source = net_source.replace(
+        "static bool prefs_ready = false, ntp_configured = false;",
+        "static bool prefs_ready = false, ntp_configured = false;\nstatic bool network_enabled = true, ntp_enabled = true;"
+    )
+    net_source = net_source.replace(
+        '  prefs.getString("password", saved_password, sizeof saved_password);\n  if (saved_ssid[0]) {',
+        '  prefs.getString("password", saved_password, sizeof saved_password);\n  network_enabled = prefs.getBool("enabled", true);\n  ntp_enabled = prefs.getBool("ntp", true);\n  if (saved_ssid[0] && network_enabled) {'
+    )
+    net_source = net_source.replace(
+        '  if (!prefs.putString("ssid", ssid) || !prefs.putString("password", password)) return false;',
+        '  if (!prefs.putString("ssid", ssid) || !prefs.putString("password", password) || !prefs.putBool("enabled", true)) return false;\n  network_enabled = true;'
+    )
+    net_source = net_source.replace(
+        '  if (!saved_ssid[0] || !utc_seconds || !utc_offset_minutes) return false;',
+        '  if (!network_enabled || !ntp_enabled || !saved_ssid[0] || !utc_seconds || !utc_offset_minutes) return false;'
+    )
+    net_source += r'''
+
+void mlr_clock_network_set_enabled(bool enabled) {
+  if (!prefs_ready && prefs.begin("mlr-clock", false)) prefs_ready = true;
+  network_enabled = enabled;
+  if (prefs_ready) prefs.putBool("enabled", enabled);
+  ntp_configured = false;
+  if (!enabled) { WiFi.disconnect(true); WiFi.mode(WIFI_OFF); return; }
+  if (saved_ssid[0]) { WiFi.mode(WIFI_STA); WiFi.setSleep(true); WiFi.begin(saved_ssid, saved_password); retry_at = millis() + 30000; }
+}
+bool mlr_clock_network_enabled(void) { return network_enabled; }
+bool mlr_clock_network_connected(void) { return network_enabled && WiFi.status() == WL_CONNECTED; }
+void mlr_clock_network_set_ntp_enabled(bool enabled) {
+  if (!prefs_ready && prefs.begin("mlr-clock", false)) prefs_ready = true;
+  ntp_enabled = enabled;
+  if (prefs_ready) prefs.putBool("ntp", enabled);
+  ntp_configured = false;
+}
+bool mlr_clock_network_ntp_enabled(void) { return ntp_enabled; }
+'''
+    net_cpp.write_text(net_source)
+
+if "digital_menu_open" not in receiver_text:
+    receiver_text = receiver_text.replace(
+        "static bool theme_notice = false;",
+        "static bool theme_notice = false;\nstatic bool digital_menu_open = false;\nstatic uint8_t digital_menu_selected = 0;"
+    )
+
+# Open the menu with a long press while MODE has focus; preserve all other long-press actions.
+receiver_text = receiver_text.replace(
+    "  } else if (field == UI_FIELD_MODE) set_rtty_enabled(!rtty_enabled);",
+    "  } else if (field == UI_FIELD_MODE) { digital_menu_open = true; digital_menu_selected = 0; dirty = true; }"
+)
+# Menu actions: only Wi-Fi, NTP, and the already implemented RTTY decoder are actionable.
+if "static void digital_menu_activate(void)" not in receiver_text:
+    action = r'''static void digital_menu_activate(void) {
+  switch (digital_menu_selected) {
+    case 0: mlr_clock_network_set_enabled(!mlr_clock_network_enabled()); break;
+    case 1: mlr_clock_network_set_ntp_enabled(!mlr_clock_network_ntp_enabled()); break;
+    case 2:
+      serial_println("Wi-Fi: invia W<SSID>,<PASSWORD> + Enter. Ora manuale UTC: TYYYYMMDDhhmmss + Enter. Non condividere la password.");
+      break;
+    case 3: set_rtty_enabled(!rtty_enabled); break;
+    case 4: case 5: case 6: case 7:
+      serial_println("Decoder non ancora disponibile in questa build.");
+      break;
+    case 8: digital_menu_open = false; break;
+    default: break;
+  }
+  dirty = true;
+}
+'''
+    receiver_text = receiver_text.replace("static void long_press(void) {", action + "\nstatic void long_press(void) {", 1)
+
+receiver_text = receiver_text.replace(
+    "static void long_press(void) {\n",
+    "static void long_press(void) {\n  if (digital_menu_open) { digital_menu_open = false; dirty = true; return; }\n",
+    1
+)
+receiver_text = receiver_text.replace(
+    "static void short_press(void) {\n",
+    "static void short_press(void) {\n  if (digital_menu_open) { digital_menu_activate(); return; }\n",
+    1
+)
+receiver_text = receiver_text.replace(
+    "static void turn(int delta) {\n",
+    "static void turn(int delta) {\n  if (digital_menu_open) { digital_menu_selected = (uint8_t)((digital_menu_selected + (delta > 0 ? 1 : 8)) % 9); dirty = true; return; }\n",
+    1
+)
+# Keep the normal radio UI and its spectrum intact outside the menu.
+receiver_text = receiver_text.replace(
+    "if (lcd && !dirty) draw(true);",
+    "if (lcd && !dirty && !digital_menu_open) draw(true);"
+)
+receiver_text = receiver_text.replace(
+    "if (dirty && now - last_draw >= 50) { dirty = false; last_draw = now; if (lcd) draw(false); }",
+    """if (dirty && now - last_draw >= 50) {
+    dirty = false; last_draw = now;
+    if (lcd) {
+      if (digital_menu_open)
+        ui_draw_digital_menu(theme, digital_menu_selected, mlr_clock_network_enabled(),
+                             mlr_clock_network_connected(), mlr_clock_network_ntp_enabled(), rtty_enabled);
+      else draw(false);
+    }
+  }"""
+)
+if "ui_draw_digital_menu(theme, digital_menu_selected" not in receiver_text:
+    raise SystemExit("Digital menu draw hook did not apply")
+if "case 3: set_rtty_enabled(!rtty_enabled);" not in receiver_text:
+    raise SystemExit("RTTY menu action missing")
+if "digital_menu_open = true" not in receiver_text:
+    raise SystemExit("Digital menu entry shortcut missing")
+receiver.write_text(receiver_text)
+
+print("MLR overlay applied: encoder menu for Wi-Fi/NTP and available digital decoders.")
