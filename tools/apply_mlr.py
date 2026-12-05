@@ -172,33 +172,22 @@ uint32_t board_audio_stream_overruns(void) {
 elif "board_audio_stream_overruns" not in board_c.read_text():
     raise SystemExit("Audio FIFO include exists but board integration is incomplete")
 
-print("MLR overlay applied: SW 2.3–26.1 MHz, DX helpers and continuous opt-in audio FIFO.")
-
-# Restrict SW tuning to the SI4732-A10 documented range.
+# Preserve the pinned TinyRadio V5A frequency model. It explicitly supports
+# SW 1.711–30 MHz and enables converted AIR 118–137 MHz on BOARD_HAS_AIR.
+# Do not clamp SW to the SI4732 short-data-sheet range: the upstream firmware
+# intentionally uses the chip's wider accepted tuning range, which still needs
+# end-to-end verification on the physical V5A.
 model = upstream / "src" / "radio" / "model.c"
 model_text = model.read_text()
-old_band = '{"SW", 1711000, 30000000, 7100000, false, true, false, true}'
-new_band = '{"SW", 2300000, 26100000, 7100000, false, true, false, true}'
-if old_band in model_text:
-    model_text = model_text.replace(old_band, new_band, 1)
-elif new_band not in model_text:
-    raise SystemExit("Could not locate expected SW band definition; refusing unsafe patch")
-model.write_text(model_text)
+expected_band = '{"SW", 1711000, 30000000, 7100000, false, true, false, true}'
+if expected_band not in model_text:
+    raise SystemExit("Expected upstream SW range 1.711–30 MHz not found; refusing to alter band limits")
 
-# Align the native radio-model test with the real SI4732-A10 SW upper limit.
+# Keep the upstream boundary regression test intact: it checks 30 MHz and
+# the transition to the following band. Do not rewrite it to 26.1 MHz.
 test_file = upstream / "test" / "native" / "model_test.c"
 test_text = test_file.read_text()
-test_text = test_text.replace(
-    "radio_model_set_frequency(&model, 30000000);",
-    "radio_model_set_frequency(&model, 26100000);",
-)
-test_text = test_text.replace(
-    "radio_model_frequency(&model) == 29999800",
-    "radio_model_frequency(&model) == 26099800",
-)
-if ("radio_model_frequency(&model) == 29999800" in test_text or
-        "radio_model_set_frequency(&model, 30000000)" in test_text):
-    raise SystemExit("Unpatched legacy 30 MHz model expectation remains in native tests")
-test_file.write_text(test_text)
+if "radio_model_set_frequency(&model, 30000000);" not in test_text or "radio_model_frequency(&model) == 29999800" not in test_text:
+    raise SystemExit("Expected 30 MHz native boundary test not found")
 
-print("MLR overlay applied: original controls preserved; SW 2.3–26.1 MHz; DX locator helpers added.")
+print("MLR overlay applied: SW 1.711–30 MHz preserved; V5A converted AIR 118–137 MHz preserved; DX helpers and opt-in audio FIFO added.")
