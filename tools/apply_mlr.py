@@ -635,7 +635,7 @@ extern "C" void ui_draw_digital_menu(ui_theme_id_t theme_id, uint8_t selected,
     const bool focused = i == selected;
     const uint16_t fg = focused ? theme.control_focus : theme.text_primary;
     if (focused) {
-      g.fillRoundRect(10, y - 2, 300, 18, 3, theme.border_subtle);
+      g.fillRect(10, y - 2, 300, 18, theme.border_subtle);
     }
     g.setTextColor(fg, focused ? theme.border_subtle : theme.background);
     g.drawString(labels[i], 17, y + 2);
