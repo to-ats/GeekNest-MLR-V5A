@@ -14,9 +14,11 @@ typedef struct {
   uint8_t state;
   uint8_t last_tone;
   bool figures;
+  bool reverse;
   uint32_t framing_errors;
 } mlr_rtty_t;
 
 void mlr_rtty_init(mlr_rtty_t* decoder);
+void mlr_rtty_set_reverse(mlr_rtty_t* decoder, bool reverse);
 /* Decode 45.45-baud, 170-Hz-shift ITA2 RTTY from 16 kHz unsigned 12-bit ADC audio. */
 size_t mlr_rtty_process(mlr_rtty_t* decoder, const uint16_t* samples, size_t count, char* output, size_t capacity);
