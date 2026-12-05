@@ -51,7 +51,7 @@ jobs:
       - name: Upload firmware package for Windows packaging
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: v5a-firmware-dist-\${{ github.sha }}
+          name: v5a-firmware-dist-${{ github.sha }}
           path: upstream/dist/*
           if-no-files-found: error
           retention-days: 7
@@ -72,7 +72,7 @@ jobs:
       - name: Download verified firmware package
         uses: actions/download-artifact@v4
         with:
-          name: v5a-firmware-dist-\${{ github.sha }}
+          name: v5a-firmware-dist-${{ github.sha }}
           path: dist
 
       - name: Install Windows packaging tools
@@ -95,7 +95,7 @@ jobs:
       - name: Upload final Windows installer package
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: GeekNest-V5A-Installer-\${{ github.sha }}
+          name: GeekNest-V5A-Installer-${{ github.sha }}
           path: dist/*
           if-no-files-found: error
           retention-days: 90
@@ -103,15 +103,15 @@ jobs:
       - name: Publish downloadable GitHub Release
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         env:
-          GH_TOKEN: \${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v5a-\${{ github.run_number }}-\${{ github.run_attempt }}"
+          TAG="v5a-${{ github.run_number }}-${{ github.run_attempt }}"
           gh release create "$TAG" \
             dist/geeknest-v5a-firmware.bin \
             dist/geeknest-v5a-full.bin \
             dist/geeknest-v5a-install.zip \
             dist/geeknest-v5a-build-info.json \
             dist/geeknest-v5a-sha256sums.txt \
-            --title "GeekNest V5A MLR - build \${{ github.run_number }}" \
+            --title "GeekNest V5A MLR - build ${{ github.run_number }}" \
             --notes "Pacchetto GeekNest V5A con applicazione Windows autonoma. Estrarre geeknest-v5a-install.zip e avviare INSTALLA_V5A.exe. Destinato esclusivamente a GeekNest V5A ESP32 classico con flash 4 MB. Il backup viene creato e verificato prima che l'utente possa scegliere l'installazione. Integrità e layout verificati automaticamente; il funzionamento RF sulla radio fisica non è certificato finché non viene provato sull'hardware." \
             --latest
