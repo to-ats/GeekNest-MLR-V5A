@@ -44,6 +44,12 @@ with zipfile.ZipFile(INSTALL) as archive:
         sys.exit("ERROR: standalone app BIN differs from installation ZIP app BIN")
     if archive.read(f"{PREFIX}-full.bin") != full:
         sys.exit("ERROR: full BIN differs from installation ZIP full BIN")
+    required_installer = ("INSTALLA_V5A.bat", "install_v5a.py", "LEGGIMI_INSTALLAZIONE.txt")
+    for name in required_installer:
+        if name not in archive.namelist():
+            sys.exit(f"ERROR: installation ZIP is missing Windows installer component {name}")
+    installer_source = archive.read("install_v5a.py").decode("utf-8")
+    compile(installer_source, "install_v5a.py", "exec")
 
 # Verify published checksums for the four user-facing payloads.
 for line in SUMS.read_text().splitlines():
