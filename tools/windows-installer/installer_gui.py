@@ -189,7 +189,7 @@ class V5AInstaller:
     def emit(self, kind, value=None):
         self.events.put((kind, value))
 
-    def progress(self, percent: int, label: str):
+    def emit_progress(self, percent: int, label: str):
         self.emit("progress", (max(0, min(100, percent)), label))
 
     def esptool_call(self, port: str, *args: str) -> str:
@@ -257,7 +257,7 @@ class V5AInstaller:
 
     def check_worker(self, port: str):
         try:
-            self.progress(5, "Avvio")
+            self.emit_progress(5, "Avvio")
             self.emit("status", "Controllo integrità pacchetto e collegamento radio…")
             self.verify_package()
             self.progress(35, "Pacchetto OK")
