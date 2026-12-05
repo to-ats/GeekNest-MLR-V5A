@@ -791,3 +791,29 @@ if "digital_menu_open = true" not in receiver_text:
 receiver.write_text(receiver_text)
 
 print("MLR overlay applied: encoder menu for Wi-Fi/NTP and available digital decoders.")
+
+# The custom V5A partition table places phy_init at 0xE000. The upstream
+# generic packager also writes OTA boot_app0 there; that would overwrite it.
+# V5A uses one factory app slot, so remove boot_app0 from every package output.
+package_script = upstream / "tools" / "package_firmware.py"
+package_text = package_script.read_text()
+package_text = package_text.replace(
+    '        "boot_app0.bin": framework / "tools/partitions/boot_app0.bin",\n', ""
+)
+package_text = package_text.replace(
+    '               "boot_app0.bin": 0xE000, "firmware.bin": 0x10000}',
+    '               "firmware.bin": 0x10000}'
+)
+package_text = package_text.replace(
+    'Multi-file installation (use all four files from this same package):',
+    'Multi-file installation (use all three files from this same package):'
+)
+package_text = package_text.replace(
+    '{hex(board["bootloader"])} {prefix}-bootloader.bin 0x8000 {prefix}-partitions.bin 0xe000 {prefix}-boot_app0.bin 0x10000 {prefix}-firmware.bin',
+    '{hex(board["bootloader"])} {prefix}-bootloader.bin 0x8000 {prefix}-partitions.bin 0x10000 {prefix}-firmware.bin'
+)
+if '"boot_app0.bin": build' in package_text or '"boot_app0.bin": 0xE000' in package_text:
+    raise SystemExit("V5A package patch failed to remove boot_app0")
+if '"firmware.bin": 0x10000' not in package_text:
+    raise SystemExit("V5A firmware offset missing after package patch")
+package_script.write_text(package_text)
