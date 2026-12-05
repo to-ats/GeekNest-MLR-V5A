@@ -300,7 +300,33 @@ class V5AInstaller:
         self.root.destroy()
 
 
+def standalone_self_test():
+    if not callable(getattr(esptool, "main", None)):
+        raise SystemExit("SELF-TEST FAILED: esptool entry point unavailable.")
+    list(list_ports.comports())
+    manifest_path = APP_DIR / MANIFEST
+    if not manifest_path.is_file():
+        raise SystemExit("SELF-TEST FAILED: embedded checksum manifest missing.")
+    seen = set()
+    for line in manifest_path.read_text(encoding="utf-8").splitlines():
+        parts = line.split()
+        if len(parts) != 2:
+            raise SystemExit("SELF-TEST FAILED: invalid checksum manifest.")
+        expected, filename = parts
+        target = APP_DIR / filename
+        if not target.is_file() or sha256_file(target) != expected:
+            raise SystemExit(f"SELF-TEST FAILED: embedded payload invalid: {filename}")
+        seen.add(filename)
+    required = {name for _, name in PAYLOADS} | {"geeknest-v5a-full.bin"}
+    if seen != required or (APP_DIR / "geeknest-v5a-firmware.bin").read_bytes()[:1] != bytes([0xE9]):
+        raise SystemExit("SELF-TEST FAILED: embedded firmware set or ESP32 signature invalid.")
+    print("SELF-TEST OK: GUI dependencies, serial module, firmware and SHA-256 verified.")
+
+
 if __name__ == "__main__":
+    if "--self-test" in sys.argv:
+        standalone_self_test()
+        raise SystemExit(0)
     window = tk.Tk()
     V5AInstaller(window)
     window.mainloop()
