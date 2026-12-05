@@ -10,6 +10,7 @@ archive_path = dist / "geeknest-v5a-install.zip"
 members = {
     "INSTALLA_V5A.bat": root / "INSTALLA_V5A.bat",
     "install_v5a.py": root / "install_v5a.py",
+    "installer_gui.py": root / "installer_gui.py",
     "LEGGIMI_INSTALLAZIONE.txt": root / "LEGGIMI.txt",
 }
 payloads = (
