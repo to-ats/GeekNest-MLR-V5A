@@ -41,7 +41,9 @@ def main():
     standalone = dist / "INSTALLA_V5A.exe"
     shutil.copy2(exe, standalone)
 
-    with tempfile.TemporaryDirectory() as tmp:
+    # Keep temporary files on the same volume as dist: Windows cannot rename
+    # a file atomically from the runner's system temp drive to the workspace.
+    with tempfile.TemporaryDirectory(dir=dist, prefix=".installer-package-") as tmp:
         extracted = Path(tmp) / "install"
         extracted.mkdir()
         with zipfile.ZipFile(install_zip) as source:
@@ -49,7 +51,7 @@ def main():
         for name in PAYLOADS:
             if not (extracted / name).is_file():
                 raise SystemExit(f"Install ZIP is missing {name}")
-        (extracted / "INSTALLA_V5A.exe").write_bytes(standalone.read_bytes())
+        shutil.copy2(standalone, extracted / "INSTALLA_V5A.exe")
 
         replacement = Path(tmp) / "install-new.zip"
         with zipfile.ZipFile(replacement, "w", allowZip64=True) as target:
