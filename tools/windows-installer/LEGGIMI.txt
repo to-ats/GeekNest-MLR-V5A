@@ -19,7 +19,7 @@
 ## Se qualcosa non funziona
 - Se non appare una porta COM, prova un altro cavo USB dati e controlla il driver CH340/CP210x.
 - Se il dispositivo o la flash non vengono riconosciuti, l'app si ferma senza scrivere il firmware.
-- Se il backup non supera il controllo doppio, l'installazione resta bloccata.
+- Se il backup non supera il confronto con la memoria della radio, l'installazione resta bloccata.
 - Se la scrittura si interrompe, non ripetere tentativi casuali: conserva il backup e chiedi assistenza.
 
 ## Limiti
