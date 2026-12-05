@@ -817,3 +817,22 @@ if '"boot_app0.bin": build' in package_text or '"boot_app0.bin": 0xE000' in pack
 if '"firmware.bin": 0x10000' not in package_text:
     raise SystemExit("V5A firmware offset missing after package patch")
 package_script.write_text(package_text)
+
+
+# Final fail-closed check: the generated human instructions must use the same
+# three-payload layout as the binaries. The upstream template uses single
+# quotes in its f-string, so patch the literal payload fragment independently.
+package_text = package_script.read_text()
+package_text = package_text.replace(
+    "Multi-file installation (use all four files from this same package):",
+    "Multi-file installation (use all three files from this same package):"
+)
+package_text = package_text.replace(
+    "0xe000 {prefix}-boot_app0.bin ",
+    ""
+)
+if "boot_app0.bin" in package_text or "all four files" in package_text or "0xe000" in package_text:
+    raise SystemExit("V5A package instructions still contain obsolete OTA boot_app0/0xE000 entry")
+if "all three files" not in package_text:
+    raise SystemExit("V5A package instructions do not describe the three-file layout")
+package_script.write_text(package_text)
