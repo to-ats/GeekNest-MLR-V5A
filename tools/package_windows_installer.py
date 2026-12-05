@@ -16,7 +16,6 @@ members = {
 payloads = (
     "geeknest-v5a-bootloader.bin",
     "geeknest-v5a-partitions.bin",
-    "geeknest-v5a-boot_app0.bin",
     "geeknest-v5a-firmware.bin",
     "geeknest-v5a-full.bin",
 )
