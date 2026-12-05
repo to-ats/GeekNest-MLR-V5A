@@ -142,8 +142,11 @@ class V5AInstaller:
             if not target.is_file() or sha256_file(target) != expected:
                 raise RuntimeError(f"File danneggiato o modificato: {filename}. Scarica nuovamente il pacchetto.")
         required = {name for _, name in PAYLOADS} | {"geeknest-v5a-full.bin"}
-        if seen != required:
-            raise RuntimeError("L'elenco di integrità non contiene esattamente tutti i file previsti.")
+        allowed = required | {"INSTALLA_V5A.exe"}
+        if not required.issubset(seen) or not seen.issubset(allowed):
+            raise RuntimeError("L'elenco di integrità non contiene esattamente i file previsti.")
+        if getattr(sys, "frozen", False) and "INSTALLA_V5A.exe" not in seen:
+            raise RuntimeError("Manca il controllo di integrità dell'applicazione Windows.")
         if (APP_DIR / "geeknest-v5a-firmware.bin").read_bytes()[:1] != bytes([0xE9]):
             raise RuntimeError("Il firmware non ha una firma ESP32 valida.")
 
@@ -198,6 +201,7 @@ class V5AInstaller:
             verify.unlink(missing_ok=True)
             backup.with_suffix(".bin.sha256").write_text(f"{first_hash}  {backup.name}\n", encoding="ascii")
             self.backup_path = backup
+            self.backup_port = port
             self.emit("log", f"BACKUP VERIFICATO: {backup}")
             self.emit("log", f"SHA-256: {first_hash}")
             self.emit("backup_ok", str(backup))
@@ -223,6 +227,9 @@ class V5AInstaller:
             port = self.selected_com()
         except RuntimeError as exc:
             messagebox.showwarning("Porta USB", str(exc))
+            return
+        if port != self.backup_port:
+            messagebox.showwarning("Porta diversa", "La porta selezionata non è quella usata per il backup. Seleziona la stessa radio e ripeti il controllo.")
             return
         self.busy = True
         self.backup_button.configure(state="disabled")
