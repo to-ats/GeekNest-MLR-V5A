@@ -84,7 +84,7 @@ if '#include "app/mlr_audio_ring.h"' not in board_text:
     )
     board_text = board_text.replace(
         'static bool audio_sampling = false, audio_discard = true;',
-        'static bool audio_sampling = false;\nstatic volatile bool audio_discard = true;\n'
+        'static volatile bool audio_sampling = false;\nstatic volatile bool audio_discard = true;\nstatic bool audio_capture_task_started = false;\n'
         'static mlr_audio_ring_t digital_audio_ring;\n'
         'static portMUX_TYPE audio_mux = portMUX_INITIALIZER_UNLOCKED;\n'
         'static uint16_t spectrum_block[AUDIO_BLOCK];\n'
@@ -97,7 +97,7 @@ if '#include "app/mlr_audio_ring.h"' not in board_text:
   for (;;) {
     size_t bytes = 0;
     if (!audio_sampling) { vTaskDelay(pdMS_TO_TICKS(20)); continue; }
-    const esp_err_t result = i2s_read(I2S_NUM_0, block, sizeof block, &bytes, portMAX_DELAY);
+    const esp_err_t result = i2s_read(I2S_NUM_0, block, sizeof block, &bytes, pdMS_TO_TICKS(20));
     if (result != ESP_OK || bytes != sizeof block) {
       vTaskDelay(pdMS_TO_TICKS(1));
       continue;
@@ -119,9 +119,7 @@ if '#include "app/mlr_audio_ring.h"' not in board_text:
         '  audio_sampling = true; audio_discard = true;',
         '  mlr_audio_ring_init(&digital_audio_ring);\n'
         '  audio_sampling = true; audio_discard = true;\n'
-        '  if (xTaskCreate(audio_capture_task, "audio-capture", 4096, NULL, 2, NULL) != pdPASS) {\n'
-        '    audio_sampling = false; i2s_adc_disable(I2S_NUM_0); i2s_driver_uninstall(I2S_NUM_0);\n'
-        '  }'
+        '  audio_capture_task_started = (xTaskCreate(audio_capture_task, "audio-capture", 4096, NULL, 2, NULL) == pdPASS);'
     )
     old_read = '''bool board_audio_read(uint16_t* samples, size_t count) {
   size_t bytes = 0;
@@ -134,6 +132,14 @@ if '#include "app/mlr_audio_ring.h"' not in board_text:
 }'''
     new_read = '''bool board_audio_read(uint16_t* samples, size_t count) {
   if (!audio_sampling || !samples || !count || count > AUDIO_BLOCK) return false;
+  if (!audio_capture_task_started) {
+    size_t bytes = 0;
+    if (i2s_read(I2S_NUM_0, samples, count * sizeof *samples, &bytes, 0) != ESP_OK || bytes != count * sizeof *samples)
+      return false;
+    if (audio_discard) { audio_discard = false; return false; }
+    for (size_t i = 0; i < count; ++i) samples[i] &= 0x0FFF;
+    return true;
+  }
   bool ready;
   portENTER_CRITICAL(&audio_mux);
   ready = spectrum_block_ready;
