@@ -84,6 +84,12 @@ jobs:
           --name INSTALLA_V5A
           --distpath build/exe --workpath build/work --specpath build
           --collect-all esptool --collect-all serial
+          --add-data "dist/windows-app-data/geeknest-v5a-bootloader.bin;."
+          --add-data "dist/windows-app-data/geeknest-v5a-partitions.bin;."
+          --add-data "dist/windows-app-data/geeknest-v5a-boot_app0.bin;."
+          --add-data "dist/windows-app-data/geeknest-v5a-firmware.bin;."
+          --add-data "dist/windows-app-data/geeknest-v5a-full.bin;."
+          --add-data "dist/windows-app-data/geeknest-v5a-sha256sums.txt;."
           tools/windows-installer/installer_gui.py
 
       - name: Add EXE to the self-contained installation ZIP
@@ -110,6 +116,7 @@ jobs:
             dist/geeknest-v5a-firmware.bin \
             dist/geeknest-v5a-full.bin \
             dist/geeknest-v5a-install.zip \
+            dist/INSTALLA_V5A.exe \
             dist/geeknest-v5a-build-info.json \
             dist/geeknest-v5a-sha256sums.txt \
             --title "GeekNest V5A MLR - build ${{ github.run_number }}" \
