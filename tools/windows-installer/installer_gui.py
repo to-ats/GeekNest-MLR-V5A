@@ -186,7 +186,7 @@ class V5AInstaller:
                 raise RuntimeError("Il dispositivo non è stato riconosciuto come ESP32 classico.")
             self.emit("status", "Lettura identificativo memoria flash…")
             flash = self.esptool_call(port, "flash-id")
-            if not re.search(r"Detected flash size:\\s*4\\s*MB", flash, re.IGNORECASE):
+            if not re.search(r"Detected flash size:\s*4\s*MB", flash, re.IGNORECASE):
                 raise RuntimeError("Non posso confermare una memoria flash da 4 MB. Mi fermo senza modificare la radio.")
             self.emit("check_ok", f"Radio riconosciuta su {port}: ESP32 classico, flash 4 MB. Controllo completato. Nessun backup creato e nessun dato scritto.")
         except Exception as exc:
@@ -225,7 +225,7 @@ Ora vuoi avviare manualmente la lettura e la verifica del backup completo da 4 M
             if "ESP32" not in chip.upper():
                 raise RuntimeError("La radio non risponde come ESP32 classico.")
             flash = self.esptool_call(port, "flash-id")
-            if not re.search(r"Detected flash size:\\s*4\\s*MB", flash, re.IGNORECASE):
+            if not re.search(r"Detected flash size:\s*4\s*MB", flash, re.IGNORECASE):
                 raise RuntimeError("Memoria flash da 4 MB non confermata. Backup interrotto.")
             backup_dir = Path.home() / "Documents" / "GeekNest V5A" / "backup_originale"
             backup_dir.mkdir(parents=True, exist_ok=True)
@@ -240,8 +240,7 @@ Ora vuoi avviare manualmente la lettura e la verifica del backup completo da 4 M
             if not backup.is_file() or backup.stat().st_size != FLASH_SIZE:
                 raise RuntimeError("Il backup non ha superato la verifica. Nessun firmware è stato scritto.")
             first_hash = sha256_file(backup)
-            backup.with_suffix(".bin.sha256").write_text(f"{first_hash}  {backup.name}
-", encoding="ascii")
+            backup.with_suffix(".bin.sha256").write_text(f"{first_hash}  {backup.name}\\n", encoding="ascii")
             self.backup_path = backup
             self.backup_port = port
             self.emit("log", f"BACKUP VERIFICATO: {backup}")
