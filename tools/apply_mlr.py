@@ -207,6 +207,11 @@ if '#include "app/mlr_rtty.h"' not in receiver_text:
         '#include "receiver.h"',
         '#include "receiver.h"' + chr(10) + '#include "app/mlr_rtty.h"'
     )
+if '#include "app/mlr_channel_banks.h"' not in receiver_text:
+    receiver_text = receiver_text.replace(
+        '#include "receiver.h"',
+        '#include "receiver.h"' + chr(10) + '#include "app/mlr_channel_banks.h"'
+    )
 if "static mlr_rtty_t rtty_decoder;" not in receiver_text:
     receiver_text = receiver_text.replace(
         "static si473x_t chip;",
@@ -214,6 +219,7 @@ if "static mlr_rtty_t rtty_decoder;" not in receiver_text:
         "static mlr_rtty_t rtty_decoder;" + chr(10) +
         "static bool rtty_enabled = false;" + chr(10) +
         "static bool rtty_stream_active = false;" + chr(10) +
+        "static bool meter_preset_mode = false;" + chr(10) +
         "static char rtty_text[128];"
     )
 
@@ -283,7 +289,18 @@ static void append_rtty_text(const char* text, size_t count) {
 receiver_text = receiver_text.replace(
     "  } else if (field == UI_FIELD_VOLUME) toggle_mute();",
     "  } else if (field == UI_FIELD_MODE) set_rtty_enabled(!rtty_enabled);" + chr(10) +
+    "  else if (field == UI_FIELD_STEP) { if (meter_preset_mode) mlr_channel_bank_turn(1); meter_preset_mode = true; if (mlr_channel_step(&model, 0)) changed_configuration(); dirty = true; }" + chr(10) +
     "  else if (field == UI_FIELD_VOLUME) toggle_mute();",
+    1
+)
+receiver_text = receiver_text.replace(
+    "  else { field = (ui_field_t)((field + 1) % UI_FIELD_COUNT); dirty = true; }",
+    "  else { if (field == UI_FIELD_STEP && meter_preset_mode) meter_preset_mode = false; field = (ui_field_t)((field + 1) % UI_FIELD_COUNT); dirty = true; }",
+    1
+)
+receiver_text = receiver_text.replace(
+    "    case UI_FIELD_STEP: radio_model_turn_step(&model, delta); break;",
+    "    case UI_FIELD_STEP: if (meter_preset_mode) { if (mlr_channel_step(&model, delta)) changed_configuration(); } else radio_model_turn_step(&model, delta); break;",
     1
 )
 receiver_text = receiver_text.replace(
@@ -295,6 +312,11 @@ receiver_text = receiver_text.replace(
 receiver_text = receiver_text.replace(
     "  view.ps = rds_ps(&chip.rds); view.message = radio_message();",
     '  view.ps = rtty_enabled ? "RTTY 45.45" : rds_ps(&chip.rds); view.message = radio_message();',
+    1
+)
+receiver_text = receiver_text.replace(
+    '  view.notice = power_pending ? "Release to power off" : theme_notice ? theme_text : NULL;',
+    '  view.notice = power_pending ? "Release to power off" : meter_preset_mode ? (strcmp(mlr_channel_bank_name(), "Radioamatori") == 0 ? "Presets: Radioamatori" : "Presets: Broadcasting") : theme_notice ? theme_text : NULL;',
     1
 )
 receiver_text = receiver_text.replace(
