@@ -76,7 +76,7 @@ def verify_package():
     if not sums.is_file():
         stop("Manca il file dei checksum. Pacchetto non verificabile: riscarica lo ZIP.")
     for line in sums.read_text(encoding="utf-8").splitlines():
-            parts = line.split()
+        parts = line.split()
         if len(parts) != 2:
             stop("Manifest checksum non valido. Riscarica il pacchetto.")
         digest, filename = parts
