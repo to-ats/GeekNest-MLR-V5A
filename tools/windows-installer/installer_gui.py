@@ -1,21 +1,23 @@
 #!/usr/bin/env python3
-"""Simple graphical, backup-first installer for GeekNest V5A."""
+"""GUI backup-first installer for GeekNest V5A ESP32, packaged as a Windows EXE."""
 from __future__ import annotations
 
 import hashlib
 import queue
 import re
+import sys
 import threading
 import time
-import sys
 from pathlib import Path
 import tkinter as tk
 from tkinter import ttk, messagebox
+import contextlib
+import io
 
 import esptool
 from serial.tools import list_ports
 
-ROOT = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent
+APP_DIR = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent
 FLASH_SIZE = 0x400000
 PAYLOADS = [
     ("0x1000", "geeknest-v5a-bootloader.bin"),
@@ -23,46 +25,67 @@ PAYLOADS = [
     ("0xE000", "geeknest-v5a-boot_app0.bin"),
     ("0x10000", "geeknest-v5a-firmware.bin"),
 ]
+MANIFEST = "geeknest-v5a-sha256sums.txt"
 
 
-class Installer:
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+class V5AInstaller:
     def __init__(self, root: tk.Tk):
         self.root = root
-        root.title("GeekNest V5A - Installazione e backup")
-        root.geometry("650x500")
-        root.minsize(580, 440)
+        self.root.title("GeekNest V5A - Installazione assistita")
+        self.root.geometry("720x560")
+        self.root.minsize(650, 500)
         self.events: queue.Queue = queue.Queue()
         self.busy = False
-
-        ttk.Label(root, text="GeekNest V5A", font=("Segoe UI", 19, "bold")).pack(pady=(16, 2))
-        ttk.Label(root, text="Installazione guidata • Backup prima di ogni modifica", font=("Segoe UI", 10)).pack(pady=(0, 12))
-
-        warning = ttk.LabelFrame(root, text="ATTENZIONE")
-        warning.pack(fill="x", padx=16, pady=5)
-        ttk.Label(warning, text="Solo GeekNest V5A con ESP32 classico e memoria flash da 4 MB.\nNon usare su ATS Mini o altri modelli.", foreground="#9b1c1c").pack(anchor="w", padx=10, pady=8)
-
-        port_frame = ttk.Frame(root)
-        port_frame.pack(fill="x", padx=16, pady=10)
-        ttk.Label(port_frame, text="Porta USB della radio:").pack(side="left")
-        self.port = tk.StringVar()
-        self.combo = ttk.Combobox(port_frame, textvariable=self.port, state="readonly", width=22)
-        self.combo.pack(side="left", padx=8)
-        ttk.Button(port_frame, text="Rileva porte", command=self.refresh_ports).pack(side="left")
-
-        self.status = tk.StringVar(value="1. Collega la radio accesa con un cavo USB dati.")
-        ttk.Label(root, textvariable=self.status, wraplength=600).pack(fill="x", padx=18, pady=8)
-
-        self.log = tk.Text(root, height=13, wrap="word", state="disabled", font=("Consolas", 9))
-        self.log.pack(fill="both", expand=True, padx=16, pady=6)
-
-        bottom = ttk.Frame(root)
-        bottom.pack(fill="x", padx=16, pady=12)
-        self.start_button = ttk.Button(bottom, text="Controlla, crea backup e installa", command=self.start)
-        self.start_button.pack(side="left")
-        ttk.Button(bottom, text="Chiudi", command=root.destroy).pack(side="right")
-
+        self.backup_path: Path | None = None
+        self.selected_port = tk.StringVar()
+        self.status = tk.StringVar(value="Collega la radio accesa al PC con un cavo USB dati.")
+        self._build_ui()
         self.refresh_ports()
-        root.after(150, self.poll_events)
+        self.root.after(150, self.poll_events)
+        self.root.protocol("WM_DELETE_WINDOW", self.close)
+
+    def _build_ui(self):
+        ttk.Label(self.root, text="GeekNest V5A", font=("Segoe UI", 21, "bold")).pack(pady=(15, 2))
+        ttk.Label(self.root, text="Procedura semplice: prima controlliamo e salviamo la radio, poi decidi se installare.",
+                  font=("Segoe UI", 10), wraplength=670).pack(pady=(0, 12))
+
+        warning = ttk.LabelFrame(self.root, text="ATTENZIONE - modello supportato")
+        warning.pack(fill="x", padx=16, pady=4)
+        ttk.Label(warning,
+                  text="Solo GeekNest V5A con ESP32 classico e flash da 4 MB. Non usare su ATS Mini o altri modelli.",
+                  foreground="#9b1c1c", wraplength=660).pack(anchor="w", padx=10, pady=8)
+
+        port_frame = ttk.Frame(self.root)
+        port_frame.pack(fill="x", padx=18, pady=12)
+        ttk.Label(port_frame, text="Porta USB:").pack(side="left")
+        self.port_combo = ttk.Combobox(port_frame, textvariable=self.selected_port, state="readonly", width=38)
+        self.port_combo.pack(side="left", padx=8)
+        ttk.Button(port_frame, text="Rileva di nuovo", command=self.refresh_ports).pack(side="left")
+
+        ttk.Label(self.root, textvariable=self.status, wraplength=675).pack(fill="x", padx=20, pady=(0, 8))
+
+        steps = ttk.Frame(self.root)
+        steps.pack(fill="x", padx=18, pady=4)
+        self.backup_button = ttk.Button(steps, text="1. Controlla radio e crea BACKUP", command=self.start_backup)
+        self.backup_button.pack(fill="x", pady=4)
+        self.install_button = ttk.Button(steps, text="2. Installa nuovo firmware", command=self.start_install, state="disabled")
+        self.install_button.pack(fill="x", pady=4)
+
+        self.log = tk.Text(self.root, height=14, wrap="word", state="disabled", font=("Consolas", 9))
+        self.log.pack(fill="both", expand=True, padx=18, pady=8)
+
+        bottom = ttk.Frame(self.root)
+        bottom.pack(fill="x", padx=18, pady=(0, 14))
+        ttk.Button(bottom, text="Apri cartella backup", command=self.open_backup_folder).pack(side="left")
+        ttk.Button(bottom, text="Chiudi", command=self.close).pack(side="right")
 
     def log_line(self, text: str):
         self.log.configure(state="normal")
@@ -72,110 +95,151 @@ class Installer:
 
     def refresh_ports(self):
         ports = list(list_ports.comports())
-        values = [f"{p.device} — {p.description}" for p in ports]
-        self.combo["values"] = values
+        values = [f"{p.device} — {p.description or 'Porta seriale'}" for p in ports]
+        self.port_combo["values"] = values
         if values:
-            preferred = next((v for v in values if any(x in v.lower() for x in ("ch340", "cp210", "usb serial"))), values[0])
-            self.combo.set(preferred)
-            self.status.set("Porta rilevata. Verifica che sia quella della GeekNest V5A.")
+            preferred = next((v for v in values if any(k in v.lower() for k in ("ch340", "cp210", "usb serial"))), values[0])
+            self.selected_port.set(preferred)
+            self.status.set("Porta rilevata. Seleziona quella della radio, poi premi il pulsante 1.")
         else:
-            self.combo.set("")
-            self.status.set("Nessuna porta rilevata. Prova un cavo USB dati e premi Rileva porte.")
+            self.selected_port.set("")
+            self.status.set("Nessuna porta rilevata. Controlla il cavo USB dati e premi «Rileva di nuovo».")
 
-    def emit(self, kind, value):
+    def emit(self, kind, value=None):
         self.events.put((kind, value))
 
-    def poll_events(self):
-        try:
-            while True:
-                kind, value = self.events.get_nowait()
-                if kind == "log":
-                    self.log_line(value)
-                elif kind == "status":
-                    self.status.set(value)
-                elif kind == "done":
-                    self.busy = False
-                    self.start_button.configure(state="normal")
-                    if value:
-                        messagebox.showinfo("Operazione completata", value)
-                    else:
-                        messagebox.showwarning("Operazione interrotta", "Nessuna scrittura completata. Leggi il messaggio nel riquadro.")
-        except queue.Empty:
-            pass
-        self.root.after(150, self.poll_events)
-
-    def esptool_call(self, port: str, *args: str):
-        import contextlib
-        import io
+    def esptool_call(self, port: str, *args: str) -> str:
         output = io.StringIO()
         try:
             with contextlib.redirect_stdout(output), contextlib.redirect_stderr(output):
                 esptool.main(["--chip", "esp32", "--port", port, "--baud", "115200", *args])
         except SystemExit as exc:
             if exc.code not in (None, 0):
-                raise RuntimeError(f"esptool ha restituito codice {exc.code}: {output.getvalue()}")
-        text = output.getvalue()
-        if text.strip():
-            self.emit("log", text)
-        return text
+                raise RuntimeError(f"Comunicazione ESP32 non riuscita (codice {exc.code}).\n{output.getvalue()}")
+        result = output.getvalue()
+        if result.strip():
+            self.emit("log", result)
+        return result
 
     def verify_package(self):
-        for _, name in PAYLOADS:
-            if not (ROOT / name).is_file():
-                raise RuntimeError(f"File mancante: {name}. Estrai nuovamente tutto lo ZIP.")
-        manifest = ROOT / "geeknest-v5a-sha256sums.txt"
-        if not manifest.is_file():
-            raise RuntimeError("Manifest SHA-256 mancante. Pacchetto non verificabile.")
-        for line in manifest.read_text(encoding="utf-8").splitlines():
+        missing = [name for _, name in PAYLOADS if not (APP_DIR / name).is_file()]
+        if missing:
+            raise RuntimeError("Pacchetto incompleto. Mancano: " + ", ".join(missing))
+        manifest_path = APP_DIR / MANIFEST
+        if not manifest_path.is_file():
+            raise RuntimeError("Manca il file dei controlli di integrità. Estrai nuovamente tutto lo ZIP.")
+        seen = set()
+        for line in manifest_path.read_text(encoding="utf-8").splitlines():
             parts = line.split()
             if len(parts) != 2:
-                raise RuntimeError("Manifest SHA-256 non valido.")
-            digest, filename = parts
-            target = ROOT / filename.lstrip("*")
-            if not target.is_file() or hashlib.sha256(target.read_bytes()).hexdigest() != digest:
-                raise RuntimeError(f"Controllo integrità fallito: {filename}.")
-        if (ROOT / "geeknest-v5a-firmware.bin").read_bytes()[:1] != b"\\xE9":
+                raise RuntimeError("Elenco dei controlli di integrità non valido.")
+            expected, filename = parts
+            filename = filename.lstrip("*")
+            if filename in seen or Path(filename).name != filename:
+                raise RuntimeError("Nome file non valido nell'elenco di integrità.")
+            seen.add(filename)
+            target = APP_DIR / filename
+            if not target.is_file() or sha256_file(target) != expected:
+                raise RuntimeError(f"File danneggiato o modificato: {filename}. Scarica nuovamente il pacchetto.")
+        required = {name for _, name in PAYLOADS} | {"geeknest-v5a-full.bin"}
+        if seen != required:
+            raise RuntimeError("L'elenco di integrità non contiene esattamente tutti i file previsti.")
+        if (APP_DIR / "geeknest-v5a-firmware.bin").read_bytes()[:1] != bytes([0xE9]):
             raise RuntimeError("Il firmware non ha una firma ESP32 valida.")
 
-    def start(self):
+    def selected_com(self) -> str:
+        value = self.selected_port.get().split(" — ", 1)[0].strip()
+        if not re.fullmatch(r"COM\d+", value, re.IGNORECASE):
+            raise RuntimeError("Seleziona una porta COM valida.")
+        return value
+
+    def start_backup(self):
         if self.busy:
             return
-        selected = self.port.get().split(" — ", 1)[0].strip()
-        if not selected:
-            messagebox.showwarning("Porta USB", "Collega la radio e rileva la porta USB.")
+        try:
+            port = self.selected_com()
+        except RuntimeError as exc:
+            messagebox.showwarning("Porta USB", str(exc))
             return
-        if not messagebox.askyesno("Conferma modello", "Confermi che il dispositivo collegato è una GeekNest V5A con ESP32 classico e flash da 4 MB?\n\nSe non sei sicuro, premi NO."):
-            return
-        if not messagebox.askyesno("Ultimo controllo", "La procedura crea prima un backup completo. Solo dopo il backup ti chiederà conferma per installare.\n\nNon scollegare il cavo durante l'operazione. Continuare?"):
+        if not messagebox.askyesno("Conferma modello",
+            "Confermi che è una GeekNest V5A con ESP32 classico e flash da 4 MB?\n\nSe hai dubbi, premi NO."):
             return
         self.busy = True
-        self.start_button.configure(state="disabled")
-        threading.Thread(target=self.worker, args=(selected,), daemon=True).start()
+        self.backup_button.configure(state="disabled")
+        self.install_button.configure(state="disabled")
+        threading.Thread(target=self.backup_worker, args=(port,), daemon=True).start()
 
-    def worker(self, port: str):
+    def backup_worker(self, port: str):
         try:
-            self.emit("status", "Verifica dei file del pacchetto…")
+            self.emit("status", "Controllo dei file e dei collegamenti…")
             self.verify_package()
-            self.emit("log", "Pacchetto e checksum: OK.")
+            self.emit("log", "Integrità dei file del firmware: OK.")
             self.emit("status", f"Verifica della radio sulla porta {port}…")
-            self.esptool_call(port, "chip-id")
+            chip = self.esptool_call(port, "chip-id")
+            if "ESP32" not in chip.upper():
+                raise RuntimeError("Il dispositivo non è stato riconosciuto come ESP32 classico.")
             flash = self.esptool_call(port, "flash-id")
             if not re.search(r"Detected flash size:\s*4\s*MB", flash, re.IGNORECASE):
-                raise RuntimeError("Non riesco a confermare una flash da 4 MB. Per sicurezza mi fermo senza scrivere.")
-            self.emit("status", "Creazione del backup completo (4 MB)…")
-            backup_dir = ROOT / "backup_originale"
-            backup_dir.mkdir(exist_ok=True)
-            backup = backup_dir / f"geeknest-v5a-flash-{time.strftime('%Y%m%d-%H%M%S')}.bin"
+                raise RuntimeError("Non posso confermare una memoria flash da 4 MB. Mi fermo senza modificare la radio.")
+            backup_dir = Path.home() / "Documents" / "GeekNest V5A" / "backup_originale"
+            backup_dir.mkdir(parents=True, exist_ok=True)
+            stamp = time.strftime("%Y%m%d-%H%M%S")
+            backup = backup_dir / f"geeknest-v5a-flash-{stamp}.bin"
+            verify = backup.with_suffix(".verify.bin")
+            self.emit("status", "Sto salvando tutta la memoria della radio (4 MB). Non scollegare il cavo…")
             self.esptool_call(port, "read-flash", "0x0", hex(FLASH_SIZE), str(backup))
             if not backup.is_file() or backup.stat().st_size != FLASH_SIZE:
-                raise RuntimeError("Backup non valido. Non verrà scritto alcun firmware.")
-            self.emit("log", f"Backup verificato: {backup} ({backup.stat().st_size:,} byte)")
-            self.emit("status", "Backup completato. Attendo la tua conferma prima di installare.")
-            self.emit("confirm", str(backup))
+                raise RuntimeError("Il backup non ha la dimensione prevista. Nessun firmware è stato scritto.")
+            first_hash = sha256_file(backup)
+            self.emit("status", "Controllo il backup con una seconda lettura…")
+            self.esptool_call(port, "read-flash", "0x0", hex(FLASH_SIZE), str(verify))
+            if not verify.is_file() or verify.stat().st_size != FLASH_SIZE or sha256_file(verify) != first_hash:
+                raise RuntimeError("Le due letture del backup non coincidono. Non installerò il firmware.")
+            verify.unlink(missing_ok=True)
+            backup.with_suffix(".bin.sha256").write_text(f"{first_hash}  {backup.name}\n", encoding="ascii")
+            self.backup_path = backup
+            self.emit("log", f"BACKUP VERIFICATO: {backup}")
+            self.emit("log", f"SHA-256: {first_hash}")
+            self.emit("backup_ok", str(backup))
         except Exception as exc:
-            self.emit("log", f"ERRORE: {exc}")
-            self.emit("status", "Operazione fermata. Nessun altro passaggio verrà eseguito.")
-            self.emit("done", False)
+            self.emit("log", f"OPERAZIONE FERMATA: {exc}")
+            self.emit("failed", "Backup non completato. Il nuovo firmware NON è stato scritto.")
+
+    def start_install(self):
+        if self.busy or not self.backup_path or not self.backup_path.is_file():
+            messagebox.showwarning("Backup necessario", "Prima completa il backup verificato.")
+            return
+        accepted = messagebox.askyesno(
+            "Conferma installazione",
+            "Il backup è stato verificato e conservato in Documenti.\n\n"
+            "La procedura aggiorna bootloader, tabella delle partizioni e firmware.\n"
+            "È destinata solo alla GeekNest V5A ESP32 con flash da 4 MB.\n\n"
+            "Vuoi procedere? Premi NO per fermarti senza modificare la radio."
+        )
+        if not accepted:
+            self.status.set("Installazione annullata. Il backup è conservato; la radio non è stata modificata.")
+            return
+        try:
+            port = self.selected_com()
+        except RuntimeError as exc:
+            messagebox.showwarning("Porta USB", str(exc))
+            return
+        self.busy = True
+        self.backup_button.configure(state="disabled")
+        self.install_button.configure(state="disabled")
+        threading.Thread(target=self.flash_worker, args=(port,), daemon=True).start()
+
+    def flash_worker(self, port: str):
+        try:
+            self.emit("status", "Scrittura del firmware in corso. Non scollegare la radio…")
+            args = ["write-flash", "--flash-mode", "dio", "--flash-freq", "40m", "--flash-size", "4MB"]
+            for offset, filename in PAYLOADS:
+                args.extend([offset, str(APP_DIR / filename)])
+            self.esptool_call(port, *args)
+            self.emit("installed", "Scrittura terminata. Lascia riavviare la radio senza scollegare il cavo.")
+        except Exception as exc:
+            self.emit("log", f"ERRORE DURANTE LA SCRITTURA: {exc}")
+            self.emit("failed", "La scrittura non è stata confermata. Non ripetere tentativi: conserva il backup e chiedi assistenza.")
 
     def poll_events(self):
         try:
@@ -185,43 +249,45 @@ class Installer:
                     self.log_line(value)
                 elif kind == "status":
                     self.status.set(value)
-                elif kind == "confirm":
+                elif kind == "backup_ok":
                     self.busy = False
-                    self.start_button.configure(state="normal")
-                    if messagebox.askyesno("Backup completato", f"Il backup completo è stato salvato qui:\n{value}\n\nOra installare il nuovo firmware?"):
-                        self.busy = True
-                        self.start_button.configure(state="disabled")
-                        threading.Thread(target=self.flash_worker, daemon=True).start()
-                    else:
-                        self.status.set("Installazione annullata. Il backup è conservato; la radio non è stata modificata.")
-                elif kind == "done":
+                    self.backup_button.configure(state="normal")
+                    self.install_button.configure(state="normal")
+                    self.status.set("Backup completo e verificato. Ora puoi decidere se installare.")
+                    messagebox.showinfo("Backup completato", f"Backup verificato e salvato in:\n{value}\n\nPuoi fermarti qui oppure premere il pulsante 2.")
+                elif kind == "installed":
                     self.busy = False
-                    self.start_button.configure(state="normal")
-                    if value:
-                        messagebox.showinfo("Completato", value)
-                    else:
-                        messagebox.showwarning("Operazione fermata", "Nessuna ulteriore scrittura eseguita. Controlla il messaggio.")
+                    self.backup_button.configure(state="normal")
+                    self.install_button.configure(state="disabled")
+                    self.status.set("Installazione terminata. Attendi il riavvio della radio.")
+                    messagebox.showinfo("Scrittura terminata", value + "\n\nLa ricezione e il display dovranno essere verificati sulla radio.")
+                elif kind == "failed":
+                    self.busy = False
+                    self.backup_button.configure(state="normal")
+                    self.install_button.configure(state="normal" if self.backup_path else "disabled")
+                    self.status.set(value)
+                    messagebox.showwarning("Procedura fermata", value)
         except queue.Empty:
             pass
         self.root.after(150, self.poll_events)
 
-    def flash_worker(self):
-        try:
-            selected = self.port.get().split(" — ", 1)[0].strip()
-            self.emit("status", "Scrittura firmware in corso. Non scollegare la radio…")
-            args = ["write-flash", "--flash-mode", "dio", "--flash-freq", "40m", "--flash-size", "4MB"]
-            for offset, filename in PAYLOADS:
-                args.extend([offset, str(ROOT / filename)])
-            self.esptool_call(selected, *args)
-            self.emit("status", "Scrittura completata. Lascia riavviare la radio.")
-            self.emit("done", "Firmware scritto. La prova di ricezione e del display dovrà essere fatta sulla radio.")
-        except Exception as exc:
-            self.emit("log", f"ERRORE DURANTE LA SCRITTURA: {exc}")
-            self.emit("status", "Scrittura interrotta o non confermata. Non scollegare subito la radio.")
-            self.emit("done", False)
+    def open_backup_folder(self):
+        folder = Path.home() / "Documents" / "GeekNest V5A" / "backup_originale"
+        folder.mkdir(parents=True, exist_ok=True)
+        if sys.platform == "win32":
+            import os
+            os.startfile(str(folder))
+        else:
+            messagebox.showinfo("Backup", str(folder))
+
+    def close(self):
+        if self.busy:
+            messagebox.showwarning("Operazione in corso", "Attendi la fine dell'operazione. Non chiudere l'applicazione.")
+            return
+        self.root.destroy()
 
 
 if __name__ == "__main__":
     window = tk.Tk()
-    app = Installer(window)
+    V5AInstaller(window)
     window.mainloop()
