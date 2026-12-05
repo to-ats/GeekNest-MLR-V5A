@@ -35,6 +35,10 @@ void mlr_rtty_init(mlr_rtty_t* decoder) {
   decoder->last_tone = 1; // mark idle
 }
 
+void mlr_rtty_set_reverse(mlr_rtty_t* decoder, bool reverse) {
+  if (decoder) { decoder->reverse = reverse; decoder->last_tone = reverse ? 2 : 1; }
+}
+
 static uint8_t classify(const int16_t* window) {
   /* 2*cos(2*pi*f/Fs), precomputed for 2125 Hz mark and 2295 Hz space. */
   const float mark = goertzel(window, 1.34311791f);
@@ -58,7 +62,8 @@ size_t mlr_rtty_process(mlr_rtty_t* d, const uint16_t* samples, size_t count, ch
     int16_t ordered[RTTY_WINDOW];
     for (size_t i = 0; i < RTTY_WINDOW; ++i)
       ordered[i] = d->window[(d->write_pos + i) % RTTY_WINDOW];
-    const uint8_t tone = classify(ordered);
+    uint8_t tone = classify(ordered);
+    if (d->reverse && tone) tone = tone == 1 ? 2 : 1;
     const uint32_t center = d->samples_seen - RTTY_WINDOW / 2;
 
     if (d->state == RTTY_IDLE) {
