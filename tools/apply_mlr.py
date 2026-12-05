@@ -62,7 +62,7 @@ if metrics_test not in tests_text:
 # Run the synthetic RTTY decoder regression test in the native suite.
 rtty_test = "run rtty test/native/rtty_test.c src/app/mlr_rtty.c -lm"
 if rtty_test not in tests_text:
-    tests_text += "\\n" + rtty_test
+    tests_text += chr(10) + rtty_test
     native_tests.write_text(tests_text)
 
 # Replace the spectrum-only foreground read with continuous DMA draining.
@@ -184,28 +184,36 @@ elif "board_audio_stream_overruns" not in board_c.read_text():
     raise SystemExit("Audio FIFO include exists but board integration is incomplete")
 
 
+
 # Integrate the lightweight RTTY decoder into the V5A receiver and main text area.
 receiver = upstream / "src" / "app" / "receiver.c"
 receiver_text = receiver.read_text()
 if '#include "app/mlr_rtty.h"' not in receiver_text:
     receiver_text = receiver_text.replace(
         '#include "receiver.h"',
-        '#include "receiver.h"\\n#include "app/mlr_rtty.h"'
+        '#include "receiver.h"' + chr(10) + '#include "app/mlr_rtty.h"'
     )
 if "static mlr_rtty_t rtty_decoder;" not in receiver_text:
     receiver_text = receiver_text.replace(
         "static si473x_t chip;",
-        "static si473x_t chip;\\n"
-        "static mlr_rtty_t rtty_decoder;\\n"
-        "static bool rtty_enabled = false;\\n"
+        "static si473x_t chip;" + chr(10) +
+        "static mlr_rtty_t rtty_decoder;" + chr(10) +
+        "static bool rtty_enabled = false;" + chr(10) +
         "static char rtty_text[128];"
     )
-receiver_text = receiver_text.replace(
-    "static const char* radio_message(void) {\\n  return rds_enhanced_text(&chip.rds)[0] ? rds_enhanced_text(&chip.rds) : rds_radio_text(&chip.rds);\\n}",
-    "static const char* radio_message(void) {\\n"
-    "  if (rtty_enabled) return rtty_text;\\n"
-    "  return rds_enhanced_text(&chip.rds)[0] ? rds_enhanced_text(&chip.rds) : rds_radio_text(&chip.rds);\\n}"
-)
+
+radio_message_old = """static const char* radio_message(void) {
+  return rds_enhanced_text(&chip.rds)[0] ? rds_enhanced_text(&chip.rds) : rds_radio_text(&chip.rds);
+}"""
+radio_message_new = """static const char* radio_message(void) {
+  if (rtty_enabled) return rtty_text;
+  return rds_enhanced_text(&chip.rds)[0] ? rds_enhanced_text(&chip.rds) : rds_radio_text(&chip.rds);
+}"""
+if radio_message_old in receiver_text:
+    receiver_text = receiver_text.replace(radio_message_old, radio_message_new, 1)
+elif radio_message_new not in receiver_text:
+    raise SystemExit("Cannot locate radio_message() for RTTY text display")
+
 changed_old = """static void changed_configuration(void) {
   if (chip.seeking && !si473x_cancel_seek(&chip)) fail();
   seek_mode = false; pending_seek = seek_direction = 0;
@@ -234,6 +242,7 @@ if "static void set_rtty_enabled(bool enabled)" not in receiver_text:
   }
   rtty_enabled = enabled;
   mlr_rtty_init(&rtty_decoder);
+  mlr_rtty_set_reverse(&rtty_decoder, radio_model_mode(&model) == SI473X_LSB);
   rtty_text[0] = 0;
   board_audio_stream_enable(enabled && audio_ready && !reconfigure);
   serial_println(enabled ? "RTTY decoder ON (45.45 baud, 170 Hz shift)" : "RTTY decoder OFF");
@@ -241,7 +250,7 @@ if "static void set_rtty_enabled(bool enabled)" not in receiver_text:
 }
 static void append_rtty_text(const char* text, size_t count) {
   for (size_t i = 0; i < count; ++i) {
-    if (text[i] == '\\r') continue;
+    if ((unsigned char)text[i] == 13) continue;
     size_t length = strlen(rtty_text);
     if (length >= sizeof rtty_text - 2) {
       memmove(rtty_text, rtty_text + 1, sizeof rtty_text - 2);
@@ -256,32 +265,38 @@ static void append_rtty_text(const char* text, size_t count) {
 
 receiver_text = receiver_text.replace(
     "  } else if (field == UI_FIELD_VOLUME) toggle_mute();",
-    "  } else if (field == UI_FIELD_MODE) set_rtty_enabled(!rtty_enabled);\\n"
+    "  } else if (field == UI_FIELD_MODE) set_rtty_enabled(!rtty_enabled);" + chr(10) +
     "  else if (field == UI_FIELD_VOLUME) toggle_mute();",
     1
 )
 receiver_text = receiver_text.replace(
     "    else if (c == 'm') toggle_mute();",
-    "    else if (c == 'd') set_rtty_enabled(!rtty_enabled);\\n"
+    "    else if (c == 'd') set_rtty_enabled(!rtty_enabled);" + chr(10) +
     "    else if (c == 'm') toggle_mute();",
     1
 )
 receiver_text = receiver_text.replace(
     "  view.ps = rds_ps(&chip.rds); view.message = radio_message();",
-    "  view.ps = rtty_enabled ? \"RTTY 45.45\" : rds_ps(&chip.rds); view.message = radio_message();",
+    '  view.ps = rtty_enabled ? "RTTY 45.45" : rds_ps(&chip.rds); view.message = radio_message();',
     1
 )
 receiver_text = receiver_text.replace(
-    "  radio_model_init(&model);\\n  load_settings();",
-    "  radio_model_init(&model);\\n  mlr_rtty_init(&rtty_decoder);\\n  load_settings();",
+    "  radio_model_init(&model);" + chr(10) + "  load_settings();",
+    "  radio_model_init(&model);" + chr(10) +
+    "  mlr_rtty_init(&rtty_decoder);" + chr(10) +
+    "  load_settings();",
     1
 )
 receiver_text = receiver_text.replace(
     "      if (set_audio_muted(muted)) { audio_ready = true; board_speaker_set_enabled(true); }",
-    "      if (set_audio_muted(muted)) {\\n"
-    "        audio_ready = true; board_speaker_set_enabled(true);\\n"
-    "        if (rtty_enabled) { mlr_rtty_init(&rtty_decoder); board_audio_stream_enable(true); }\\n"
-    "      }",
+    """      if (set_audio_muted(muted)) {
+        audio_ready = true; board_speaker_set_enabled(true);
+        if (rtty_enabled) {
+          mlr_rtty_init(&rtty_decoder);
+          mlr_rtty_set_reverse(&rtty_decoder, radio_model_mode(&model) == SI473X_LSB);
+          board_audio_stream_enable(true);
+        }
+      }""",
     1
 )
 audio_marker = "  if (BOARD_AUDIO_RATE && now - last_spectrum >= 66) {"
@@ -294,16 +309,19 @@ if "mlr_rtty_process(&rtty_decoder" not in receiver_text:
       const size_t decoded_count = mlr_rtty_process(&rtty_decoder, audio_samples, audio_count, decoded, sizeof decoded);
       if (decoded_count) {
         append_rtty_text(decoded, decoded_count);
-        serial_printf("RTTY [%.*s]\\n", (int)decoded_count, decoded);
         dirty = true;
       }
     }
   }
 """
-    if audio_marker not in receiver_text: raise SystemExit("Cannot locate receiver audio update point")
+    if audio_marker not in receiver_text:
+        raise SystemExit("Cannot locate receiver audio update point")
     receiver_text = receiver_text.replace(audio_marker, audio_code+audio_marker, 1)
+
 if "board_audio_stream_read(audio_samples, 256)" not in receiver_text:
     raise SystemExit("RTTY audio consumer insertion failed")
+if "mlr_rtty_set_reverse(&rtty_decoder" not in receiver_text:
+    raise SystemExit("RTTY sideband polarity handling missing")
 receiver.write_text(receiver_text)
 
 # Preserve the pinned TinyRadio V5A frequency model. It explicitly supports
