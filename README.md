@@ -5,11 +5,11 @@ Firmware personalizzato per GeekNest V5A, con priorità alla ricezione multiband
 ## Obiettivi
 
 - Conservare la base TinyRadio V5A: display a colori, temi, analizzatore di spettro audio e ricezione SI4732.
-- Sintonia libera HF fino al limite effettivo del SI4732-A10 (2,3–26,1 MHz), nei limiti effettivi del circuito e del chip.
+- Sintonia libera HF 1,711–30 MHz secondo il modello upstream TinyRadio V5A; il tratto oltre 2,3–26,1 MHz è fuori dall'intervallo indicato nel datasheet breve SI4732-A10 e va verificato sulla radio.
 - Ricezione FM broadcasting con sintonia libera.
 - Ricezione Air Band AM 118–137 MHz tramite la catena hardware V5A, da verificare sulla radio.
 - Banchi fissi broadcasting e radioamatoriali come scorciatoie facoltative, senza sostituire la sintonia continua.
-- Valutare i modi digitali in una fase successiva, dopo aver verificato risorse e percorso audio.
+- Percorso audio digitale continuo in preparazione; decoder e schermata digitale non sono ancora integrati.
 
 ## Memorie preimpostate
 
@@ -32,7 +32,7 @@ La prima build MLR è stata completata con successo su GitHub Actions, ma la sin
 
 ## Limiti hardware
 
-La copertura effettiva dipende dalla catena RF e dalla configurazione SI4732 della V5A. Il SI4732-A10 documenta SW 2,3–26,1 MHz, AM 520–1710 kHz e LW 153–279 kHz; non offre copertura continua universale da 100 kHz a 50 MHz. Air Band 118–137 MHz utilizza la catena SA602/Si5351. Non dichiarare frequenze o modi non verificati.
+Il modello upstream TinyRadio usa SW 1,711–30 MHz, oltre l'intervallo 2,3–26,1 MHz riportato nel datasheet breve del SI4732-A10: i limiti estesi vanno collaudati sulla radio, non garantiti dal solo datasheet. AIR 118–137 MHz è una banda convertita della V5A: LNA + SA602 + oscillatore Si5351, con SI4732 a IF fissa 10,7 MHz in AM. La ricerca automatica non è disponibile in AIR e i canali 8,33 kHz non sono supportati.
 
 ## Installazione e sicurezza
 
