@@ -13,7 +13,6 @@ ROOT = Path(__file__).resolve().parent
 FILES = [
     ("0x1000", "geeknest-v5a-bootloader.bin"),
     ("0x8000", "geeknest-v5a-partitions.bin"),
-    ("0xE000", "geeknest-v5a-boot_app0.bin"),
     ("0x10000", "geeknest-v5a-firmware.bin"),
 ]
 FLASH_SIZE = 0x400000
