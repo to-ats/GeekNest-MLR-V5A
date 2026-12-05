@@ -120,5 +120,5 @@ jobs:
             dist/geeknest-v5a-build-info.json \
             dist/geeknest-v5a-sha256sums.txt \
             --title "GeekNest V5A MLR - build ${{ github.run_number }}" \
-            --notes "Pacchetto GeekNest V5A con applicazione Windows autonoma. Estrarre geeknest-v5a-install.zip e avviare INSTALLA_V5A.exe. Destinato esclusivamente a GeekNest V5A ESP32 classico con flash 4 MB. Il backup viene creato e verificato prima che l'utente possa scegliere l'installazione. Integrità e layout verificati automaticamente; il funzionamento RF sulla radio fisica non è certificato finché non viene provato sull'hardware." \
+            --notes "Pacchetto GeekNest V5A con applicazione Windows autonoma. INSTALLA_V5A.exe è utilizzabile direttamente senza installare Python; lo ZIP contiene anche il pacchetto completo. Destinato esclusivamente a GeekNest V5A ESP32 classico con flash 4 MB. Il backup viene creato e verificato prima che l'utente possa scegliere l'installazione. Integrità e layout verificati automaticamente; il funzionamento RF sulla radio fisica non è certificato finché non viene provato sull'hardware." \
             --latest
