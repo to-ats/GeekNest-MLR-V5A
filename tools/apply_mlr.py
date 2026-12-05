@@ -12,6 +12,7 @@ app = upstream / "src" / "app"
 app.mkdir(parents=True, exist_ok=True)
 shutil.copy2(root / "mlr" / "mlr_channel_banks.h", app / "mlr_channel_banks.h")
 shutil.copy2(root / "mlr" / "mlr_channel_banks.c", app / "mlr_channel_banks.c")
+shutil.copy2(root / "test" / "native" / "channel_bands_test.c", upstream / "test" / "native" / "channel_bands_test.c")
 shutil.copy2(root / "mlr" / "mlr_dx.h", app / "mlr_dx.h")
 shutil.copy2(root / "mlr" / "mlr_dx.c", app / "mlr_dx.c")
 
@@ -21,6 +22,10 @@ shutil.copy2(root / "test" / "native" / "dx_test.c", upstream / "test" / "native
 native_tests = upstream / "tools" / "test.sh"
 tests_text = native_tests.read_text()
 dx_test = 'run dx test/native/dx_test.c src/app/mlr_dx.c -lm'
+channel_test = 'run channel_bands test/native/channel_bands_test.c src/app/mlr_channel_banks.c'
+if channel_test not in tests_text:
+    tests_text += chr(10) + channel_test
+    native_tests.write_text(tests_text)
 if dx_test not in tests_text:
     tests_text = tests_text.replace('run spectrum test/native/spectrum_test.c src/services/spectrum.c -lm',
                                     'run spectrum test/native/spectrum_test.c src/services/spectrum.c -lm\n' + dx_test)
