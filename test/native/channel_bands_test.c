@@ -1,4 +1,4 @@
-#include "mlr_channel_banks.h"
+#include "app/mlr_channel_banks.h"
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
