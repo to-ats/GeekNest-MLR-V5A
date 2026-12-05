@@ -18,10 +18,11 @@ Firmware radio-first per GeekNest V5A, basato sulla piattaforma ESP32 della V5A 
 Non dichiarare il progetto completo e non distribuire un firmware finale finché non esiste una schermata digitale concreta e testata. Ordine di lavoro:
 1. Validare il percorso audio DMA/FIFO continuo già aggiunto dall'overlay e misurare overrun, CPU e RAM sull'ESP32 classico V5A.
 2. Orologio UTC preciso tramite NTP quando è disponibile Wi-Fi/Internet; prevedere mantenimento/avviso quando offline.
-3. Benchmark e porting FT8/FT4 come prima priorità; se il decoder non rientra nelle risorse reali dell'ESP32 classico, predisporre uscita audio/dati verso PC o telefono. In parallelo valutare decoder locali meno onerosi (CW/RTTY) senza presentarli come FT8.
-4. Valutare successivamente CW, RTTY, PSK31, WSPR e NAVTEX, un decoder alla volta.
-5. Schermata ispirata alle funzioni informative Diamond: nominativo, messaggio decodificato, paese/entità DXCC, locator Maidenhead, frequenza/banda, modo, SNR, UTC, distanza in km e azimut dal QTH, più mappa delle stazioni e linea giorno/notte se memoria e grafica lo consentono.
-6. Impostazione del QTH mediante locator Maidenhead inserito dall'utente. Non inventare nome operatore: mostrarlo solo quando disponibile da un servizio di lookup affidabile e con connessione.
+3. Primo decoder RTTY 45,45 baud / 170 Hz ITA2 integrato nella revisione, con test sintetico normal/reverse; completare CI e prova radio reale.
+4. Benchmark e porting FT8/FT4 come priorità successiva; se il decoder non rientra nelle risorse reali dell'ESP32 classico, predisporre uscita audio/dati verso PC o telefono. Valutare poi CW, PSK31, WSPR e NAVTEX senza presentarli come FT8.
+5. Valutare successivamente CW, PSK31, WSPR e NAVTEX, un decoder alla volta.
+6. Schermata ispirata alle funzioni informative Diamond: nominativo, messaggio decodificato, paese/entità DXCC, locator Maidenhead, frequenza/banda, modo, SNR, UTC, distanza in km e azimut dal QTH, più mappa delle stazioni e linea giorno/notte se memoria e grafica lo consentono.
+7. Impostazione del QTH mediante locator Maidenhead inserito dall'utente. Non inventare nome operatore: mostrarlo solo quando disponibile da un servizio di lookup affidabile e con connessione.
 
 Internet è ammesso per NTP e lookup/informazioni ausiliarie, non per radio streaming. Una mappa o una tabella con dati inventati/non decodificati non soddisfa il requisito.
 
