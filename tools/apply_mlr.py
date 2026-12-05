@@ -199,6 +199,7 @@ if "static mlr_rtty_t rtty_decoder;" not in receiver_text:
         "static si473x_t chip;" + chr(10) +
         "static mlr_rtty_t rtty_decoder;" + chr(10) +
         "static bool rtty_enabled = false;" + chr(10) +
+        "static bool rtty_stream_active = false;" + chr(10) +
         "static char rtty_text[128];"
     )
 
@@ -220,7 +221,8 @@ changed_old = """static void changed_configuration(void) {
   reconfigure = true; edited_at = millis(); dirty = true;
 }"""
 changed_new = """static void changed_configuration(void) {
-  if (rtty_enabled) board_audio_stream_enable(false);
+  if (rtty_stream_active) board_audio_stream_enable(false);
+  rtty_stream_active = false;
   if (rtty_enabled && !si473x_is_ssb(radio_model_mode(&model))) {
     rtty_enabled = false;
     serial_println("RTTY disabled: select LSB or USB");
@@ -244,7 +246,8 @@ if "static void set_rtty_enabled(bool enabled)" not in receiver_text:
   mlr_rtty_init(&rtty_decoder);
   mlr_rtty_set_reverse(&rtty_decoder, radio_model_mode(&model) == SI473X_LSB);
   rtty_text[0] = 0;
-  board_audio_stream_enable(enabled && audio_ready && !reconfigure);
+  rtty_stream_active = enabled && audio_ready && !reconfigure;
+  board_audio_stream_enable(rtty_stream_active);
   serial_println(enabled ? "RTTY decoder ON (45.45 baud, 170 Hz shift)" : "RTTY decoder OFF");
   dirty = true;
 }
@@ -291,17 +294,22 @@ receiver_text = receiver_text.replace(
     "      if (set_audio_muted(muted)) { audio_ready = true; board_speaker_set_enabled(true); }",
     """      if (set_audio_muted(muted)) {
         audio_ready = true; board_speaker_set_enabled(true);
-        if (rtty_enabled) {
-          mlr_rtty_init(&rtty_decoder);
-          mlr_rtty_set_reverse(&rtty_decoder, radio_model_mode(&model) == SI473X_LSB);
-          board_audio_stream_enable(true);
-        }
+        /* The foreground stream-state check enables a clean FIFO after tuning. */
       }""",
     1
 )
 audio_marker = "  if (BOARD_AUDIO_RATE && now - last_spectrum >= 66) {"
 if "mlr_rtty_process(&rtty_decoder" not in receiver_text:
-    audio_code = """  if (rtty_enabled && audio_ready && !reconfigure && !chip.tuning && !chip.seeking) {
+    audio_code = """  if (rtty_enabled && (reconfigure || chip.tuning || chip.seeking || !audio_ready)) {
+    if (rtty_stream_active) board_audio_stream_enable(false);
+    rtty_stream_active = false;
+  } else if (rtty_enabled && audio_ready && !rtty_stream_active) {
+    mlr_rtty_init(&rtty_decoder);
+    mlr_rtty_set_reverse(&rtty_decoder, radio_model_mode(&model) == SI473X_LSB);
+    board_audio_stream_enable(true);
+    rtty_stream_active = true;
+  }
+  if (rtty_enabled && rtty_stream_active && audio_ready && !reconfigure && !chip.tuning && !chip.seeking) {
     uint16_t audio_samples[256];
     const size_t audio_count = board_audio_stream_read(audio_samples, 256);
     if (audio_count) {
