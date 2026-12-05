@@ -3,7 +3,7 @@
 from __future__ import annotations
 import hashlib
 import importlib.util
-import os
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -24,7 +24,11 @@ def stop(message: str, code: int = 1) -> None:
 
 def run(args: list[str], check: bool = True) -> subprocess.CompletedProcess:
     print("\n> " + " ".join(str(x) for x in args))
-    result = subprocess.run(args)
+    result = subprocess.run(args, capture_output=True, text=True, errors="replace")
+    if result.stdout:
+        print(result.stdout)
+    if result.stderr:
+        print(result.stderr)
     if check and result.returncode:
         stop(f"Comando non riuscito (codice {result.returncode}). Nessuna ulteriore scrittura verra' eseguita.")
     return result
@@ -97,6 +101,10 @@ def main():
     port = find_ports()
     print(f"\n2. Verifico che {port} risponda come ESP32.")
     esptool(port, "chip-id")
+    flash_info = esptool(port, "flash-id")
+    flash_text = (flash_info.stdout or "") + (flash_info.stderr or "")
+    if not re.search(r"Detected flash size:\\s*4\\s*MB", flash_text, re.IGNORECASE):
+        stop("Non posso confermare una flash da 4 MiB. Per sicurezza NON eseguo backup/installazione: verifica il modello.")
     print("\n3. BACKUP COMPLETO della flash (4 MiB).")
     backup_dir = ROOT / "backup_originale"
     backup_dir.mkdir(exist_ok=True)
