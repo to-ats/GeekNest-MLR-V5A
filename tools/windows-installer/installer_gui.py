@@ -320,7 +320,6 @@ def standalone_self_test():
     required = {name for _, name in PAYLOADS} | {"geeknest-v5a-full.bin"}
     if seen != required or (APP_DIR / "geeknest-v5a-firmware.bin").read_bytes()[:1] != bytes([0xE9]):
         raise SystemExit("SELF-TEST FAILED: embedded firmware set or ESP32 signature invalid.")
-    print("SELF-TEST OK: GUI dependencies, serial module, firmware and SHA-256 verified.")
 
 
 if __name__ == "__main__":
