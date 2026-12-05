@@ -9,7 +9,7 @@ Firmware personalizzato per GeekNest V5A, con priorità alla ricezione multiband
 - Ricezione FM broadcasting con sintonia libera.
 - Ricezione Air Band AM 118–137 MHz tramite la catena hardware V5A, da verificare sulla radio.
 - Banchi fissi broadcasting e radioamatoriali come scorciatoie facoltative, senza sostituire la sintonia continua.
-- Percorso audio digitale continuo in preparazione; decoder e schermata digitale non sono ancora integrati.
+- Primo decoder locale RTTY 45,45 baud / shift 170 Hz con visualizzazione testo, in revisione; FT8/FT4 e gli altri modi restano da integrare.
 
 ## Memorie preimpostate
 
@@ -25,7 +25,7 @@ Internet Radio, streaming audio via Internet e TV via Internet sono esclusi per 
 
 ## Stato
 
-La prima build MLR è stata completata con successo su GitHub Actions, ma la sintonia libera, FM e Air Band devono ancora essere controllate nel codice e provate sulla radio reale. Una compilazione riuscita non garantisce da sola il funzionamento hardware.
+La build 60 precedente è riuscita su GitHub Actions. La revisione corrente corregge HF 1,711–30 MHz e integra il primo decoder RTTY con test FSK sintetico; la CI di questa revisione e le prove hardware HF/AIR/RTTY sono ancora pendenti. Una compilazione riuscita non garantisce da sola il funzionamento hardware.
 
 - [Stato implementazione](MLR-IMPLEMENTATION-STATUS.md)
 - [Piano tecnico](FIRMWARE-PLAN.md)
