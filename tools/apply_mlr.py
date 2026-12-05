@@ -320,8 +320,16 @@ if "mlr_rtty_process(&rtty_decoder" not in receiver_text:
 
 if "board_audio_stream_read(audio_samples, 256)" not in receiver_text:
     raise SystemExit("RTTY audio consumer insertion failed")
-if "mlr_rtty_set_reverse(&rtty_decoder" not in receiver_text:
+if receiver_text.count("set_rtty_enabled(!rtty_enabled)") != 2:
+    raise SystemExit("RTTY controls were not inserted in long-press and serial input")
+if 'view.ps = rtty_enabled ? "RTTY 45.45"' not in receiver_text:
+    raise SystemExit("RTTY label was not connected to the display")
+if "if (rtty_enabled) return rtty_text;" not in receiver_text:
+    raise SystemExit("RTTY decoded text was not connected to the display")
+if receiver_text.count("mlr_rtty_set_reverse(&rtty_decoder") < 2:
     raise SystemExit("RTTY sideband polarity handling missing")
+if "board_audio_stream_enable(true)" not in receiver_text:
+    raise SystemExit("RTTY audio FIFO is not re-enabled after tuning")
 receiver.write_text(receiver_text)
 
 # Preserve the pinned TinyRadio V5A frequency model. It explicitly supports
