@@ -7,6 +7,7 @@ import queue
 import re
 import threading
 import time
+import sys
 from pathlib import Path
 import tkinter as tk
 from tkinter import ttk, messagebox
@@ -14,7 +15,7 @@ from tkinter import ttk, messagebox
 import esptool
 from serial.tools import list_ports
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent
 FLASH_SIZE = 0x400000
 PAYLOADS = [
     ("0x1000", "geeknest-v5a-bootloader.bin"),
@@ -159,7 +160,7 @@ class Installer:
             self.emit("status", f"Verifica della radio sulla porta {port}…")
             self.esptool_call(port, "chip-id")
             flash = self.esptool_call(port, "flash-id")
-            if not re.search(r"Detected flash size:\\s*4\\s*MB", flash, re.IGNORECASE):
+            if not re.search(r"Detected flash size:\s*4\s*MB", flash, re.IGNORECASE):
                 raise RuntimeError("Non riesco a confermare una flash da 4 MB. Per sicurezza mi fermo senza scrivere.")
             self.emit("status", "Creazione del backup completo (4 MB)…")
             backup_dir = ROOT / "backup_originale"
