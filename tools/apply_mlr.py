@@ -548,8 +548,12 @@ bool mlr_clock_network_update(int64_t* utc_seconds, int16_t* utc_offset_minutes)
   if (utc < 1760000000) return false;
   struct tm local_time;
   if (!localtime_r(&utc, &local_time)) return false;
+  struct tm utc_time;
+  if (!gmtime_r(&utc, &utc_time)) return false;
+  const time_t local_as_local = mktime(&local_time);
+  const time_t utc_as_local = mktime(&utc_time);
   *utc_seconds = (int64_t)utc;
-  *utc_offset_minutes = (int16_t)(local_time.tm_gmtoff / 60);
+  *utc_offset_minutes = (int16_t)((local_as_local - utc_as_local) / 60);
   last_sync = now;
   return true;
 }
