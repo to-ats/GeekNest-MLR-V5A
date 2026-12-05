@@ -73,15 +73,18 @@ def verify_package():
     if missing:
         stop("Pacchetto incompleto. Mancano: " + ", ".join(missing))
     sums = ROOT / "geeknest-v5a-sha256sums.txt"
-    if sums.exists():
-        for line in sums.read_text(encoding="utf-8").splitlines():
+    if not sums.is_file():
+        stop("Manca il file dei checksum. Pacchetto non verificabile: riscarica lo ZIP.")
+    for line in sums.read_text(encoding="utf-8").splitlines():
             parts = line.split()
-            if len(parts) != 2:
-                continue
-            digest, filename = parts
-            target = ROOT / filename.lstrip("*")
-            if target.is_file() and hashlib.sha256(target.read_bytes()).hexdigest() != digest:
-                stop(f"Checksum non valido: {target.name}. Riscarica il pacchetto.")
+        if len(parts) != 2:
+            stop("Manifest checksum non valido. Riscarica il pacchetto.")
+        digest, filename = parts
+        target = ROOT / filename.lstrip("*")
+        if not target.is_file():
+            stop(f"File elencato nei checksum mancante: {target.name}. Riscarica il pacchetto.")
+        if hashlib.sha256(target.read_bytes()).hexdigest() != digest:
+            stop(f"Checksum non valido: {target.name}. Riscarica il pacchetto.")
     app = ROOT / "geeknest-v5a-firmware.bin"
     if app.read_bytes()[:1] != b"\xE9":
         stop("Il firmware non ha una firma ESP32 valida.")
