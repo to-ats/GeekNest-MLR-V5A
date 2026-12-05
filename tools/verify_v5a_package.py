@@ -30,9 +30,10 @@ with zipfile.ZipFile(INSTALL) as archive:
     expected = {
         f"{PREFIX}-bootloader.bin": 0x1000,
         f"{PREFIX}-partitions.bin": 0x8000,
-        f"{PREFIX}-boot_app0.bin": 0xE000,
         f"{PREFIX}-firmware.bin": 0x10000,
     }
+    if f"{PREFIX}-boot_app0.bin" in archive.namelist():
+        sys.exit("ERROR: obsolete boot_app0 payload must not be present in V5A package")
     for name, offset in expected.items():
         try:
             payload = archive.read(name)
