@@ -376,6 +376,171 @@ if "board_audio_stream_enable(true)" not in receiver_text:
     raise SystemExit("RTTY audio FIFO is not re-enabled after tuning")
 receiver.write_text(receiver_text)
 
+
+
+# Add Wi-Fi NTP synchronization and an explicit manual UTC clock command.
+receiver = upstream / "src" / "app" / "receiver.c"
+receiver_text = receiver.read_text()
+for include in ['#include <WiFi.h>', '#include <Preferences.h>', '#include <time.h>', '#include "services/calendar.h"']:
+    if include not in receiver_text:
+        receiver_text = receiver_text.replace('#include <Arduino.h>', '#include <Arduino.h>' + chr(10) + include, 1)
+
+# The V5A has a PCF8523 RTC. NTP disciplines UTC; the RTC retains it when Wi-Fi
+# is absent. Credentials are stored in NVS and never compiled into the firmware.
+if "static void clock_network_begin(void)" not in receiver_text:
+    network_code = r'''
+static Preferences clock_preferences;
+static bool clock_preferences_ready = false, clock_ntp_configured = false;
+static uint32_t clock_wifi_retry_at = 0, clock_ntp_last_sync = 0;
+static char clock_wifi_ssid[33], clock_wifi_password[65];
+static void clock_network_begin(void) {
+  if (!clock_preferences.begin("mlr-clock", false)) return;
+  clock_preferences_ready = true;
+  clock_preferences.getString("ssid", clock_wifi_ssid, sizeof clock_wifi_ssid);
+  clock_preferences.getString("password", clock_wifi_password, sizeof clock_wifi_password);
+  if (clock_wifi_ssid[0]) {
+    WiFi.mode(WIFI_STA);
+    WiFi.setSleep(true);
+    WiFi.begin(clock_wifi_ssid, clock_wifi_password);
+    clock_wifi_retry_at = millis() + 30000;
+    serial_println("Clock Wi-Fi: connecting");
+  } else serial_println("Clock Wi-Fi: not configured; send W<SSID>,<PASSWORD> over serial");
+}
+static void clock_wifi_save(const char* args) {
+  const char* comma = strchr(args, ',');
+  if (!comma || comma == args || (size_t)(comma - args) > 32 || strlen(comma + 1) > 64) {
+    serial_println("Clock Wi-Fi: use W<SSID>,<PASSWORD>");
+    return;
+  }
+  char ssid[33] = {0}, password[65] = {0};
+  memcpy(ssid, args, (size_t)(comma - args));
+  snprintf(password, sizeof password, "%s", comma + 1);
+  if (!clock_preferences_ready && !clock_preferences.begin("mlr-clock", false)) {
+    serial_println("Clock Wi-Fi: NVS unavailable"); return;
+  }
+  clock_preferences_ready = true;
+  if (!clock_preferences.putString("ssid", ssid) || !clock_preferences.putString("password", password)) {
+    serial_println("Clock Wi-Fi: save failed"); return;
+  }
+  snprintf(clock_wifi_ssid, sizeof clock_wifi_ssid, "%s", ssid);
+  snprintf(clock_wifi_password, sizeof clock_wifi_password, "%s", password);
+  clock_ntp_configured = false;
+  WiFi.mode(WIFI_STA); WiFi.setSleep(true); WiFi.disconnect();
+  WiFi.begin(clock_wifi_ssid, clock_wifi_password);
+  clock_wifi_retry_at = millis() + 30000;
+  serial_println("Clock Wi-Fi: credentials saved; connecting");
+}
+static void clock_set_manual_utc(const char* args) {
+  int year, month, day, hour, minute, second;
+  char tail;
+  if (sscanf(args, "%4d%2d%2d%2d%2d%2d%c", &year, &month, &day, &hour, &minute, &second, &tail) != 6 ||
+      year < 2000 || year > 2099 || month < 1 || month > 12 || day < 1 || day > 31 ||
+      hour < 0 || hour > 23 || minute < 0 || minute > 59 || second < 0 || second > 59) {
+    serial_println("Clock: use TYYYYMMDDhhmmss (UTC)"); return;
+  }
+  static const uint8_t month_days[] = {31,28,31,30,31,30,31,31,30,31,30,31};
+  const bool leap = (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
+  if (day > month_days[month - 1] + (month == 2 && leap ? 1 : 0)) {
+    serial_println("Clock: invalid calendar date"); return;
+  }
+  const int64_t utc = calendar_days(year, (unsigned)month, (unsigned)day) * 86400 +
+                      hour * 3600 + minute * 60 + second;
+  device_clock_synchronize(&device_clock, utc, TIME_SOURCE_MANUAL, hal_monotonic_ms());
+  if (BOARD_HAS_RTC && !board_rtc_write(utc)) serial_println("Clock: manual time set in RAM; RTC write failed");
+  else serial_println("Clock: manual UTC time set");
+  dirty = true;
+}
+static void clock_network_update(uint32_t now) {
+  if (!clock_wifi_ssid[0]) return;
+  if (WiFi.status() != WL_CONNECTED) {
+    clock_ntp_configured = false;
+    if ((int32_t)(now - clock_wifi_retry_at) >= 0) {
+      WiFi.disconnect(); WiFi.begin(clock_wifi_ssid, clock_wifi_password);
+      clock_wifi_retry_at = now + 30000;
+    }
+    return;
+  }
+  if (!clock_ntp_configured) {
+    configTzTime("CET-1CEST,M3.5.0,M10.5.0/3", "pool.ntp.org", "time.google.com");
+    clock_ntp_configured = true;
+    serial_println("Clock NTP: Wi-Fi connected; waiting for UTC");
+  }
+  if (clock_ntp_last_sync && now - clock_ntp_last_sync < 600000) return;
+  const time_t utc = time(nullptr);
+  if (utc < 1760000000) return; // Ignore the unsynchronized ESP32 epoch.
+  struct tm local_time;
+  if (localtime_r(&utc, &local_time)) device_clock_set_utc_offset(&device_clock, (int16_t)(local_time.tm_gmtoff / 60));
+  device_clock_synchronize(&device_clock, (int64_t)utc, TIME_SOURCE_NTP, hal_monotonic_ms());
+  if (BOARD_HAS_RTC) board_rtc_write((int64_t)utc);
+  clock_ntp_last_sync = now;
+  serial_println("Clock: synchronized from NTP (UTC)");
+  dirty = true;
+}
+'''
+    receiver_text = receiver_text.replace("static void log_line(const char* line)", network_code + "\nstatic void log_line(const char* line)", 1)
+
+# Extend the existing single-character serial diagnostics with two line commands:
+# WSSID,PASSWORD saves Wi-Fi credentials; TYYYYMMDDhhmmss sets UTC manually.
+if "clock_command_active" not in receiver_text:
+    receiver_text = receiver_text.replace(
+        "static void serial_input(void) {",
+        "static char clock_command[112]; static size_t clock_command_length = 0; static bool clock_command_active = false;\nstatic void serial_input(void) {", 1)
+    receiver_text = receiver_text.replace(
+        "    if (c < 0) break;\n    if (c >= '0' && c <= '4')",
+        """    if (c < 0) break;
+    if (clock_command_active) {
+      if (c == '\\\\r' || c == '\\\\n') {
+        clock_command[clock_command_length] = 0;
+        if (clock_command[0] == 'W') clock_wifi_save(clock_command + 1);
+        else if (clock_command[0] == 'T') clock_set_manual_utc(clock_command + 1);
+        clock_command_active = false; clock_command_length = 0;
+      } else if (clock_command_length + 1 < sizeof clock_command) clock_command[clock_command_length++] = (char)c;
+      continue;
+    }
+    if (c == 'W' || c == 'T') { clock_command_active = true; clock_command[0] = (char)c; clock_command_length = 1; continue; }
+    if (c >= '0' && c <= '4')""", 1)
+
+# Show time source on the lower display line, while retaining the existing
+# always-visible HH:MM clock in the top status row.
+receiver_text = receiver_text.replace("char clock_text[6], date_text[24];", "char clock_text[6], date_text[40];")
+receiver_text = receiver_text.replace(
+    'snprintf(date_text, sizeof date_text, "%04d-%02u-%02u %02u:%02u:%02u", (int)(time.year % 10000), time.month % 13u,',
+    'snprintf(date_text, sizeof date_text, "%04d-%02u-%02u %02u:%02u:%02u %s", (int)(time.year % 10000), time.month % 13u,'
+)
+receiver_text = receiver_text.replace(
+    'time.day % 32u, time.hour % 24u, time.minute % 60u, time.second % 60u);',
+    'time.day % 32u, time.hour % 24u, time.minute % 60u, time.second % 60u, time_source_name(time.source));'
+)
+# Keep RDS CT as a fallback/correction only when NTP is not the active source.
+receiver_text = receiver_text.replace(
+    'if (rds_clock_sync_update(&rds_clock_sync, rds_clock_time(&chip.rds), &device_clock, hal_monotonic_ms()) && BOARD_HAS_RTC)',
+    'if (device_clock.source != TIME_SOURCE_NTP && rds_clock_sync_update(&rds_clock_sync, rds_clock_time(&chip.rds), &device_clock, hal_monotonic_ms()) && BOARD_HAS_RTC)'
+)
+# Start the network only after NVS and RTC restoration; poll without blocking radio work.
+receiver_text = receiver_text.replace(
+    'if (BOARD_HAS_RTC) restore_clock();',
+    'if (BOARD_HAS_RTC) restore_clock();\n  clock_network_begin();'
+)
+receiver_text = receiver_text.replace(
+    '  const uint32_t now = millis();\n  if (theme_notice',
+    '  const uint32_t now = millis();\n  clock_network_update(now);\n  if (theme_notice', 1)
+if "clock_network_update(now);" not in receiver_text or "clock_set_manual_utc" not in receiver_text:
+    raise SystemExit("Clock/NTP integration did not apply cleanly")
+if 'time_source_name(time.source)' not in receiver_text:
+    raise SystemExit("Clock source is not displayed")
+receiver.write_text(receiver_text)
+
+# Expose the manual source in serial diagnostics and the display.
+clock_h = upstream / "src" / "services" / "device_clock.h"
+clock_text = clock_h.read_text()
+clock_text = clock_text.replace("TIME_SOURCE_NTP, TIME_SOURCE_RTC", "TIME_SOURCE_NTP, TIME_SOURCE_RTC, TIME_SOURCE_MANUAL")
+clock_h.write_text(clock_text)
+clock_c = upstream / "src" / "services" / "device_clock.c"
+clock_text = clock_c.read_text()
+clock_text = clock_text.replace('source == TIME_SOURCE_RTC ? "RTC" : "NONE"',
+                                'source == TIME_SOURCE_RTC ? "RTC" : source == TIME_SOURCE_MANUAL ? "MANUAL" : "NONE"')
+clock_c.write_text(clock_text)
+
 # Preserve the pinned TinyRadio V5A frequency model. It explicitly supports
 # SW 1.711–30 MHz and enables converted AIR 118–137 MHz on BOARD_HAS_AIR.
 # Do not clamp SW to the SI4732 short-data-sheet range: the upstream firmware
