@@ -50,3 +50,11 @@ digest = hashlib.sha256(archive_path.read_bytes()).hexdigest()
 lines.append(f"{digest}  geeknest-v5a-install.zip")
 sums_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 print("Guided installer and internal payload checksums added to install ZIP; outer SHA-256 refreshed.")
+
+# Prepare the data embedded in the one-file Windows EXE.
+app_data = dist / "windows-app-data"
+app_data.mkdir(parents=True, exist_ok=True)
+with zipfile.ZipFile(archive_path) as archive:
+    for name in (*payloads, "geeknest-v5a-sha256sums.txt"):
+        (app_data / name).write_bytes(archive.read(name))
+print("Standalone Windows app data prepared.")
