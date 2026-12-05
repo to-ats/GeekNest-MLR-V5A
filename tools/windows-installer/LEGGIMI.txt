@@ -1,0 +1,21 @@
+# Installazione guidata Windows — GeekNest V5A
+
+## Prima di iniziare
+- Usare esclusivamente su GeekNest V5A con ESP32 classico e flash da 4 MiB.
+- Serve un cavo USB dati e Python 3 per Windows (la procedura installa esptool 5.7.0 e pyserial se mancano).
+- La prima installazione cambia la tabella delle partizioni: usa il pacchetto completo, non il solo firmware BIN.
+- Non avviare se non sei certo del modello o della dimensione della flash.
+
+## Procedura
+1. Estrai TUTTO il contenuto di questo ZIP in una cartella del PC.
+2. Collega la radio accesa con un cavo USB dati.
+3. Fai doppio clic su **INSTALLA_V5A.bat**.
+4. Lo script controlla i file e la porta seriale, identifica l'ESP32 e salva prima un backup integrale da 4 MiB nella cartella `backup_originale`.
+5. Solo dopo un backup verificato chiede di digitare `INSTALLA`. Se non lo digiti, non scrive il firmware.
+6. Non scollegare il cavo durante la scrittura.
+
+## Recupero
+Il backup `backup_originale\geeknest-v5a-flash-....bin` conserva la flash precedente. Non tentare ripristini manuali se non si conoscono porta, modalità boot e offset: chiedere assistenza e conservare il file.
+
+## Limiti
+Il programma automatizza controlli, backup e scrittura dei quattro file ai rispettivi offset. Non può verificare da solo ricezione, display, AIR o decoder sulla radio fisica. La connessione USB e il driver CH340/CP210x devono funzionare prima dell'installazione.
