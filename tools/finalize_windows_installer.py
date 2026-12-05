@@ -15,11 +15,15 @@ if not INSTALL.is_file() or not EXE.is_file() or not SUMS.is_file():
     raise SystemExit("Missing install ZIP, portable EXE, or checksum manifest.")
 
 tmp = DIST / "install-repacked.zip"
+payload_data = {}
 with zipfile.ZipFile(INSTALL, "r") as src, zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as dst:
     for item in src.infolist():
         if item.filename in (MANIFEST, "GeekNestV5AInstaller.exe"):
             continue
-        dst.writestr(item, src.read(item.filename))
+        data = src.read(item.filename)
+        dst.writestr(item, data)
+        payload_data[item.filename] = data
+    payload_data["GeekNestV5AInstaller.exe"] = EXE.read_bytes()
     dst.write(EXE, "GeekNestV5AInstaller.exe")
     names = [
         "geeknest-v5a-bootloader.bin",
@@ -31,8 +35,9 @@ with zipfile.ZipFile(INSTALL, "r") as src, zipfile.ZipFile(tmp, "w", zipfile.ZIP
     ]
     lines = []
     for name in names:
-        data = dst.read(name)
-        lines.append(f"{hashlib.sha256(data).hexdigest()}  {name}")
+        if name not in payload_data:
+            raise SystemExit(f"Missing payload in installer ZIP: {name}")
+        lines.append(f"{hashlib.sha256(payload_data[name]).hexdigest()}  {name}")
     dst.writestr(MANIFEST, "\n".join(lines) + "\n")
 tmp.replace(INSTALL)
 
