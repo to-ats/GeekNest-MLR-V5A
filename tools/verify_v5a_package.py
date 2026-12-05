@@ -49,6 +49,14 @@ with zipfile.ZipFile(INSTALL) as archive:
     for name in required_installer:
         if name not in archive.namelist():
             sys.exit(f"ERROR: installation ZIP is missing Windows installer component {name}")
+    flashing = archive.read("FLASHING.txt").decode("utf-8")
+    if "boot_app0" in flashing or "0xe000" in flashing.lower() or "all four files" in flashing:
+        sys.exit("ERROR: FLASHING.txt still contains obsolete OTA/0xE000 instructions")
+    if "all three files" not in flashing:
+        sys.exit("ERROR: FLASHING.txt does not describe the three-file V5A layout")
+    multi_line = next((line for line in flashing.splitlines() if line.strip().startswith("python -m esptool") and "write_flash" in line and "0x1000" in line), "")
+    if "0x1000" not in multi_line or "0x8000" not in multi_line or "0x10000" not in multi_line or "0xe000" in multi_line.lower():
+        sys.exit("ERROR: FLASHING.txt multi-file command does not match the V5A flash offsets")
     installer_source = archive.read("install_v5a.py").decode("utf-8")
     compile(installer_source, "install_v5a.py", "exec")
     compile(archive.read("installer_gui.py").decode("utf-8"), "installer_gui.py", "exec")
