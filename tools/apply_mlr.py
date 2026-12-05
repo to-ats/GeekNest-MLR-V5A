@@ -32,15 +32,6 @@ shutil.copy2(root / "mlr" / "mlr_audio_metrics.h", app / "mlr_audio_metrics.h")
 shutil.copy2(root / "mlr" / "mlr_audio_metrics.c", app / "mlr_audio_metrics.c")
 shutil.copy2(root / "test" / "native" / "audio_metrics_test.c", upstream / "test" / "native" / "audio_metrics_test.c")
 
-# Keep the metrics test in the native test suite.
-metrics_test = "run audio_metrics test/native/audio_metrics_test.c src/app/mlr_audio_metrics.c"
-if metrics_test not in tests_text:
-    tests_text = tests_text.replace(
-        "run audio_ring test/native/audio_ring_test.c src/app/mlr_audio_ring.c",
-        "run audio_ring test/native/audio_ring_test.c src/app/mlr_audio_ring.c\\n" + metrics_test
-    )
-    native_tests.write_text(tests_text)
-
 # Add the portable bounded audio FIFO and native regression test.
 shutil.copy2(root / "mlr" / "mlr_audio_ring.h", app / "mlr_audio_ring.h")
 shutil.copy2(root / "mlr" / "mlr_audio_ring.c", app / "mlr_audio_ring.c")
@@ -51,6 +42,15 @@ if "run audio_ring test/native/audio_ring_test.c src/app/mlr_audio_ring.c" not i
     tests_text = tests_text.replace(
         dx_test,
         dx_test + "\n" + "run audio_ring test/native/audio_ring_test.c src/app/mlr_audio_ring.c"
+    )
+    native_tests.write_text(tests_text)
+
+# Keep the audio metrics test in the native test suite.
+metrics_test = "run audio_metrics test/native/audio_metrics_test.c src/app/mlr_audio_metrics.c"
+if metrics_test not in tests_text:
+    tests_text = tests_text.replace(
+        "run audio_ring test/native/audio_ring_test.c src/app/mlr_audio_ring.c",
+        "run audio_ring test/native/audio_ring_test.c src/app/mlr_audio_ring.c" + "\n" + metrics_test
     )
     native_tests.write_text(tests_text)
 
