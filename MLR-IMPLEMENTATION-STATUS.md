@@ -1,12 +1,12 @@
 # Stato implementazione MLR – GeekNest V5A
 
-Aggiornato il 4 dicembre 2026.
+Aggiornato il 5 dicembre 2026.
 
 ## Requisiti definitivi
 
-- HF con sintonia libera: 2,3–26,1 MHz, limite SI4732-A10.
+- HF con sintonia libera: 1,711–30 MHz, come configurato dal modello upstream TinyRadio V5A; i limiti estesi vanno verificati sull'hardware perché oltrepassano l'intervallo del datasheet breve.
 - FM broadcasting con sintonia libera.
-- Air Band AM 118–137 MHz tramite catena V5A SA602/Si5351, ancora da verificare sulla radio concreta.
+- Air Band AM 118–137 MHz già prevista dal firmware upstream per V5A tramite banda convertita SA602/Si5351; resta da verificare la ricezione reale sulla radio concreta. Seek non disponibile; canali 8,33 kHz non supportati.
 - Banchi fissi Broadcasting e Radioamatori, opzionali; nessuna memoria utente.
 - Display a colori e analizzatore di spettro audio.
 - Esclusi Internet Radio, streaming web e TV.
@@ -22,7 +22,7 @@ NTP via Internet deve fornire UTC preciso quando il Wi-Fi è disponibile. Intern
 
 È presente un primo modulo di banchi fissi Broadcasting e Radioamatori. La gestione dei tasti in receiver.c sostituisce parte del comportamento originale e richiede revisione: non è ancora provato che encoder, sintonia libera e volume restino corretti.
 
-La precedente build MLR run 47310792967 era riuscita, ma non dimostra il funzionamento hardware. La successiva run 47313460872 è fallita nei test sorgente; il packaging è stato saltato. È stata corretta la patch automatica dei test per allineare i limiti a 26,1 MHz e avviata una nuova build.
+La build 60 precedente non dimostra il funzionamento hardware. La revisione del 5 dicembre corregge un errore dell'overlay che restringeva indebitamente SW a 2,3–26,1 MHz: il baseline TinyRadio fissato nel progetto supporta 1,711–30 MHz e contiene già la gestione AIR convertita per V5A. La pipeline di questa revisione deve ancora essere eseguita; non è disponibile un nuovo BIN verificato.
 
 ## Criteri prima dell'installazione
 
@@ -32,4 +32,4 @@ La precedente build MLR run 47310792967 era riuscita, ma non dimostra il funzion
 4. Implementazione e test della schermata digitale/UTC/QTH prima di chiamare il progetto completo.
 5. Backup completo e verificato della flash originale da 4 MiB prima di qualsiasi flash.
 
-Non installare ancora alcun BIN: la decodifica FT8/FT4, NTP e mappa QTH non sono attualmente implementati e verificati.
+Non installare ancora un BIN come firmware digitale completo: FT8/FT4, schermata digitale, NTP e mappa QTH non sono ancora implementati e verificati. Il percorso audio/FIFO da solo non decodifica alcun modo.
