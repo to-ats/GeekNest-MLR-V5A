@@ -55,41 +55,110 @@ class V5AInstaller:
         self.root.protocol("WM_DELETE_WINDOW", self.close)
 
     def _build_ui(self):
-        ttk.Label(self.root, text="GeekNest V5A", font=("Segoe UI", 21, "bold")).pack(pady=(15, 2))
-        ttk.Label(self.root, text="Tre passaggi separati: controllo, backup manuale e installazione solo dopo backup verificato.",
-                  font=("Segoe UI", 10), wraplength=670).pack(pady=(0, 12))
+        # A clearer, high-contrast layout with three visibly separate steps.
+        self.root.geometry("820x690")
+        self.root.minsize(720, 620)
+        self.root.configure(bg="#edf2f7")
+        style = ttk.Style(self.root)
+        try:
+            style.theme_use("clam")
+        except tk.TclError:
+            pass
+        style.configure("App.TFrame", background="#edf2f7")
+        style.configure("Card.TFrame", background="#ffffff")
+        style.configure("Hero.TFrame", background="#17324d")
+        style.configure("HeroTitle.TLabel", background="#17324d", foreground="#ffffff",
+                        font=("Segoe UI", 22, "bold"))
+        style.configure("HeroSub.TLabel", background="#17324d", foreground="#dce8f2",
+                        font=("Segoe UI", 10))
+        style.configure("Section.TLabelframe", background="#ffffff", bordercolor="#d5dee8")
+        style.configure("Section.TLabelframe.Label", background="#ffffff",
+                        foreground="#17324d", font=("Segoe UI", 10, "bold"))
+        style.configure("Body.TLabel", background="#ffffff", foreground="#243447",
+                        font=("Segoe UI", 10))
+        style.configure("Muted.TLabel", background="#ffffff", foreground="#617386",
+                        font=("Segoe UI", 9))
+        style.configure("Status.TLabel", background="#e8f1fa", foreground="#17324d",
+                        font=("Segoe UI", 10, "bold"), padding=(12, 10))
+        style.configure("Action.TButton", font=("Segoe UI", 10, "bold"), padding=(10, 9))
+        style.configure("Primary.TButton", font=("Segoe UI", 10, "bold"), padding=(10, 10))
+        style.map("Primary.TButton",
+                  background=[("!disabled", "#1769aa"), ("disabled", "#b8c5d1")],
+                  foreground=[("!disabled", "#ffffff"), ("disabled", "#edf2f7")])
+        style.configure("Footer.TLabel", background="#edf2f7", foreground="#617386",
+                        font=("Segoe UI", 8))
 
-        warning = ttk.LabelFrame(self.root, text="ATTENZIONE - modello supportato")
-        warning.pack(fill="x", padx=16, pady=4)
+        outer = ttk.Frame(self.root, style="App.TFrame", padding=(18, 16, 18, 12))
+        outer.pack(fill="both", expand=True)
+
+        hero = ttk.Frame(outer, style="Hero.TFrame", padding=(20, 17))
+        hero.pack(fill="x", pady=(0, 12))
+        ttk.Label(hero, text="GeekNest V5A", style="HeroTitle.TLabel").pack(anchor="w")
+        ttk.Label(hero, text="ASSISTENTE DI CONTROLLO • BACKUP • AGGIORNAMENTO",
+                  style="HeroSub.TLabel").pack(anchor="w", pady=(3, 0))
+
+        warning = ttk.LabelFrame(outer, text="  ATTENZIONE — modello supportato  ",
+                                 style="Section.TLabelframe", padding=(12, 8))
+        warning.pack(fill="x", pady=(0, 10))
         ttk.Label(warning,
-                  text="Solo GeekNest V5A con ESP32 classico e flash da 4 MB. Non usare su ATS Mini o altri modelli.",
-                  foreground="#9b1c1c", wraplength=660).pack(anchor="w", padx=10, pady=8)
+                  text="Solo GeekNest V5A con ESP32 classico e memoria flash da 4 MB. "
+                       "Non usare su ATS Mini o altri modelli.",
+                  style="Body.TLabel", wraplength=730).pack(anchor="w")
 
-        port_frame = ttk.Frame(self.root)
-        port_frame.pack(fill="x", padx=18, pady=12)
-        ttk.Label(port_frame, text="Porta USB:").pack(side="left")
-        self.port_combo = ttk.Combobox(port_frame, textvariable=self.selected_port, state="readonly", width=38)
-        self.port_combo.pack(side="left", padx=8)
-        ttk.Button(port_frame, text="Rileva di nuovo", command=self.refresh_ports).pack(side="left")
+        connection = ttk.LabelFrame(outer, text="  COLLEGAMENTO USB  ",
+                                    style="Section.TLabelframe", padding=(12, 10))
+        connection.pack(fill="x", pady=(0, 10))
+        port_row = ttk.Frame(connection, style="Card.TFrame")
+        port_row.pack(fill="x")
+        ttk.Label(port_row, text="Porta della radio:", style="Body.TLabel").pack(side="left")
+        self.port_combo = ttk.Combobox(port_row, textvariable=self.selected_port,
+                                       state="readonly", width=39)
+        self.port_combo.pack(side="left", padx=(10, 10))
+        ttk.Button(port_row, text="Rileva porte", command=self.refresh_ports).pack(side="left")
 
-        ttk.Label(self.root, textvariable=self.status, wraplength=675).pack(fill="x", padx=20, pady=(0, 8))
-
-        steps = ttk.Frame(self.root)
-        steps.pack(fill="x", padx=18, pady=4)
-        self.check_button = ttk.Button(steps, text="1. Controlla radio (solo rapporto)", command=self.start_check)
+        steps = ttk.LabelFrame(outer, text="  PROCEDURA GUIDATA — tre azioni separate  ",
+                              style="Section.TLabelframe", padding=(12, 10))
+        steps.pack(fill="x", pady=(0, 10))
+        self.check_button = ttk.Button(
+            steps, text="1   CONTROLLA RADIO  ·  solo rapporto, nessun backup",
+            style="Action.TButton", command=self.start_check)
         self.check_button.pack(fill="x", pady=4)
-        self.backup_button = ttk.Button(steps, text="2. Esegui BACKUP manualmente", command=self.start_backup, state="disabled")
+        self.backup_button = ttk.Button(
+            steps, text="2   ESEGUI BACKUP  ·  parte solo quando lo premi",
+            style="Action.TButton", command=self.start_backup, state="disabled")
         self.backup_button.pack(fill="x", pady=4)
-        self.install_button = ttk.Button(steps, text="3. Installa nuovo firmware", command=self.start_install, state="disabled")
+        self.install_button = ttk.Button(
+            steps, text="3   INSTALLA FIRMWARE  ·  disponibile dopo backup verificato",
+            style="Primary.TButton", command=self.start_install, state="disabled")
         self.install_button.pack(fill="x", pady=4)
 
-        self.log = tk.Text(self.root, height=14, wrap="word", state="disabled", font=("Consolas", 9))
-        self.log.pack(fill="both", expand=True, padx=18, pady=8)
+        status_frame = ttk.Frame(outer, style="App.TFrame")
+        status_frame.pack(fill="x", pady=(0, 8))
+        ttk.Label(status_frame, text="STATO OPERAZIONE", style="Footer.TLabel").pack(anchor="w")
+        ttk.Label(status_frame, textvariable=self.status, style="Status.TLabel",
+                  wraplength=750).pack(fill="x", pady=(3, 0))
 
-        bottom = ttk.Frame(self.root)
-        bottom.pack(fill="x", padx=18, pady=(0, 14))
-        ttk.Button(bottom, text="Apri cartella backup", command=self.open_backup_folder).pack(side="left")
-        ttk.Button(bottom, text="Chiudi", command=self.close).pack(side="right")
+        log_frame = ttk.LabelFrame(outer, text="  DETTAGLI E RISULTATI  ",
+                                  style="Section.TLabelframe", padding=(8, 8))
+        log_frame.pack(fill="both", expand=True, pady=(0, 8))
+        log_inner = ttk.Frame(log_frame, style="Card.TFrame")
+        log_inner.pack(fill="both", expand=True)
+        self.log = tk.Text(log_inner, height=10, wrap="word", state="disabled",
+                           font=("Consolas", 9), bg="#f7f9fc", fg="#263746",
+                           relief="flat", padx=10, pady=8,
+                           insertbackground="#263746")
+        scrollbar = ttk.Scrollbar(log_inner, orient="vertical", command=self.log.yview)
+        self.log.configure(yscrollcommand=scrollbar.set)
+        self.log.pack(side="left", fill="both", expand=True)
+        scrollbar.pack(side="right", fill="y")
+
+        footer = ttk.Frame(outer, style="App.TFrame")
+        footer.pack(fill="x")
+        ttk.Button(footer, text="Apri cartella backup",
+                   command=self.open_backup_folder).pack(side="left")
+        ttk.Button(footer, text="Chiudi", command=self.close).pack(side="right")
+        ttk.Label(footer, text="GeekNest V5A • installazione assistita",
+                  style="Footer.TLabel").pack(side="right", padx=12)
 
     def log_line(self, text: str):
         self.log.configure(state="normal")
@@ -207,9 +276,7 @@ class V5AInstaller:
         if port != self.checked_port:
             messagebox.showwarning("Porta diversa", "La porta selezionata è diversa da quella controllata. Ripeti il controllo sulla porta corretta.")
             return
-        if not messagebox.askyesno("Avvia backup", "Il controllo radio è terminato.
-
-Ora vuoi avviare manualmente la lettura e la verifica del backup completo da 4 MB?"):
+        if not messagebox.askyesno("Avvia backup", "Il controllo radio è terminato.\\n\\nOra vuoi avviare manualmente la lettura e la verifica del backup completo da 4 MB?"):
             return
         self.busy = True
         self.check_button.configure(state="disabled")
