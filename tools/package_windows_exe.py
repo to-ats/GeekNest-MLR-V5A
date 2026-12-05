@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Inject the standalone Windows installer EXE into the self-contained firmware ZIP."""
+"""Package the standalone EXE beside and inside the self-contained firmware ZIP."""
 from pathlib import Path
 import argparse
 import hashlib
+import shutil
 import tempfile
 import zipfile
 
@@ -37,22 +38,20 @@ def main():
     if not install_zip.is_file() or not exe.is_file() or exe.stat().st_size < 1_000_000:
         raise SystemExit("Missing firmware ZIP or unexpectedly small Windows EXE.")
 
+    standalone = dist / "INSTALLA_V5A.exe"
+    shutil.copy2(exe, standalone)
+
     with tempfile.TemporaryDirectory() as tmp:
-        tmpdir = Path(tmp)
-        extracted = tmpdir / "install"
+        extracted = Path(tmp) / "install"
         extracted.mkdir()
         with zipfile.ZipFile(install_zip) as source:
             source.extractall(extracted)
         for name in PAYLOADS:
             if not (extracted / name).is_file():
                 raise SystemExit(f"Install ZIP is missing {name}")
-        (extracted / "INSTALLA_V5A.exe").write_bytes(exe.read_bytes())
+        (extracted / "INSTALLA_V5A.exe").write_bytes(standalone.read_bytes())
 
-        lines = [f"{digest(extracted / name)}  {name}" for name in PAYLOADS]
-        lines.append(f"{digest(extracted / 'INSTALLA_V5A.exe')}  INSTALLA_V5A.exe")
-        (extracted / MANIFEST).write_text("\n".join(lines) + "\n", encoding="ascii")
-
-        replacement = tmpdir / "install-new.zip"
+        replacement = Path(tmp) / "install-new.zip"
         with zipfile.ZipFile(replacement, "w", allowZip64=True) as target:
             for path in sorted(extracted.rglob("*")):
                 if path.is_file():
@@ -60,19 +59,17 @@ def main():
                                  compress_type=zipfile.ZIP_DEFLATED, compresslevel=6)
         replacement.replace(install_zip)
 
-    # Refresh the outer checksum manifest after replacing the nested install ZIP.
+    kept = []
     if outer_sums.is_file():
-        kept = []
         for line in outer_sums.read_text(encoding="utf-8").splitlines():
             parts = line.split(maxsplit=1)
-            if len(parts) == 2 and parts[1].strip() != install_zip.name:
+            if len(parts) == 2 and parts[1].strip() not in (install_zip.name, standalone.name):
                 kept.append(line)
-    else:
-        kept = []
     kept.append(f"{digest(install_zip)}  {install_zip.name}")
+    kept.append(f"{digest(standalone)}  {standalone.name}")
     outer_sums.write_text("\n".join(kept) + "\n", encoding="ascii")
-    print(f"Packaged standalone installer: {exe.stat().st_size} bytes")
-    print(f"Updated self-contained installer ZIP: {install_zip.stat().st_size} bytes")
+    print(f"Standalone Windows app: {standalone.stat().st_size} bytes")
+    print(f"Self-contained installer ZIP: {install_zip.stat().st_size} bytes")
 
 
 if __name__ == "__main__":
