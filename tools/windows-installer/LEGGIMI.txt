@@ -23,4 +23,4 @@
 - Se la scrittura si interrompe, non ripetere tentativi casuali: conserva il backup e chiedi assistenza.
 
 ## Limiti
-L'applicazione Windows autonoma include firmware e strumenti: non richiede Python né l'installazione di altri programmi. Automatizza controlli, backup e scrittura dei quattro file ai rispettivi indirizzi. Non può certificare ricezione, display, AIR o decoder senza prove sulla radio fisica. Il backup è conservato, ma il ripristino non è ancora automatizzato.
+L'applicazione Windows autonoma include firmware e strumenti: non richiede Python né l'installazione di altri programmi. Automatizza controlli, backup e scrittura dei tre file ai rispettivi indirizzi. Non può certificare ricezione, display, AIR o decoder senza prove sulla radio fisica. Il backup è conservato, ma il ripristino non è ancora automatizzato.
