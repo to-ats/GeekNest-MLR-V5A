@@ -6,6 +6,20 @@ import shutil
 root = Path(__file__).resolve().parents[1]
 upstream = root / "upstream"
 
+# Give the 4 MiB V5A a single 3 MiB application slot (no OTA slot).
+# The stock dual-slot layout only allows 1.25 MiB per application.
+partition_src = root / "mlr" / "partitions_v5a.csv"
+shutil.copy2(partition_src, upstream / "partitions_v5a.csv")
+pio_ini = upstream / "platformio.ini"
+pio_text = pio_ini.read_text()
+section = "[env:v5a]\n"
+partition_setting = "board_build.partitions = partitions_v5a.csv\n"
+if partition_setting not in pio_text:
+    if section not in pio_text:
+        raise SystemExit("Cannot find [env:v5a] in upstream platformio.ini")
+    pio_text = pio_text.replace(section, section + partition_setting, 1)
+    pio_ini.write_text(pio_text)
+
 # Keep the channel-bank module available in the source tree, but do not remap
 # any physical keys: preserve TinyRadio's original encoder and volume controls.
 app = upstream / "src" / "app"
