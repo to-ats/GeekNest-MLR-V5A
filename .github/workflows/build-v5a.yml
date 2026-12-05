@@ -84,7 +84,6 @@ jobs:
           $dataFiles = @(
             "dist/windows-app-data/geeknest-v5a-bootloader.bin",
             "dist/windows-app-data/geeknest-v5a-partitions.bin",
-            "dist/windows-app-data/geeknest-v5a-boot_app0.bin",
             "dist/windows-app-data/geeknest-v5a-firmware.bin",
             "dist/windows-app-data/geeknest-v5a-full.bin",
             "dist/windows-app-data/geeknest-v5a-sha256sums.txt"
