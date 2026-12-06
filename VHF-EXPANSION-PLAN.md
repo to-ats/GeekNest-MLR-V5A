@@ -72,3 +72,6 @@ Il rapporto 12,0 non può essere programmato con il bit **MSx_INT** attivo: la m
 
 
 Il test VHF nativo verifica anche che il driver SI4732 riesca a codificare 10,7 MHz come frequenza AM/SSB (USB e LSB) nel suo intervallo di sintonia. Questo dimostra la compatibilità della parola di sintonia software con la IF scelta, non il corretto caricamento del patch SSB o la demodulazione RF sulla scheda.
+
+
+Il pianificatore espone ora anche il flag `multisynth_integer_mode`: deve essere falso per il rapporto 12,0 in modalità frazionaria e vero per il rapporto 6 in modalità intera. Il test controlla esplicitamente questa distinzione, oltre ai valori PLL e alle frequenze immagine.
