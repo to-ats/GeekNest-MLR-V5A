@@ -45,7 +45,8 @@ class V5AInstaller:
         self.checked_port: str | None = None
         self.backup_port: str | None = None
         self.backup_path: Path | None = None
-        self.backup_folder = tk.StringVar(value=str(Path.home() / "Documents" / "GeekNest V5A" / "backup_originale"))        self.selected_port = tk.StringVar()
+        self.backup_folder = tk.StringVar(value=str(Path.home() / "Documents" / "GeekNest V5A" / "backup_originale"))
+        self.selected_port = tk.StringVar()
         self.status = tk.StringVar(value="Collega la radio accesa al PC con un cavo USB dati.")
         self.progress_value = tk.DoubleVar(value=0)
         self.progress_text = tk.StringVar(value="In attesa")
@@ -375,16 +376,21 @@ class V5AInstaller:
         if port != self.checked_port:
             messagebox.showwarning("Porta diversa", "La porta selezionata è diversa da quella controllata. Ripeti il controllo sulla porta corretta.")
             return
-        if not messagebox.askyesno("Avvia backup", "Il controllo radio è terminato.\n\nOra vuoi avviare manualmente la lettura e la verifica del backup completo da 4 MB?"):
+        try:
+            backup_dir = self.backup_directory()
+        except RuntimeError as exc:
+            messagebox.showwarning("Cartella backup", str(exc))
+            return
+        if not messagebox.askyesno("Avvia backup", f"Il controllo radio è terminato.\n\nIl backup verrà salvato in:\n{backup_dir}\n\nVuoi avviare manualmente la lettura e la verifica della memoria da 4 MB?"):
             return
         self.busy = True
         self.check_button.configure(state="disabled")
         self.backup_button.configure(state="disabled")
         self.install_button.configure(state="disabled")
         self.log_line("=== BACKUP AVVIATO SU COMANDO MANUALE ===")
-        threading.Thread(target=self.backup_worker, args=(port,), daemon=True).start()
+        threading.Thread(target=self.backup_worker, args=(port, backup_dir), daemon=True).start()
 
-    def backup_worker(self, port: str):
+    def backup_worker(self, port: str, backup_dir: Path):
         try:
             self.emit_progress(5, "Preparazione backup")
             self.emit("status", "Riconfermo la radio prima di leggere la memoria…")
@@ -394,9 +400,6 @@ class V5AInstaller:
             flash = self.esptool_call(port, "flash-id")
             if not re.search(r"Detected flash size:\s*4\s*MB", flash, re.IGNORECASE):
                 raise RuntimeError("Memoria flash da 4 MB non confermata. Backup interrotto.")
-            backup_dir = Path(self.backup_folder.get().strip().strip('"')).expanduser()
-            if not backup_dir.is_absolute():
-                raise RuntimeError("Il percorso della cartella backup deve essere assoluto.")
             backup_dir.mkdir(parents=True, exist_ok=True)
             stamp = time.strftime("%Y%m%d-%H%M%S")
             backup = backup_dir / f"geeknest-v5a-flash-{stamp}.bin"
@@ -428,7 +431,11 @@ class V5AInstaller:
         if self.busy or not self.backup_path or not self.backup_path.is_file():
             messagebox.showwarning("Backup necessario", "Prima completa o individua un backup verificato.")
             return
-        current_backup = self.find_verified_backup(self.backup_directory())
+        try:
+            current_backup = self.find_verified_backup(self.backup_directory())
+        except RuntimeError as exc:
+            messagebox.showwarning("Cartella backup", str(exc))
+            return
         if current_backup is None or current_backup != self.backup_path:
             self.backup_path = None
             self.backup_port = None
@@ -437,7 +444,7 @@ class V5AInstaller:
             return
         accepted = messagebox.askyesno(
             "Conferma installazione",
-            "Il backup è stato verificato e conservato in Documenti.\n\n"
+            f"Il backup è stato verificato e conservato in:\n{self.backup_path.parent}\n\n"
             "La procedura aggiorna bootloader, tabella delle partizioni e firmware.\n"
             "È destinata solo alla GeekNest V5A ESP32 con flash da 4 MB.\n\n"
             "Vuoi procedere? Premi NO per fermarti senza modificare la radio."
@@ -462,7 +469,15 @@ class V5AInstaller:
 
     def flash_worker(self, port: str):
         try:
-            self.emit_progress(5, "Preparazione scrittura")
+            self.emit_progress(5, "Verifica finale radio")
+            self.emit("status", "Riconfermo modello e memoria flash prima di qualsiasi scrittura…")
+            chip = self.esptool_call(port, "chip-id")
+            if "ESP32" not in chip.upper():
+                raise RuntimeError("Identità ESP32 non confermata: scrittura annullata.")
+            flash = self.esptool_call(port, "flash-id")
+            if not re.search(r"Detected flash size:\s*4\s*MB", flash, re.IGNORECASE):
+                raise RuntimeError("Flash da 4 MB non riconfermata: scrittura annullata.")
+            self.emit_progress(12, "Radio riconfermata")
             self.emit("status", "Scrittura del firmware in corso. Non scollegare la radio…")
             args = ["write-flash", "--flash-mode", "dio", "--flash-freq", "40m", "--flash-size", "4MB"]
             for offset, filename in PAYLOADS:
