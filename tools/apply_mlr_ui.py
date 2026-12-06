@@ -282,7 +282,12 @@ meter_old = """  constexpr int signalLeft = 6, signalRight = rightControlX - 6, 
   }"""
 meter_new = """  if (!band->fm) {
     constexpr int signalLeft = 8;
-    const int bars = stable ? constrain((signal.rssi + 1) / 2, 0, 30) : 0;
+    // Smooth short RSSI jumps and use the full SI4732 0..127 range.
+    static int filteredRssi = -1;
+    if (!stable) filteredRssi = -1;
+    else if (filteredRssi < 0) filteredRssi = signal.rssi;
+    else filteredRssi += (static_cast<int>(signal.rssi) - filteredRssi) / 4;
+    const int bars = stable ? constrain((filteredRssi * 30 + 63) / 127, 0, 30) : 0;
     for (int i = 0; i < 30; ++i) {
       const uint16_t segment = i < bars ? (i >= 27 ? theme.active : theme.status_positive)
                                         : theme.border_subtle;
@@ -401,8 +406,8 @@ band_label = r'''
 u = u.replace(freq_unit, freq_unit + band_label, 1)
 if "if (showPs || showRt) {" in u or "signalBarsWidth = 60" in u:
     raise SystemExit("Old RDS-over-frequency or narrow meter layout remains")
-if "for (int i = 0; i < 30; ++i)" not in u or 'g.drawString("RT", 8, 96);' not in u:
-    raise SystemExit("Wide HF meter or compact FM RT layout missing")
+if "for (int i = 0; i < 30; ++i)" not in u or "filteredRssi" not in u or 'g.drawString("RT", 8, 96);' not in u:
+    raise SystemExit("Smoothed wide HF meter or compact FM RT layout missing")
 
 
 # Update the renderer regression test for the new HF/FM split.
