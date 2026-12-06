@@ -588,6 +588,17 @@ expected_band = '{"SW", 1711000, 30000000, 7100000, false, true, false, true}'
 if expected_band not in model_text:
     raise SystemExit("Expected upstream SW range 1.711–30 MHz not found; refusing to alter band limits")
 
+# AIR is an AM-converted band. Start at the 1 kHz tuning step, matching the
+# native model regression test and the channel spacing controls. Do not inherit
+# the 25 kHz default used by the original VHF FM band.
+air_step_old = "model->memories[i].step = radio_bands[i].fm || i == 1 || i == RADIO_BAND_AIR ? 2 : 0;"
+air_step_new = "model->memories[i].step = radio_bands[i].fm || i == 1 ? 2 : 0;"
+if air_step_old in model_text:
+    model_text = model_text.replace(air_step_old, air_step_new, 1)
+    model.write_text(model_text)
+elif air_step_new not in model_text:
+    raise SystemExit("Cannot safely set AIR default step to 1 kHz")
+
 # Keep the upstream boundary regression test intact: it checks 30 MHz and
 # the transition to the following band. Do not rewrite it to 26.1 MHz.
 test_file = upstream / "test" / "native" / "model_test.c"
