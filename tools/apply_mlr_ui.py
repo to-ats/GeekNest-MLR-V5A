@@ -249,16 +249,16 @@ meter_old = """  constexpr int signalLeft = 6, signalRight = rightControlX - 6, 
     g.setTextColor(readings[i].color, theme.background); g.setCursor(x, 95); g.print(readings[i].text);
     x += g.textWidth(readings[i].text);
   }"""
-meter_new = """  constexpr int signalLeft = 6, signalRight = rightControlX - 6, signalBarsWidth = 80;
+meter_new = """  constexpr int signalLeft = 6, signalRight = rightControlX - 6, signalBarsWidth = 60;
   const int bars = stable ? constrain((signal.rssi + 5) / 6, 0, 10) : 0;
   for (int i = 0; i < 20; ++i) {
     const uint16_t segment = i < bars * 2 ? (i >= 18 ? theme.active : theme.status_positive) : theme.border_subtle;
-    g.fillRect(signalLeft + i * 4, 95, 3, 8, segment);
+    g.fillRect(signalLeft + i * 3, 95, 2, 8, segment);
   }
   g.setTextColor(theme.text_muted, theme.background);
   g.setTextDatum(lgfx::textdatum_t::top_left); g.setCursor(signalLeft, 104); g.print("S1");
-  g.setCursor(signalLeft + 34, 104); g.print("S5");
-  g.setCursor(signalLeft + 70, 104); g.print("S9+");
+  g.setCursor(signalLeft + 27, 104); g.print("S5");
+  g.setCursor(signalLeft + 51, 104); g.print("S9+");
   char rssi[16], snr[16];
   if (stable) {
     snprintf(rssi, sizeof rssi, "%udBuV", signal.rssi); snprintf(snr, sizeof snr, "SNR%udB", signal.snr);
