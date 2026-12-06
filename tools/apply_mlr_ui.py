@@ -314,32 +314,15 @@ elif "const int longBars = sLevel * 3;" not in u:
     raise SystemExit("Cannot locate original compact S-meter")
 
 
-# Keep the frequency on screen when RDS is active; PS/RT move to the FM-only
-# information area, where the S-meter is hidden by the replacement above.
-rds_start = u.find("  if (showPs || showRt) {")
-rds_end = u.find("  if (!splitRds) scroll[1] = {};", rds_start)
-if rds_start < 0 or rds_end < 0:
-    raise SystemExit("Cannot locate upstream RDS/frequency layout")
-draw_lambda = u.find("  const auto drawText = [&](const char* text, int top, int height, int slot) {")
-if draw_lambda < 0:
-    raise SystemExit("Cannot locate RDS scroll helper")
-draw_lambda_end = u.find("\n  };", draw_lambda)
-if draw_lambda_end < 0:
-    raise SystemExit("Cannot locate end of RDS scroll helper")
-draw_lambda_end += len("\n  };")
-u = u[:draw_lambda_end] + "\n  (void)drawText;" + u[draw_lambda_end:]
-rds_block = u[rds_start:rds_end]
-if "drawText(showPs ? view->ps" not in rds_block:
-    raise SystemExit("Unexpected upstream RDS layout; refusing replacement")
-u = u[:rds_start] + "  {\n" + rds_block[rds_block.find("    g.setFont(&fonts::efontCN_24_b);", rds_block.find("  } else {")):rds_block.rfind("  }")] + "  }\n" + u[rds_end:]
-u = u.replace("  const bool splitRds = showPs && showRt;", "");
-u = u.replace("  if (!splitRds) scroll[1] = {};", "  scroll[1] = {};");
-# The frequency block above now always draws; append a compact band label beside it.
+# Keep frequency visible when RDS is active. The old large-text RDS branch is
+# retained as dead compatibility code; the FM-specific compact PS/RT rows are
+# drawn beside the frequency by the meter replacement above.
+if "  if (showPs || showRt) {" not in u:
+    raise SystemExit("Cannot locate upstream RDS display branch")
+u = u.replace("  if (showPs || showRt) {", "  if (false) {", 1)
 freq_unit = "    g.drawString(frequency.unit, 8 + width + 4, unitBaseline);"
 if freq_unit not in u:
-    freq_unit = "    g.drawString(frequency.number, 8, baseline);"
-if freq_unit not in u:
-    raise SystemExit("Cannot locate frequency draw anchor for band label")
+    raise SystemExit("Cannot locate frequency unit for band label")
 band_label = r'''
     g.setFont(&fonts::Font0); g.setTextSize(1);
     const uint32_t hz = radio_model_frequency(&model);
@@ -364,7 +347,7 @@ band_label = r'''
 u = u.replace(freq_unit, freq_unit + band_label, 1)
 if "if (showPs || showRt) {" in u or "signalBarsWidth = 60" in u:
     raise SystemExit("Old RDS-over-frequency or narrow meter layout remains")
-if "for (int i = 0; i < 30; ++i)" not in u or 'g.drawString("PS:", 8, 96);' not in u:
+if "if (false)" not in u or "for (int i = 0; i < 30; ++i)" not in u or 'g.drawString("PS:", 8, 96);' not in u:
     raise SystemExit("Wide meter or FM RDS layout missing")
 
 # C is compiled as C11: never emit C++ auto deduction in receiver.c.
