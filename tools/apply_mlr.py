@@ -1133,6 +1133,8 @@ receiver.write_text(receiver_text)
 # and uses the converted 10.7 MHz IF path with 10 Hz RF tuning steps.
 model_test = upstream / "test" / "native" / "model_test.c"
 test_text = model_test.read_text()
+if "#include <string.h>" not in test_text:
+    test_text = test_text.replace("#include <stdio.h>", "#include <stdio.h>\\n#include <string.h>", 1)
 old_air_mode = '''  assert(!radio_model_set_mode(&model, SI473X_FM) && !radio_model_set_mode(&model, SI473X_USB));
   radio_model_turn_mode(&model, 7); assert(radio_model_mode(&model) == SI473X_AM);'''
 new_air_mode = '''  assert(!radio_model_set_mode(&model, SI473X_FM));
