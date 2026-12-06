@@ -50,6 +50,8 @@ class V5AInstaller:
         self.status = tk.StringVar(value="Collega la radio accesa al PC con un cavo USB dati.")
         self.progress_value = tk.DoubleVar(value=0)
         self.progress_text = tk.StringVar(value="In attesa")
+        self.activity_started: float | None = None
+        self.activity_label = ""
         self._build_ui()
         self.refresh_ports()
         self.root.after(150, self.poll_events)
@@ -197,6 +199,10 @@ class V5AInstaller:
 
     def emit_progress(self, percent: int, label: str):
         self.emit("progress", (max(0, min(100, percent)), label))
+
+    def emit_activity(self, label: str):
+        """Show honest indeterminate progress while esptool runs a long operation."""
+        self.emit("activity", label)
 
     def esptool_call(self, port: str, *args: str) -> str:
         output = io.StringIO()
@@ -404,13 +410,15 @@ class V5AInstaller:
             stamp = time.strftime("%Y%m%d-%H%M%S")
             backup = backup_dir / f"geeknest-v5a-flash-{stamp}.bin"
             self.emit_progress(20, "Radio verificata")
-            self.emit("status", "Backup manuale: lettura completa della memoria flash (4 MB)…")
+            self.emit("status", "Lettura completa della memoria flash (4 MB)… Non scollegare la radio.")
+            self.emit_activity("Lettura memoria · attendo risposta dalla radio")
             self.esptool_call(port, "read-flash", "0x0", hex(FLASH_SIZE), str(backup))
             self.emit_progress(70, "Lettura completata")
             if not backup.is_file() or backup.stat().st_size != FLASH_SIZE:
                 raise RuntimeError("Backup assente o incompleto (dimensione diversa da 4 MB). Nessun firmware è stato scritto.")
             self.emit_progress(80, "Verifica backup")
             self.emit("status", "Verifico il backup confrontandolo con la memoria della radio…")
+            self.emit_activity("Verifica integrità · confronto con la radio")
             self.esptool_call(port, "verify-flash", "0x0", str(backup))
             if not backup.is_file() or backup.stat().st_size != FLASH_SIZE:
                 raise RuntimeError("Il backup non ha superato la verifica. Nessun firmware è stato scritto.")
@@ -483,10 +491,12 @@ class V5AInstaller:
             for offset, filename in PAYLOADS:
                 args.extend([offset, str(APP_DIR / filename)])
             self.emit_progress(15, "Scrittura flash")
+            self.emit_activity("Scrittura firmware · trasferimento dati alla radio")
             self.esptool_call(port, *args)
             self.emit_progress(75, "Scrittura completata")
             self.emit("status", "Verifica che i dati scritti coincidano con i file originali…")
             for index, (offset, filename) in enumerate(PAYLOADS):
+                self.emit_activity(f"Verifica firmware · file {index + 1}/{len(PAYLOADS)}")
                 self.esptool_call(port, "verify-flash", offset, str(APP_DIR / filename))
                 self.emit_progress(75 + (index + 1) * 6, f"Verifica file {index + 1}/{len(PAYLOADS)}")
             self.emit_progress(100, "Installazione verificata")
@@ -503,8 +513,19 @@ class V5AInstaller:
                     self.log_line(value)
                 elif kind == "status":
                     self.status.set(value)
+                elif kind == "activity":
+                    self.activity_label = value
+                    self.activity_started = time.monotonic()
+                    self.progress.stop()
+                    self.progress.configure(mode="indeterminate")
+                    self.progress.start(12)
+                    self.progress_text.set(value + " · 00:00")
                 elif kind == "progress":
                     percent, label = value
+                    self.progress.stop()
+                    self.progress.configure(mode="determinate")
+                    self.activity_started = None
+                    self.activity_label = ""
                     self.progress_value.set(percent)
                     self.progress_text.set(f"{percent}% · {label}")
                 elif kind == "check_ok":
@@ -580,6 +601,10 @@ class V5AInstaller:
                     messagebox.showwarning("Scrittura non verificata", value)
         except queue.Empty:
             pass
+        if self.activity_started is not None:
+            elapsed = int(time.monotonic() - self.activity_started)
+            minutes, seconds = divmod(elapsed, 60)
+            self.progress_text.set(f"{self.activity_label} · {minutes:02d}:{seconds:02d}")
         self.root.after(150, self.poll_events)
 
     def open_backup_folder(self):
