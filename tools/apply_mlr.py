@@ -879,12 +879,14 @@ clock_function = r'''bool si5351_set_clk0(const si5351_t* chip, uint32_t hz) {
                                    (uint8_t)(((c >> 12) & 0xF0) | ((p2 >> 16) & 0x0F)), (uint8_t)(p2 >> 8), (uint8_t)p2};
   const uint32_t ms_p1 = 128 * divider - 512;
   const uint8_t ms[] = {0, 1, (uint8_t)(ms_p1 >> 16), (uint8_t)(ms_p1 >> 8), (uint8_t)ms_p1, 0, 0, 0};
+  /* Integer mode is limited to /4, /6 and /8. Encode /12.0 in fractional mode. */
+  const uint8_t clk0_control = divider == 12 ? 0x0F : 0x4F;
   uint8_t enable, status;
   if (!si5351_read(chip, REG_OUTPUT_ENABLE, &enable, 1)) return false;
   // Disable CLK0 while reprogramming; 10 pF load; MS0 integer mode from PLLA, 8 mA.
   if (!write_byte(chip, REG_OUTPUT_ENABLE, enable | 1) || !write_byte(chip, REG_CRYSTAL_LOAD, 0x92) ||
       !si5351_write(chip, REG_PLLA, pll_registers, sizeof pll_registers) || !si5351_write(chip, REG_MS0, ms, sizeof ms) ||
-      !write_byte(chip, REG_CLK0_CONTROL, 0x4F)) return false;
+      !write_byte(chip, REG_CLK0_CONTROL, clk0_control)) return false;
   const uint8_t reset_plla = 0x20;
   if (!write_raw(chip, REG_PLL_RESET, &reset_plla, 1)) return false;
   const uint32_t started = millis();
@@ -902,7 +904,7 @@ clock_header = upstream / "src" / "drivers" / "si5351" / "si5351.h"
 header_text = clock_header.read_text()
 header_text = header_text.replace(
     '// Drives CLK0 at hz (about 100-150 MHz) from PLLA with an integer MS0 = 6,\n// waiting up to 300 ms for PLLA to lock. CLK1/PLLB are left running.',
-    '// Drives CLK0 for the V5A converter: 59.3-69.3 MHz uses MS0 = 12;\n// 107.3-135.3 MHz uses MS0 = 6. PLLA is kept at 600-900 MHz; waits up to\n// 300 ms for lock. CLK1/PLLB are left running.'
+    '// Drives CLK0 for the V5A converter: 59.3-69.3 MHz uses MS0 = 12.0 in fractional mode;\n// 107.3-135.3 MHz uses MS0 = 6. PLLA is kept at 600-900 MHz; waits up to\n// 300 ms for lock. CLK1/PLLB are left running.'
 )
 clock_header.write_text(header_text)
 
@@ -927,7 +929,7 @@ clock_test_text = clock_test_text.replace(
     '''  fake.locked_a = true;
   assert(!si5351_start_clk1_32768(&chip) && fake.registers[3] == 0xff);
 
-  // Low VHF LO uses PLLA 711.6 MHz and integer MS0 /12.
+  // Low VHF LO uses PLLA 711.6 MHz and MS0 ratio 12.0 in fractional mode.
   memset(&fake, 0, sizeof fake); fake.registers[3] = 0xff;
   fake.locked_a = true; fake.locked_b = true;
   assert(si5351_set_clk0(&chip, 59300000UL));
@@ -935,7 +937,7 @@ clock_test_text = clock_test_text.replace(
   const uint8_t pll_7116[] = {0x42, 0x40, 0, 0x0c, 0x3b, 0xf5, 0xfb, 0x40};
   assert(!memcmp(fake.registers + 42, ms12, sizeof ms12));
   assert(!memcmp(fake.registers + 26, pll_7116, sizeof pll_7116));
-  assert(fake.registers[16] == 0x4f && fake.registers[3] == 0xfe);
+  assert(fake.registers[16] == 0x0f && fake.registers[3] == 0xfe);
 
   // Upper VHF and the original AIR LO both retain integer MS0 /6.
   memset(&fake, 0, sizeof fake); fake.registers[3] = 0xff;
