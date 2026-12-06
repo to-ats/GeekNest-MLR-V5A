@@ -971,3 +971,208 @@ if "const uint8_t ms12[]" not in clock_test_text or "locked_a" not in clock_test
 clock_test.write_text(clock_test_text)
 
 print("MLR VHF clock patch applied: tested Si5351 CLK0 /12 and /6 plans; original AIR divider remains /6.")
+
+
+# Expose the converted 144-146 MHz segment as a mode-dependent 2 m SSB range
+# inside the existing AIR memory. This avoids changing the persisted band count
+# or invalidating the user's existing settings blob. AIR/AM remains 118-137 MHz.
+model_h = upstream / "src" / "radio" / "model.h"
+model_header = model_h.read_text()
+if "radio_model_band_name" not in model_header:
+    model_header = model_header.replace(
+        "uint32_t radio_model_step(const radio_model_t* model);",
+        "uint32_t radio_model_step(const radio_model_t* model);\n"
+        "const char* radio_model_band_name(const radio_model_t* model);"
+    )
+    model_h.write_text(model_header)
+
+model_c = upstream / "src" / "radio" / "model.c"
+model_text = model_c.read_text()
+air_old = '{"AIR", 118000000, 137000000, 118000000, false, false, true, false}'
+air_new = '{"AIR", 118000000, 146000000, 118000000, false, true, true, false}'
+if air_old in model_text:
+    model_text = model_text.replace(air_old, air_new, 1)
+elif air_new not in model_text:
+    raise SystemExit("Cannot locate AIR band definition for 2 m SSB extension")
+
+model_text = model_text.replace(
+    '  if (band == RADIO_BAND_AIR) return index >= 0 && index < 3 ? air_steps[index] : 0;',
+    '  if (band == RADIO_BAND_AIR && !si473x_is_ssb(mode)) return index >= 0 && index < 3 ? air_steps[index] : 0;'
+)
+model_text = model_text.replace(
+    '  if (band == RADIO_BAND_AIR) return 3;',
+    '  if (band == RADIO_BAND_AIR && !si473x_is_ssb(mode)) return 3;'
+)
+
+mode_old = '''  memory->mode = mode;
+  memory->step = si473x_is_ssb(mode) ? 2 : (radio_model_band(model)->fm || model->band == 1 ? 2 : 0);
+  if (!si473x_is_ssb(mode)) memory->hz = memory->hz / 1000 * 1000;
+  return true;'''
+mode_new = '''  memory->mode = mode;
+  memory->step = si473x_is_ssb(mode) ? 2 : (radio_model_band(model)->fm || model->band == 1 ? 2 : 0);
+  if (model->band == RADIO_BAND_AIR) {
+    if (si473x_is_ssb(mode) && (memory->hz < 144000000UL || memory->hz > 146000000UL))
+      memory->hz = 145000000UL;
+    else if (!si473x_is_ssb(mode) && memory->hz > 137000000UL)
+      memory->hz = 125000000UL;
+  }
+  if (!si473x_is_ssb(mode)) memory->hz = memory->hz / 1000 * 1000;
+  return true;'''
+if mode_old not in model_text and mode_new not in model_text:
+    raise SystemExit("Cannot locate radio_model_set_mode() for 2 m mode switching")
+model_text = model_text.replace(mode_old, mode_new, 1)
+
+bounds_helpers = '''static uint32_t band_min_hz(const radio_model_t* model, size_t index) {
+  if (index == RADIO_BAND_AIR && si473x_is_ssb(model->memories[index].mode)) return 144000000UL;
+  return radio_bands[index].min_hz;
+}
+static uint32_t band_max_hz(const radio_model_t* model, size_t index) {
+  if (index == RADIO_BAND_AIR && !si473x_is_ssb(model->memories[index].mode)) return 137000000UL;
+  return radio_bands[index].max_hz;
+}
+'''
+if "static uint32_t band_min_hz(" not in model_text:
+    model_text = model_text.replace(
+        "static int64_t magnitude(int turns) { return turns < 0 ? -(int64_t)turns : turns; }\n",
+        "static int64_t magnitude(int turns) { return turns < 0 ? -(int64_t)turns : turns; }\n" + bounds_helpers,
+        1
+    )
+
+start = model_text.find("bool radio_model_set_frequency(")
+end = model_text.find("\nbool radio_model_turn_frequency(", start)
+if start < 0 or end < 0:
+    raise SystemExit("Cannot locate radio_model_set_frequency()")
+set_frequency = '''bool radio_model_set_frequency(radio_model_t* model, uint32_t hz) {
+  const radio_band_t* band = radio_model_band(model);
+  si473x_tune_word_t word;
+  const uint32_t minimum = band_min_hz(model, model->band);
+  const uint32_t maximum = band_max_hz(model, model->band);
+  if (hz < minimum || hz > maximum) return false;
+  // Converted AIR AM keeps the 1 kHz channel grid; converted 2 m SSB tunes in 10 Hz steps.
+  if (band->converted) {
+    const uint32_t grid = model->band == RADIO_BAND_AIR && si473x_is_ssb(radio_model_mode(model)) ? 10UL : 1000UL;
+    if (hz % grid) return false;
+  } else if (!si473x_encode_frequency(radio_model_mode(model), hz, &word)) return false;
+  model->memories[model->band].hz = hz;
+  return true;
+}'''
+model_text = model_text[:start] + set_frequency + model_text[end:]
+
+start = model_text.find("bool radio_model_turn_frequency(")
+end = model_text.find("\nbool radio_model_turn_frequency_in_band(", start)
+if start < 0 or end < 0:
+    raise SystemExit("Cannot locate radio_model_turn_frequency()")
+turn_frequency = '''bool radio_model_turn_frequency(radio_model_t* model, int turns) {
+  const int direction = turns < 0 ? -1 : 1;
+  int64_t remaining = magnitude(turns);
+  while (remaining) {
+    const size_t index = model->band;
+    const uint32_t minimum = band_min_hz(model, index), maximum = band_max_hz(model, index);
+    const uint32_t step = radio_model_step(model), hz = radio_model_frequency(model);
+    const uint32_t distance = direction > 0 ? maximum - hz : hz - minimum;
+    const int64_t room = distance / step;
+    if (remaining <= room)
+      return radio_model_set_frequency(model, (uint32_t)((int64_t)hz + direction * remaining * step));
+    model->memories[index].hz = (uint32_t)((int64_t)hz + direction * room * step);
+    remaining -= room + 1;
+    int next = (int)model->band + direction;
+    while (next >= 0 && next < RADIO_BAND_COUNT && !radio_bands[next].available) next += direction;
+    if (next < 0 || next >= RADIO_BAND_COUNT)
+      return radio_model_set_frequency(model, direction > 0 ? maximum : minimum);
+    radio_model_set_band(model, (size_t)next);
+    model->memories[model->band].hz = direction > 0 ? band_min_hz(model, model->band) : band_max_hz(model, model->band);
+  }
+  return true;
+}'''
+model_text = model_text[:start] + turn_frequency + model_text[end:]
+
+start = model_text.find("bool radio_model_turn_frequency_in_band(")
+end = model_text.find("\nvoid radio_model_turn_band(", start)
+if start < 0 or end < 0:
+    raise SystemExit("Cannot locate radio_model_turn_frequency_in_band()")
+turn_in_band = '''bool radio_model_turn_frequency_in_band(radio_model_t* model, int turns) {
+  const int direction = turns < 0 ? -1 : 1;
+  const int64_t remaining = magnitude(turns);
+  const uint32_t minimum = band_min_hz(model, model->band), maximum = band_max_hz(model, model->band);
+  const uint32_t step = radio_model_step(model), hz = radio_model_frequency(model);
+  const uint32_t distance = direction > 0 ? maximum - hz : hz - minimum;
+  if (remaining <= distance / step)
+    return radio_model_set_frequency(model, (uint32_t)((int64_t)hz + direction * remaining * step));
+  return radio_model_set_frequency(model, direction > 0 ? maximum : minimum);
+}'''
+model_text = model_text[:start] + turn_in_band + model_text[end:]
+
+if "const char* radio_model_band_name(" not in model_text:
+    model_text = model_text.replace(
+        "uint32_t radio_model_step(const radio_model_t* model) { return step_for_band(model, model->band); }",
+        "uint32_t radio_model_step(const radio_model_t* model) { return step_for_band(model, model->band); }\n"
+        "const char* radio_model_band_name(const radio_model_t* model) {\n"
+        "  return model->band == RADIO_BAND_AIR && si473x_is_ssb(radio_model_mode(model)) ? \"2M\" : radio_model_band(model)->name;\n"
+        "}"
+    )
+model_c.write_text(model_text)
+
+# Show 2M instead of AIR while the converted segment is in USB/LSB.
+ui_cpp = upstream / "src" / "ui" / "ui.cpp"
+ui_text = ui_cpp.read_text()
+ui_text = ui_text.replace("radio_model_band(&side)->name", "radio_model_band_name(&side)")
+ui_text = ui_text.replace(
+    "g.drawString(radio_bands[i].name, x + 13, 10);",
+    "g.drawString(selected && i == RADIO_BAND_AIR && si473x_is_ssb(currentMode) ? \"2M\" : radio_bands[i].name, x + 13, 10);"
+)
+ui_cpp.write_text(ui_text)
+
+receiver = upstream / "src" / "app" / "receiver.c"
+receiver_text = receiver.read_text().replace(
+    "radio_model_band(&model)->name, si473x_mode_name",
+    "radio_model_band_name(&model), si473x_mode_name"
+)
+receiver.write_text(receiver_text)
+
+# Regression tests: AIR/AM remains 118-137 MHz; USB/LSB switches to 144-146 MHz
+# and uses the converted 10.7 MHz IF path with 10 Hz RF tuning steps.
+model_test = upstream / "test" / "native" / "model_test.c"
+test_text = model_test.read_text()
+old_air_mode = '''  assert(!radio_model_set_mode(&model, SI473X_FM) && !radio_model_set_mode(&model, SI473X_USB));
+  radio_model_turn_mode(&model, 7); assert(radio_model_mode(&model) == SI473X_AM);'''
+new_air_mode = '''  assert(!radio_model_set_mode(&model, SI473X_FM));
+  assert(radio_model_set_mode(&model, SI473X_USB));
+  assert(radio_model_frequency(&model) == 145000000 && !strcmp(radio_model_band_name(&model), "2M"));
+  assert(radio_model_set_mode(&model, SI473X_AM));
+  assert(radio_model_frequency(&model) == 125000000 && !strcmp(radio_model_band_name(&model), "AIR"));
+  radio_model_turn_mode(&model, 3); assert(radio_model_mode(&model) == SI473X_AM);'''
+if old_air_mode in test_text:
+    test_text = test_text.replace(old_air_mode, new_air_mode, 1)
+elif new_air_mode not in test_text:
+    raise SystemExit("Cannot locate AIR mode regression test")
+anchor = '''  radio_model_turn_step(&model, 1); assert(radio_model_step(&model) == 5000);
+  radio_model_set_band(&model, 3);'''
+insert = '''  radio_model_turn_step(&model, 1); assert(radio_model_step(&model) == 5000);
+  assert(radio_model_set_mode(&model, SI473X_USB));
+  assert(radio_model_set_frequency(&model, 144000010));
+  assert(!radio_model_set_frequency(&model, 143999990));
+  assert(!radio_model_set_frequency(&model, 146000010));
+  assert(!radio_model_set_frequency(&model, 144000011));
+  assert(radio_model_step(&model) == 100);
+  radio_model_turn_frequency(&model, 2);
+  assert(radio_model_frequency(&model) == 144000210);
+  radio_model_turn_frequency_in_band(&model, INT_MAX);
+  assert(radio_model_frequency(&model) == 146000000);
+  radio_model_turn_frequency_in_band(&model, INT_MIN);
+  assert(radio_model_frequency(&model) == 144000000);
+  radio_state_t vhf_state = radio_model_state(&model);
+  radio_model_t vhf_restored; radio_model_init(&vhf_restored);
+  assert(radio_model_restore(&vhf_restored, &vhf_state));
+  assert(radio_model_mode(&vhf_restored) == SI473X_USB &&
+         radio_model_frequency(&vhf_restored) == 144000000 &&
+         !strcmp(radio_model_band_name(&vhf_restored), "2M"));
+  assert(radio_model_set_mode(&model, SI473X_AM) &&
+         radio_model_frequency(&model) == 125000000);
+  radio_model_set_band(&model, 3);'''
+if anchor in test_text:
+    test_text = test_text.replace(anchor, insert, 1)
+elif "radio_model_frequency(&vhf_restored) == 144000000" not in test_text:
+    raise SystemExit("Cannot insert 2 m SSB model regression tests")
+model_test.write_text(test_text)
+
+print("MLR overlay applied: AIR AM 118-137 MHz preserved; 2 m USB/LSB 144-146 MHz added on the existing converted IF path.")
