@@ -116,3 +116,10 @@ Il test nativo Si5351 è stato esteso per controllare i registri PLLA/MS0, il lo
 
 
 Il test di pianificazione VHF controlla ora anche la codifica della IF 10,7 MHz nei tune word SI4732 in USB e LSB. È una prova di compatibilità del driver di sintonia; non sostituisce la verifica del patch SSB, del filtro e della demodulazione su hardware.
+
+
+### Integrazione 2 m SSB nel modello radio
+
+Aggiunta la selezione USB/LSB sulla porzione convertita 144–146 MHz, usando il percorso AIR esistente e la IF 10,7 MHz. La modalità AM resta limitata a 118–137 MHz. La UI e il report seriale mostrano AIR o 2M in base alla modalità; in 2M sono disponibili passi da 10 Hz a 1 kHz. Il formato NVS non cambia: AIR e 2M condividono ancora la memoria e il cambio AM/SSB riposiziona la sintonia rispettivamente a 125/145 MHz quando necessario.
+
+I test del modello coprono i limiti delle due porzioni, i passi, il cambio modalità, il nome banda e il ripristino dello stato. Il collaudo RF sulla V5A resta necessario. La gamma 70–80 MHz e la NFM rimangono non esposte finché non viene progettata e verificata la commutazione RF dedicata e il demodulatore NFM.
