@@ -37,3 +37,8 @@ Il modello upstream TinyRadio usa SW 1,711–30 MHz, oltre l'intervallo 2,3–26
 ## Installazione e sicurezza
 
 Prima di qualsiasi prova fare e verificare un backup completo della flash originale da 4 MiB. Non usare l'immagine full-flash per un normale aggiornamento applicativo. Non installare un BIN finché l'artefatto non è verificato e le funzioni richieste non sono state controllate.
+
+
+## Espansione VHF in studio
+
+È stato aggiunto un pianificatore isolato per conversione a IF 10,7 MHz su 70–80 e 144–146 MHz. Non abilita ancora la ricezione VHF: richiede collaudo di Si5351, SA602 e filtri RF. La SSB è candidata ma non verificata; la NFM richiede un demodulatore IF dedicato. Vedi [piano di espansione VHF](VHF-EXPANSION-PLAN.md).
