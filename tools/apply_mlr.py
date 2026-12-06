@@ -883,7 +883,7 @@ clock_function = r'''bool si5351_set_clk0(const si5351_t* chip, uint32_t hz) {
   const uint8_t clk0_control = divider == 12 ? 0x0F : 0x4F;
   uint8_t enable, status;
   if (!si5351_read(chip, REG_OUTPUT_ENABLE, &enable, 1)) return false;
-  // Disable CLK0 while reprogramming; 10 pF load; MS0 integer mode from PLLA, 8 mA.
+  // Disable CLK0 while reprogramming; 10 pF load; MS0 from PLLA, 8 mA.
   if (!write_byte(chip, REG_OUTPUT_ENABLE, enable | 1) || !write_byte(chip, REG_CRYSTAL_LOAD, 0x92) ||
       !si5351_write(chip, REG_PLLA, pll_registers, sizeof pll_registers) || !si5351_write(chip, REG_MS0, ms, sizeof ms) ||
       !write_byte(chip, REG_CLK0_CONTROL, clk0_control)) return false;
@@ -964,9 +964,9 @@ clock_test_text = clock_test_text.replace(
   memset(&fake, 0, sizeof fake); fake.registers[3] = 0xff;
   fake.locked_b = true;
   assert(!si5351_set_clk0(&chip, 59300000UL) && fake.registers[3] == 0xff);
-  puts("Si5351: 32.768 kHz reference, PLLA lock, VHF /12, AIR/VHF /6 and range guards passed");'''
+  puts("Si5351: reference clock, PLLA lock, VHF /12 fractional, AIR/VHF /6 integer and range guards passed");'''
 )
-if "const uint8_t ms12[]" not in clock_test_text or "locked_a" not in clock_test_text:
+if "const uint8_t ms12[]" not in clock_test_text or "locked_a" not in clock_test_text or "fake.locked =" in clock_test_text:
     raise SystemExit("Si5351 native regression test patch did not apply")
 clock_test.write_text(clock_test_text)
 
