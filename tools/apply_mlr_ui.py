@@ -337,7 +337,9 @@ u = u.replace("  if (!splitRds) scroll[1] = {};", "  scroll[1] = {};");
 # The frequency block above now always draws; append a compact band label beside it.
 freq_unit = "    g.drawString(frequency.unit, 8 + width + 4, unitBaseline);"
 if freq_unit not in u:
-    raise SystemExit("Cannot locate frequency unit for band label")
+    freq_unit = "    g.drawString(frequency.number, 8, baseline);"
+if freq_unit not in u:
+    raise SystemExit("Cannot locate frequency draw anchor for band label")
 band_label = r'''
     g.setFont(&fonts::Font0); g.setTextSize(1);
     const uint32_t hz = radio_model_frequency(&model);
