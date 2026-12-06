@@ -44,13 +44,23 @@ ui.write_text(source)
 t = test.read_text()
 replacements = {
   'find(main, "rect", 3, 2)': 'find(main, "rect", 3, 145)',
+  'find(main, "text", 16, 10)': 'find(main, "text", 16, 153)',
   'find(main, "rect", 87, 2)': 'find(main, "rect", 87, 145)',
   'find(main, "rect", 115, 2)': 'find(main, "rect", 115, 145)',
+  'find(PANEL, "rect", 115, 2)': 'find(PANEL, "rect", 115, 145)',
+  'find(PANEL, "text", 128, 10)': 'find(PANEL, "text", 128, 153)',
+  'find(PANEL, "rect", 31, 2)': 'find(PANEL, "rect", 31, 145)',
+  'find(PANEL, "text", 44, 10)': 'find(PANEL, "text", 44, 153)',
   'draw.y == 2': 'draw.y == 145',
 }
 for old, new in replacements.items():
     t = t.replace(old, new)
-if 'find(main, "rect", 3, 145)' not in t or 'find(main, "rect", 87, 145)' not in t:
+required = [
+    'find(main, "rect", 3, 145)', 'find(main, "text", 16, 153)',
+    'find(main, "rect", 87, 145)', 'find(PANEL, "rect", 31, 145)',
+    'find(PANEL, "text", 44, 153)', 'find(PANEL, "text", 128, 153)',
+]
+if not all(item in t for item in required):
     raise SystemExit("Band-row regression assertions did not update")
 test.write_text(t)
 print("V5A layout applied: bank tiles at bottom; frequency, S-meter and receiver controls remain in the main area.")
