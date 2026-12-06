@@ -247,7 +247,7 @@ if old_draw in r:
 elif "ui_draw_main_menu(theme, digital_menu_selected, values);" not in r:
     raise SystemExit("Cannot replace menu drawing hook")
 
-# The MLR screen's signal meter is expanded to a 30-segment S-scale.
+# Preserve the original compact S-meter scale; RF sensitivity work must not alter its calibration or range.
 meter_old = """  constexpr int signalLeft = 6, signalRight = rightControlX - 6, signalBarsWidth = 29;
   const int bars = stable ? constrain((signal.rssi + 5) / 6, 0, 10) : 0;
   for (int i = 0; i < 10; ++i)
@@ -358,10 +358,8 @@ meter_new = """  if (!band->fm) {
     g.setTextColor(view->rds_synchronized ? theme.status_positive : theme.text_muted, theme.background);
     g.setCursor(8, 128); g.print(view->rds_synchronized ? "RDS OK" : "RDS --");
   }"""
-if meter_old in u:
-    u = u.replace(meter_old, meter_new, 1)
-elif "const int longBars = sLevel * 3;" not in u:
-    raise SystemExit("Cannot locate original compact S-meter")
+if meter_old not in u and "const int longBars = sLevel * 3;" not in u:
+    raise SystemExit("Cannot locate original compact S-meter; refusing to change its scale")
 
 
 # FM station name replaces the large frequency field, at the same font size.
