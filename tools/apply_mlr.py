@@ -325,7 +325,7 @@ receiver_text = receiver_text.replace(
 )
 receiver_text = receiver_text.replace(
     "  view.ps = rds_ps(&chip.rds); view.message = radio_message();",
-    '  view.ps = rtty_enabled ? "RTTY 45.45" : "MLR V5A TEST"; view.message = radio_message();',
+    '  view.ps = rtty_enabled ? "RTTY 45.45" : rds_ps(&chip.rds); view.message = radio_message();',
     1
 )
 receiver_text = receiver_text.replace(
@@ -848,8 +848,8 @@ if "case 3: set_rtty_enabled(!rtty_enabled);" not in receiver_text:
     raise SystemExit("RTTY menu action missing")
 if "digital_menu_open = true" not in receiver_text:
     raise SystemExit("Digital menu entry shortcut missing")
-if 'view.ps = rtty_enabled ? "RTTY 45.45" : "MLR V5A TEST";' not in receiver_text:
-    raise SystemExit("MLR V5A TEST build identifier missing from display")
+if 'view.ps = rtty_enabled ? "RTTY 45.45" : rds_ps(&chip.rds);' not in receiver_text:
+    raise SystemExit("Live RDS PS source missing from display")
 receiver.write_text(receiver_text)
 
 print("MLR overlay applied: encoder menu for Wi-Fi/NTP and available digital decoders.")
