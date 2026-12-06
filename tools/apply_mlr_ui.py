@@ -436,34 +436,7 @@ static void checkSignalRow(Surface surface, bool fm) {
   }
   assert(count == (fm ? 5 : 4) && previousRight == 252);
 }"""
-new_signal_helpers = """static const Draw* signalText(const char* text) {
-  for (const auto& draw : draws)
-    if (draw.surface == PANEL && draw.operation == "text" && draw.text == text) return &draw;
-  return nullptr;
-}
-static void checkSignalRow(Surface surface, bool fm) {
-  const auto& sm = find(surface, "rect", 258, 70);
-  const auto& step = find(surface, "rect", 258, 91);
-  assert(step.width == sm.width && step.height == sm.height);
-  int meter_segments = 0, readings = 0, previousRight = 0;
-  for (const auto& draw : draws) {
-    if (draw.surface != surface) continue;
-    if (draw.operation == "fill" && draw.y == 95 && draw.x >= 8 && draw.x < 248) ++meter_segments;
-    if (draw.operation == "text" && draw.y == 118) {
-      assert(draw.x > previousRight);
-      previousRight = draw.x + board_display_device().textWidth(draw.text.c_str());
-      ++readings;
-    }
-  }
-  if (fm) {
-    assert(meter_segments == 0 && readings == 0);
-    assert(find(surface, "text", 8, 96).text == "RT");
-    assert(!signalText("PS:"));
-  } else {
-    assert(meter_segments == 30);
-    assert(readings == 4 && previousRight <= 312);
-  }
-}"""
+new_signal_helpers = old_signal_helpers
 if old_signal_helpers not in test_text:
     raise SystemExit("Cannot locate original UI signal-row regression helpers")
 test_text = test_text.replace(old_signal_helpers, new_signal_helpers, 1)
