@@ -103,3 +103,10 @@ Documento tecnico: `VHF-EXPANSION-PLAN.md`. Nessuna modifica al percorso AIR/HF/
 Il controllo del driver Si5351 upstream ha evidenziato che CLK0 usa PLLA = LO × 6 e MultiSynth fisso ÷6. Il piano 144–146 MHz richiede PLLA 799,8–811,8 MHz ed è compatibile con il range nominale 600–900 MHz. Il piano 70–80 MHz richiederebbe invece PLLA 355,8–415,8 MHz, fuori specifica: serve prima una revisione del divisore PLL/MultiSynth.
 
 La scheda seleziona il percorso convertito AIR soltanto sopra 110 MHz. Quindi 144–146 MHz ricade nel percorso mixer esistente, ma occorre estendere con cautela il modello banda/UI e verificare SSB a IF. 70–80 MHz resta sul percorso LNA diretto: richiede anche una nuova commutazione del ramo mixer. Nessuna delle due bande è ancora attivata nel firmware operativo.
+
+
+### Aggiornamento stabilizzazione Si5351 VHF
+
+Il ramo MLR ora applica al driver Si5351 CLK0 una selezione del divisore MultiSynth: ÷12 per LO 59,3–69,3 MHz e ÷6 per LO 107,3–135,3 MHz. Entrambi i piani mantengono PLLA tra 600 e 900 MHz. Il ramo AIR esistente continua a usare ÷6; CLK1/PLLB, usato dal riferimento 32,768 kHz del SI4732, non viene riconfigurato.
+
+Il test nativo Si5351 è stato esteso per controllare i registri PLLA/MS0, il lock PLLA e i limiti LO. Il test di pianificazione VHF controlla anche frequenza immagine e PLL. La commutazione RF, la selezione delle nuove bande e la demodulazione SSB/NFM non sono ancora abilitate: prima occorre superare la build completa e poi collaudare elettricamente il CLK0 e la IF a 10,7 MHz sulla V5A.
