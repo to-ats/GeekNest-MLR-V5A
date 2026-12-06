@@ -672,7 +672,7 @@ def standalone_self_test():
         if not target.is_file() or sha256_file(target) != expected:
             raise SystemExit(f"SELF-TEST FAILED: embedded payload invalid: {filename}")
         seen.add(filename)
-    required = {name for _, name in PAYLOADS} | {"geeknest-v5a-full.bin"}
+    required = set(PACKAGE_FILES)  # Manifest covers every embedded payload, including non-flashed support files.
     if seen != required or (APP_DIR / "geeknest-v5a-firmware.bin").read_bytes()[:1] != bytes([0xE9]):
         raise SystemExit("SELF-TEST FAILED: embedded firmware set or ESP32 signature invalid.")
 
