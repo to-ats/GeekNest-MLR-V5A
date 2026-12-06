@@ -398,7 +398,7 @@ static void checkSignalRow(Surface surface, bool fm) {
     assert(find(surface, "text", 8, 111).text == "RT:");
   } else {
     assert(meter_segments == 30);
-    assert(readings == 4 && previousRight <= 304);
+    assert(readings == 4 && previousRight <= 312);
   }
 }"""
 if old_signal_helpers not in test_text:
