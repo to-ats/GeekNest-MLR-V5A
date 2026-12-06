@@ -478,7 +478,7 @@ new_rds_test = """  // FM shows PS in the large frequency field; RT and frequenc
     assert(!signalText("PS:") && !signalText("RT:"));
     view.pending = false; view.failed = true;
     draws.clear(); ui_draw(&view);
-    assert(signalText("PS:") && signalText("RT:"));
+    assert(!signalText("PS:") && !signalText("RT:"));
     view.failed = false;
   }
   assert(radio_model_set_band(&model, 1));
