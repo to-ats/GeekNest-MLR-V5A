@@ -330,7 +330,7 @@ receiver_text = receiver_text.replace(
 )
 receiver_text = receiver_text.replace(
     '  view.notice = power_pending ? "Release to power off" : theme_notice ? theme_text : NULL;',
-    '  view.notice = power_pending ? "Release to power off" : meter_preset_mode ? (strcmp(mlr_channel_bank_name(), "Radioamatori") == 0 ? "Presets: Radioamatori" : "Presets: Broadcasting") : theme_notice ? theme_text : NULL;',
+    '  view.notice = power_pending ? "Release to power off" : theme_notice ? theme_text : (strcmp(mlr_channel_bank_name(), "Radioamatori") == 0 ? "BANCO HF: RADIOAMATORI" : "BANCO HF: BROADCAST");',
     1
 )
 receiver_text = receiver_text.replace(
@@ -641,6 +641,36 @@ if "MLR V5A visual frame" not in ui_source:
     ui_source = ui_source.replace(old_frequency_color, new_frequency_color, 1)
     if 'g.drawString("MLR V5A", 310, 24);' not in ui_source:
         raise SystemExit("MLR visual frame tag insertion failed")
+    ui_cpp.write_text(ui_source)
+
+# Keep the selected modulation and the active HF memory bank explicit on screen.
+if "MLR modulation and HF bank labels" not in ui_source:
+    mode_anchor = """  g.setTextDatum(lgfx::textdatum_t::middle_center);
+  for (int i = 0; i < 4; ++i) {
+    const auto mode = static_cast<si473x_mode_t>(i); const int x = 3 + i * 28;
+    const bool selected = currentMode == mode;
+    const auto style = controlStyle(theme, {radio_mode_allowed(band, mode), selected, selected && view->field == UI_FIELD_MODE, false});
+    g.drawRect(x, 70, 26, 17, style.border);
+    g.setTextColor(style.text, theme.background); g.drawString(si473x_mode_name(mode), x + 13, 78);
+  }"""
+    mode_replacement = """  g.setTextDatum(lgfx::textdatum_t::top_left);
+  g.setTextColor(theme.text_secondary, theme.background);
+  g.drawString("MODULAZIONE", 3, 59);
+  g.setTextDatum(lgfx::textdatum_t::middle_center);
+  for (int i = 0; i < 4; ++i) {
+    const auto mode = static_cast<si473x_mode_t>(i); const int x = 3 + i * 28;
+    const bool selected = currentMode == mode;
+    const auto style = controlStyle(theme, {radio_mode_allowed(band, mode), selected, selected && view->field == UI_FIELD_MODE, false});
+    if (selected) g.fillRoundRect(x + 1, 71, 24, 15, 3, theme.active);
+    g.drawRoundRect(x, 70, 26, 17, 3, style.border);
+    g.setTextColor(selected ? theme.background : style.text, selected ? theme.active : theme.background);
+    g.drawString(si473x_mode_name(mode), x + 13, 78);
+  }"""
+    if mode_anchor not in ui_source:
+        raise SystemExit("Cannot find modulation row for safe styling")
+    ui_source = ui_source.replace(mode_anchor, mode_replacement, 1)
+    if 'g.drawString("MODULAZIONE", 3, 59);' not in ui_source:
+        raise SystemExit("Modulation label insertion failed")
     ui_cpp.write_text(ui_source)
 
 menu_renderer = r'''
