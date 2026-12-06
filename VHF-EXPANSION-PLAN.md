@@ -1,0 +1,43 @@
+# Studio di espansione VHF ricevente — GeekNest V5A MLR
+
+Stato: **primo modulo matematico e test nativo aggiunti; hardware e demodulazione non ancora validati**.
+
+## Obiettivo
+
+Valutare l'uso della catena di conversione già presente sulla V5A (Si5351 + SA602 + SI4732) per ricevere ulteriori segmenti VHF senza modificare il percorso HF/FM/AIR esistente.
+
+## Piano di conversione proposto
+
+Usare un'iniezione locale inferiore e IF fissa a 10,7 MHz:
+
+- LO = RF − 10,7 MHz
+- IF = RF − LO = 10,7 MHz
+
+| Segmento di ricezione | LO al limite basso | LO al limite alto |
+|---|---:|---:|
+| 70–80 MHz | 59,3 MHz | 69,3 MHz |
+| 144–146 MHz | 133,3 MHz | 135,3 MHz |
+
+Il modulo mlr_vhf_converter calcola questi valori e rifiuta frequenze fuori dai due segmenti. Per ora è solo una funzione di pianificazione e test: non comanda il Si5351, non cambia banda o modo sul SI4732 e non altera l'AIR originale.
+
+## Demodulazione
+
+- **SSB:** candidato tecnicamente plausibile perché il SI4732 riceverebbe 10,7 MHz, frequenza intermedia compresa nella sua gamma di sintonia. Occorre però verificare che la modalità SSB/patch, il filtro IF e l'iniezione del convertitore funzionino correttamente su questa scheda. Non dichiarare la ricezione SSB VHF operativa prima della prova RF.
+- **NFM:** non è ottenibile semplicemente impostando il SI4732 su AM e non è corretto applicare un discriminatore software all'audio AM già demodulato. Per NFM serve un demodulatore FM dedicato sulla IF, oppure un percorso IF/IQ separato campionato da hardware adatto. Il modulo attuale marca NFM come non disponibile.
+
+## Vincoli hardware da verificare prima di attivare il menu
+
+1. Confermare che il Si5351 CLK0 della V5A possa generare stabilmente 59,3–69,3 MHz e 133,3–135,3 MHz con livello e spurie accettabili.
+2. Verificare banda passante e adattamento del SA602 a questi LO e alle RF di ingresso.
+3. Progettare filtri/preselettori RF distinti per 70–80 e 144–146 MHz. Con iniezione inferiore l'immagine cade a RF − 21,4 MHz; senza preselettore possono comparire risposte spurie.
+4. Verificare guadagno, rumore, stabilità e sovraccarico del front-end.
+5. Misurare la IF a 10,7 MHz e verificare aggancio, AGC, larghezza di banda e demodulazione SSB del SI4732.
+6. Per NFM scegliere un demodulatore IF dedicato e valutare alimentazione, commutazione e interfaccia audio senza caricare il percorso analogico originale.
+
+## Nota normativa e di banda
+
+70–80 MHz è qui un intervallo di **ricezione sperimentale**, non una banda radioamatoriale assegnata per intero. In Italia la porzione radioamatoriale dei 4 metri è limitata e soggetta alle disposizioni nazionali vigenti; non etichettare tutto 70–80 MHz come banda amatoriale. 144–146 MHz è il segmento radioamatoriale dei 2 metri nella Regione 1.
+
+## Criterio di integrazione
+
+Il menu VHF e il controllo del Si5351 restano disabilitati finché non sono verificati schema e hardware. Il primo step software è isolato e coperto da test nativi. La ricezione analogica originale, AIR compresa, non deve essere modificata da questo studio.
