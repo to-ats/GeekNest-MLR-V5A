@@ -229,41 +229,38 @@ elif "ui_draw_main_menu(theme, digital_menu_selected, values);" not in r:
     raise SystemExit("Cannot replace menu drawing hook")
 
 # The MLR screen's signal meter is expanded to a 30-segment S-scale.
-meter_old = """  constexpr int signalLeft = 8, signalBarsWidth = 238;
-  const int bars = stable ? constrain((signal.rssi + 5) * 3 / 6, 0, 30) : 0;
-  // A true full-width meter: 30 segments across almost the entire display.
-  for (int i = 0; i < 30; ++i) {
-    const uint16_t segment = i < bars ? (i >= 27 ? theme.active : theme.status_positive)
-                                      : theme.border_subtle;
-    g.fillRoundRect(signalLeft + i * 8, 95, 6, 9, 2, segment);
-  }
-  g.setTextColor(theme.text_muted, theme.background);
-  g.setTextDatum(lgfx::textdatum_t::top_left); g.drawString("S1", signalLeft, 105);
-  g.setTextDatum(lgfx::textdatum_t::top_center); g.drawString("S5", signalLeft + 119, 105);
-  g.drawString("S9", signalLeft + 223, 105);
+meter_old = """  constexpr int signalLeft = 6, signalRight = rightControlX - 6, signalBarsWidth = 29;
+  const int bars = stable ? constrain((signal.rssi + 5) / 6, 0, 10) : 0;
+  for (int i = 0; i < 10; ++i)
+    g.fillRect(signalLeft + i * 3, 95, 2, 8, i < bars ? theme.status_positive : theme.border_subtle);
   char rssi[16], snr[16];
   if (stable) {
     snprintf(rssi, sizeof rssi, "%udBuV", signal.rssi); snprintf(snr, sizeof snr, "SNR%udB", signal.snr);
   } else {
     snprintf(rssi, sizeof rssi, "--dBuV"); snprintf(snr, sizeof snr, "SNR--dB");
   }
-  const char* status = failed ? "ERROR" : pending ? (view->seeking ? "SEEK" : "TUNE") :
-                       stable ? (signal.valid ? "OK" : "INVALID") : "--";
+  const char* status = failed ? "ERROR" : pending ? (view->seeking ? "SEEK" : "TUNING") :
+                       stable ? (signal.valid ? "VALID" : "INVALID") : "--";
   const struct { const char* text; uint16_t color; } readings[] = {
     {rssi, theme.text_secondary}, {snr, theme.text_secondary},
     {status, failed ? theme.status_danger : stable && signal.valid ? theme.status_positive : theme.text_muted},
-    {!stable ? "AFC--" : signal.afc_rail ? "AFC!" : "AFC OK", stable && signal.afc_rail ? theme.status_danger : theme.text_secondary},
+    {!stable ? "AFC --" : signal.afc_rail ? "AFC!" : "AFC OK", stable && signal.afc_rail ? theme.status_danger : theme.text_secondary},
     {"RDS", !rdsVisible || !view->rds_synchronized ? theme.text_muted :
             view->rds_receiving ? theme.status_positive : theme.active},
   };
   const int readingCount = band->fm ? 5 : 4;
-  const int cellWidth = 244 / readingCount;
-  g.setTextDatum(lgfx::textdatum_t::top_center);
+  int textWidth = 0;
+  for (int i = 0; i < readingCount; ++i) textWidth += g.textWidth(readings[i].text);
+  // Distribute the remaining pixels evenly, including the gap after the bars.
+  // Measuring the labels also accommodates INVALID, pending values and AM's omitted RDS label.
+  const int freeSpace = signalRight - signalLeft - signalBarsWidth - textWidth;
+  const int gap = freeSpace / readingCount, remainder = freeSpace % readingCount;
+  int x = signalLeft + signalBarsWidth;
   for (int i = 0; i < readingCount; ++i) {
-    g.setTextColor(readings[i].color, theme.background);
-    g.drawString(readings[i].text, signalLeft + cellWidth * i + cellWidth / 2, 116);
-  }
-  g.setTextDatum(lgfx::textdatum_t::top_left);"""
+    x += gap + (i < remainder ? 1 : 0);
+    g.setTextColor(readings[i].color, theme.background); g.setCursor(x, 95); g.print(readings[i].text);
+    x += g.textWidth(readings[i].text);
+  }"""
 meter_new = """  if (!band->fm) {
     constexpr int signalLeft = 8;
     const int bars = stable ? constrain((signal.rssi + 5) * 3 / 6, 0, 30) : 0;
