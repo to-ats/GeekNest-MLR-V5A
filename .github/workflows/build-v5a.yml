@@ -42,6 +42,9 @@ jobs:
       - name: Apply V5A tuning and display polish
         run: python tools/apply_mlr_polish.py
 
+      - name: Apply V5A side-key bank selection
+        run: python tools/apply_mlr_side_keys.py
+
       - name: Run source tests
         run: make -C upstream test
 
