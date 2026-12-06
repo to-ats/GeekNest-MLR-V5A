@@ -323,7 +323,7 @@ if rds_start < 0 or rds_end < 0:
 rds_block = u[rds_start:rds_end]
 if "drawText(showPs ? view->ps" not in rds_block:
     raise SystemExit("Unexpected upstream RDS layout; refusing replacement")
-u = u[:rds_start] + "  {\\n" + rds_block[rds_block.find("    g.setFont(&fonts::efontCN_24_b);", rds_block.find("  } else {")):rds_block.rfind("  }")] + "  }\\n" + u[rds_end:]
+u = u[:rds_start] + "  {\n" + rds_block[rds_block.find("    g.setFont(&fonts::efontCN_24_b);", rds_block.find("  } else {")):rds_block.rfind("  }")] + "  }\n" + u[rds_end:]
 u = u.replace("  const bool splitRds = showPs && showRt;", "");
 u = u.replace("  if (!splitRds) scroll[1] = {};", "  scroll[1] = {};");
 # The frequency block above now always draws; append a compact band label beside it.
