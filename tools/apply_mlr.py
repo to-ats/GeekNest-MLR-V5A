@@ -1003,6 +1003,16 @@ model_text = model_text.replace(
     '  if (band == RADIO_BAND_AIR) return 3;',
     '  if (band == RADIO_BAND_AIR && !si473x_is_ssb(mode)) return 3;'
 )
+# AIR uses 1/5/25 kHz channel steps in AM; in 2 m USB/LSB it uses
+# the normal SSB 10/50/100/500/1000 Hz tuning steps.
+model_text = model_text.replace(
+    '  if (band == RADIO_BAND_AIR) return index >= 0 && index < 3 ? air_steps[index] : 0;',
+    '  if (band == RADIO_BAND_AIR) return si473x_is_ssb(mode) ? (index >= 0 && index < 5 ? ssb_steps[index] : 0) : (index >= 0 && index < 3 ? air_steps[index] : 0);'
+)
+model_text = model_text.replace(
+    '  if (band == RADIO_BAND_AIR) return 3;',
+    '  if (band == RADIO_BAND_AIR) return si473x_is_ssb(mode) ? 5 : 3;'
+)
 
 mode_old = '''  memory->mode = mode;
   memory->step = si473x_is_ssb(mode) ? 2 : (radio_model_band(model)->fm || model->band == 1 ? 2 : 0);
