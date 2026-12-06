@@ -18,20 +18,13 @@ elif new not in source:
     raise SystemExit("Cannot find expected AM default reception preset; refusing to guess field order")
 settings.write_text(source)
 
-# Confirm the V5A's physical key assignment is still the expected one:
-# A = red side key, B/C = volume keys. The patch changes only A's action.
+# The preceding side-key patch must already have assigned A to bank
+# selection. Verify that action and preserve the original B/C volume handler.
 receiver = upstream / "src" / "app" / "receiver.c"
 r = receiver.read_text()
-expected = """  const uint8_t volume_keys = (pressed | repeats) & (BOARD_KEY_B | BOARD_KEY_C);"""
+expected = "  const uint8_t volume_keys = (pressed | repeats) & (BOARD_KEY_B | BOARD_KEY_C);"
 if expected not in r:
     raise SystemExit("V5A B/C volume key binding changed; refusing to alter side-key behavior")
-old_key = "  if (pressed & BOARD_KEY_A) short_press();"
-new_key = """  // Red side key A cycles the available frequency banks.
-  if (pressed & BOARD_KEY_A) { radio_model_turn_band(&model, 1); changed_configuration(); }"""
-if old_key in r:
-    r = r.replace(old_key, new_key, 1)
-elif new_key not in r:
-    raise SystemExit("Cannot find expected red side-key A action")
-receiver.write_text(r)
-
+if "radio_model_turn_band(&model, 1);" not in r or "BOARD_KEY_A" not in r:
+    raise SystemExit("Red side-key A is not configured for frequency-bank selection")
 print("V5A: red key A cycles frequency banks; blue/yellow B/C volume bindings unchanged; AM soft mute default OFF.")
