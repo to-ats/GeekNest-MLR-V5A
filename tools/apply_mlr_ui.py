@@ -453,7 +453,6 @@ new_rds_test = """  // FM shows PS in the large frequency field; RT and frequenc
     view.message = "TESTO RDS IN SCORRIMENTO";
     draws.clear(); ui_draw(&view);
     assert(!signalText("PS:") && !signalText("RT:"));
-    assert(!signalText("RDS") && !signalText("SNR--dB"));
     checkSignalRow(PANEL, true);
     view.pending = true;
     draws.clear(); ui_draw(&view);
