@@ -265,7 +265,7 @@ meter_old = """  constexpr int signalLeft = 8, signalBarsWidth = 238;
   }
   g.setTextDatum(lgfx::textdatum_t::top_left);"""
 meter_new = """  if (!band->fm) {
-    constexpr int signalLeft = 8, signalBarsWidth = 238;
+    constexpr int signalLeft = 8;
     const int bars = stable ? constrain((signal.rssi + 5) * 3 / 6, 0, 30) : 0;
     for (int i = 0; i < 30; ++i) {
       const uint16_t segment = i < bars ? (i >= 27 ? theme.active : theme.status_positive)
@@ -291,9 +291,9 @@ meter_new = """  if (!band->fm) {
     };
     int textWidth = 0;
     for (int i = 0; i < 4; ++i) textWidth += g.textWidth(readings[i].text);
-    const int freeSpace = 304 - signalLeft - signalBarsWidth - textWidth;
+    const int freeSpace = 304 - textWidth;
     const int gap = freeSpace / 4, remainder = freeSpace % 4;
-    int x = signalLeft + signalBarsWidth;
+    int x = signalLeft;
     for (int i = 0; i < 4; ++i) {
       x += gap + (i < remainder ? 1 : 0);
       g.setTextColor(readings[i].color, theme.background); g.setCursor(x, 118); g.print(readings[i].text);
