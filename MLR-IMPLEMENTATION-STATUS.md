@@ -96,3 +96,10 @@ Aggiunto il modulo isolato `mlr_vhf_converter` e il relativo test nativo. Il mod
 Prima di integrare la sintonia VHF occorrono prove di CLK0, SA602, filtri RF/preselettori, frequenza immagine (RF − 21,4 MHz con questa iniezione) e qualità della IF. L'intervallo 70–80 MHz è una copertura di ricezione sperimentale, non una banda radioamatoriale assegnata per intero; in Italia l'allocazione 4 m è soltanto una porzione limitata. La ricezione 144–146 MHz è il segmento 2 m radioamatoriale.
 
 Documento tecnico: `VHF-EXPANSION-PLAN.md`. Nessuna modifica al percorso AIR/HF/FM originale.
+
+
+### Verifica driver e commutazione RF VHF
+
+Il controllo del driver Si5351 upstream ha evidenziato che CLK0 usa PLLA = LO × 6 e MultiSynth fisso ÷6. Il piano 144–146 MHz richiede PLLA 799,8–811,8 MHz ed è compatibile con il range nominale 600–900 MHz. Il piano 70–80 MHz richiederebbe invece PLLA 355,8–415,8 MHz, fuori specifica: serve prima una revisione del divisore PLL/MultiSynth.
+
+La scheda seleziona il percorso convertito AIR soltanto sopra 110 MHz. Quindi 144–146 MHz ricade nel percorso mixer esistente, ma occorre estendere con cautela il modello banda/UI e verificare SSB a IF. 70–80 MHz resta sul percorso LNA diretto: richiede anche una nuova commutazione del ramo mixer. Nessuna delle due bande è ancora attivata nel firmware operativo.
