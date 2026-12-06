@@ -14,6 +14,7 @@ static void check(uint32_t rf, uint32_t expected_lo, uint32_t expected_image,
   assert(plan.image_hz == expected_image);
   assert(plan.pll_hz == expected_pll);
   assert(plan.multisynth_divider == expected_divider);
+  assert(plan.multisynth_integer_mode == (expected_divider == 6));
   assert(plan.segment == segment);
   assert(plan.lo_hz + plan.if_hz == plan.rf_hz);
   assert(plan.lo_hz * plan.multisynth_divider == plan.pll_hz);
