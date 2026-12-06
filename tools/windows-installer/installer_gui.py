@@ -267,7 +267,7 @@ class V5AInstaller:
                     expected = digest_match.group(0).lower()
 
                     referenced_bins = re.findall(
-                        r"(?i)(?:^|[\\s(*])([A-Za-z0-9_.-]+\\.bin)(?=$|[\\s)])",
+                        r"(?i)(?:^|[\s(*])([A-Za-z0-9_.-]+\.bin)(?=$|[\s)])",
                         content,
                     )
                     if referenced_bins and any(name != backup.name for name in referenced_bins):
