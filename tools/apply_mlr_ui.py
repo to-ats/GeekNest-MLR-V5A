@@ -25,6 +25,7 @@ r = r[:start] + """static void long_press(void) {
   if (digital_menu_open) {
     digital_menu_open = false; digital_menu_page = false; digital_menu_selected = 0;
   } else {
+    ui_reset_main_menu();
     digital_menu_open = true; digital_menu_page = false; digital_menu_selected = 0;
   }
   dirty = true;
@@ -63,44 +64,52 @@ if "digital_menu_page" not in r:
     raise SystemExit("Could not add menu page state")
 
 menu_decl = """void ui_draw_main_menu(ui_theme_id_t theme, uint8_t selected, const char* const values[9]);
+void ui_reset_main_menu(void);
 """
 if "ui_draw_main_menu" not in h:
     h = h.replace("void ui_capture(void);", "void ui_capture(void);\n" + menu_decl)
 
 main_renderer = r'''
+static bool mlr_menu_cache_valid = false;
+extern "C" void ui_reset_main_menu(void) { mlr_menu_cache_valid = false; }
 extern "C" void ui_draw_main_menu(ui_theme_id_t theme_id, uint8_t selected,
                                    const char* const values[9]) {
   const auto& theme = *ui_theme_get(theme_id);
-  // Reuse the already allocated 320x170 framebuffer: drawing directly to the
-  // LCD exposed the clear-and-redraw sequence and caused visible menu flicker.
+  static ui_theme_id_t previous_theme = UI_THEME_COUNT;
+  static int previous_selected = -1;
+  static char previous_values[9][24]{};
   lgfx::LGFXBase& g = buffered ? static_cast<lgfx::LGFXBase&>(frame)
                               : static_cast<lgfx::LGFXBase&>(board_display_device());
-  g.fillScreen(theme.background);
-  g.setFont(&fonts::Font0); g.setTextSize(1);
-  g.setTextDatum(lgfx::textdatum_t::top_left);
-  g.setTextColor(theme.accent, theme.background);
-  g.drawString("MLR  /  CONTROLLO RICEZIONE", 10, 7);
-  g.drawFastHLine(8, 22, 304, theme.border_subtle);
-  const char* labels[] = {
-    "Banda", "Modulazione", "Passo frequenza", "Larghezza filtro",
-    "AGC / attenuazione", "Soft mute", "Banco HF", "Digitali / Wi-Fi", "Esci"
-  };
+  const char* labels[] = {"Banda", "Modulazione", "Passo frequenza", "Larghezza filtro",
+    "AGC / attenuazione", "Soft mute", "Banco HF", "Digitali / Wi-Fi", "Esci"};
+  const bool full = !mlr_menu_cache_valid || previous_theme != theme_id;
+  if (full) {
+    g.fillScreen(theme.background);
+    g.setFont(&fonts::Font0); g.setTextSize(1);
+    g.setTextDatum(lgfx::textdatum_t::top_left);
+    g.setTextColor(theme.accent, theme.background);
+    g.drawString("MLR  /  CONTROLLO RICEZIONE", 10, 7);
+    g.drawFastHLine(8, 22, 304, theme.border_subtle);
+    g.drawFastHLine(8, 154, 304, theme.border_subtle);
+    g.setTextColor(theme.text_secondary, theme.background);
+    g.drawString("Ruota: scorri   Premi: seleziona   Tieni 2s: esci", 10, 159);
+  }
   for (uint8_t i = 0; i < 9; ++i) {
+    const char* value = values && values[i] ? values[i] : "--";
+    const bool changed = full || previous_selected == i || selected == i ||
+                         strcmp(previous_values[i], value) != 0;
+    if (!changed) continue;
     const int y = 26 + i * 14;
     const bool focused = i == selected;
     const uint16_t bg = focused ? theme.border_subtle : theme.background;
     const uint16_t fg = focused ? theme.control_focus : theme.text_primary;
-    if (focused) g.fillRect(7, y, 306, 13, bg);
+    g.fillRect(7, y, 306, 13, bg);
     g.setTextColor(fg, bg);
-    g.setTextDatum(lgfx::textdatum_t::middle_left);
-    g.drawString(labels[i], 13, y + 6);
-    g.setTextDatum(lgfx::textdatum_t::middle_right);
-    g.drawString(values && values[i] ? values[i] : "--", 306, y + 6);
+    g.setTextDatum(lgfx::textdatum_t::middle_left); g.drawString(labels[i], 13, y + 6);
+    g.setTextDatum(lgfx::textdatum_t::middle_right); g.drawString(value, 306, y + 6);
+    snprintf(previous_values[i], sizeof previous_values[i], "%s", value);
   }
-  g.setTextDatum(lgfx::textdatum_t::top_left);
-  g.drawFastHLine(8, 154, 304, theme.border_subtle);
-  g.setTextColor(theme.text_secondary, theme.background);
-  g.drawString("Ruota: scorri   Premi: seleziona   Tieni 2s: esci", 10, 159);
+  previous_selected = selected; previous_theme = theme_id; mlr_menu_cache_valid = true;
   if (buffered) frame.pushSprite(0, 0);
 }
 '''
@@ -255,46 +264,99 @@ meter_old = """  constexpr int signalLeft = 8, signalBarsWidth = 238;
     g.drawString(readings[i].text, signalLeft + cellWidth * i + cellWidth / 2, 116);
   }
   g.setTextDatum(lgfx::textdatum_t::top_left);"""
-meter_new = """  constexpr int signalLeft = 6, signalRight = rightControlX - 6, signalBarsWidth = 60;
-  const int bars = stable ? constrain((signal.rssi + 5) / 6, 0, 10) : 0;
-  for (int i = 0; i < 20; ++i) {
-    const uint16_t segment = i < bars * 2 ? (i >= 18 ? theme.active : theme.status_positive) : theme.border_subtle;
-    g.fillRect(signalLeft + i * 3, 95, 2, 8, segment);
-  }
-  g.setTextColor(theme.text_muted, theme.background);
-  g.setTextDatum(lgfx::textdatum_t::top_left); g.setCursor(signalLeft, 104); g.print("S1");
-  g.setCursor(signalLeft + 27, 104); g.print("S5");
-  g.setCursor(signalLeft + 51, 104); g.print("S9+");
-  char rssi[16], snr[16];
-  if (stable) {
-    snprintf(rssi, sizeof rssi, "%udBuV", signal.rssi); snprintf(snr, sizeof snr, "SNR%udB", signal.snr);
+meter_new = """  if (!band->fm) {
+    constexpr int signalLeft = 8, signalBarsWidth = 238;
+    const int bars = stable ? constrain((signal.rssi + 5) * 3 / 6, 0, 30) : 0;
+    for (int i = 0; i < 30; ++i) {
+      const uint16_t segment = i < bars ? (i >= 27 ? theme.active : theme.status_positive)
+                                        : theme.border_subtle;
+      g.fillRoundRect(signalLeft + i * 8, 95, 6, 9, 2, segment);
+    }
+    g.setTextColor(theme.text_muted, theme.background);
+    g.setTextDatum(lgfx::textdatum_t::top_left); g.drawString("S1", signalLeft, 105);
+    g.setTextDatum(lgfx::textdatum_t::top_center); g.drawString("S5", signalLeft + 119, 105);
+    g.drawString("S9+", signalLeft + 231, 105);
+    char rssi[16], snr[16];
+    if (stable) {
+      snprintf(rssi, sizeof rssi, "%udBuV", signal.rssi); snprintf(snr, sizeof snr, "SNR%udB", signal.snr);
+    } else {
+      snprintf(rssi, sizeof rssi, "--dBuV"); snprintf(snr, sizeof snr, "SNR--dB");
+    }
+    const char* status = failed ? "ERR" : pending ? (view->seeking ? "SEEK" : "TUNE") :
+                         stable ? (signal.valid ? "OK" : "INV") : "--";
+    const struct { const char* text; uint16_t color; } readings[] = {
+      {rssi, theme.text_secondary}, {snr, theme.text_secondary},
+      {status, failed ? theme.status_danger : stable && signal.valid ? theme.status_positive : theme.text_muted},
+      {!stable ? "AFC--" : signal.afc_rail ? "AFC!" : "AFC OK", stable && signal.afc_rail ? theme.status_danger : theme.text_secondary},
+    };
+    int textWidth = 0;
+    for (int i = 0; i < 4; ++i) textWidth += g.textWidth(readings[i].text);
+    const int freeSpace = 304 - signalLeft - signalBarsWidth - textWidth;
+    const int gap = freeSpace / 4, remainder = freeSpace % 4;
+    int x = signalLeft + signalBarsWidth;
+    for (int i = 0; i < 4; ++i) {
+      x += gap + (i < remainder ? 1 : 0);
+      g.setTextColor(readings[i].color, theme.background); g.setCursor(x, 118); g.print(readings[i].text);
+      x += g.textWidth(readings[i].text);
+    }
   } else {
-    snprintf(rssi, sizeof rssi, "--dBuV"); snprintf(snr, sizeof snr, "SNR--dB");
-  }
-  const char* status = failed ? "ERR" : pending ? (view->seeking ? "SEEK" : "TUNE") :
-                       stable ? (signal.valid ? "OK" : "INV") : "--";
-  const struct { const char* text; uint16_t color; } readings[] = {
-    {rssi, theme.text_secondary}, {snr, theme.text_secondary},
-    {status, failed ? theme.status_danger : stable && signal.valid ? theme.status_positive : theme.text_muted},
-    {!stable ? "AFC--" : signal.afc_rail ? "AFC!" : "AFC", stable && signal.afc_rail ? theme.status_danger : theme.text_secondary},
-    {"RDS", !rdsVisible || !view->rds_synchronized ? theme.text_muted :
-            view->rds_receiving ? theme.status_positive : theme.active},
-  };
-  const int readingCount = band->fm ? 5 : 4;
-  int textWidth = 0;
-  for (int i = 0; i < readingCount; ++i) textWidth += g.textWidth(readings[i].text);
-  const int freeSpace = signalRight - signalLeft - signalBarsWidth - textWidth;
-  const int gap = freeSpace / readingCount, remainder = freeSpace % readingCount;
-  int x = signalLeft + signalBarsWidth;
-  for (int i = 0; i < readingCount; ++i) {
-    x += gap + (i < remainder ? 1 : 0);
-    g.setTextColor(readings[i].color, theme.background); g.setCursor(x, 95); g.print(readings[i].text);
-    x += g.textWidth(readings[i].text);
+    g.setFont(&fonts::Font0); g.setTextSize(1);
+    g.setTextColor(theme.accent, theme.background);
+    g.setTextDatum(lgfx::textdatum_t::top_left);
+    g.drawString("PS:", 8, 96);
+    g.setClipRect(32, 95, 278, 13); g.drawString(showPs ? view->ps : "--", 32, 96); g.clearClipRect();
+    g.drawString("RT:", 8, 111);
+    g.setClipRect(32, 110, 278, 13); g.drawString(showRt ? view->message : "--", 32, 111); g.clearClipRect();
+    g.setTextColor(view->signal.stereo ? theme.status_positive : theme.text_secondary, theme.background);
+    g.setTextDatum(lgfx::textdatum_t::top_right);
+    g.drawString(view->signal.stereo ? "STEREO" : "MONO", 310, 126);
   }"""
 if meter_old in u:
     u = u.replace(meter_old, meter_new, 1)
 elif "const int longBars = sLevel * 3;" not in u:
     raise SystemExit("Cannot locate original compact S-meter")
+
+
+# Keep the frequency on screen when RDS is active; PS/RT move to the FM-only
+# information area, where the S-meter is hidden by the replacement above.
+rds_start = u.find("  if (showPs || showRt) {")
+rds_end = u.find("  if (!splitRds) scroll[1] = {};", rds_start)
+if rds_start < 0 or rds_end < 0:
+    raise SystemExit("Cannot locate upstream RDS/frequency layout")
+rds_block = u[rds_start:rds_end]
+if "drawText(showPs ? view->ps" not in rds_block:
+    raise SystemExit("Unexpected upstream RDS layout; refusing replacement")
+u = u[:rds_start] + "  {\\n" + rds_block[rds_block.find("    g.setFont(&fonts::efontCN_24_b);", rds_block.find("  } else {")):rds_block.rfind("  }")] + "  }\\n" + u[rds_end:]
+# The frequency block above now always draws; append a compact band label beside it.
+freq_unit = "    g.drawString(frequency.unit, 8 + width + 4, unitBaseline);"
+if freq_unit not in u:
+    raise SystemExit("Cannot locate frequency unit for band label")
+band_label = r'''
+    g.setFont(&fonts::Font0); g.setTextSize(1);
+    const uint32_t hz = radio_model_frequency(&model);
+    char band_label[8] = "HF";
+    if (band->fm) snprintf(band_label, sizeof band_label, "FM");
+    else if (band->name && !strcmp(band->name, "AIR")) snprintf(band_label, sizeof band_label, "AIR");
+    else if (band->name && !strcmp(band->name, "LW")) snprintf(band_label, sizeof band_label, "LW");
+    else if (band->name && !strcmp(band->name, "MW")) snprintf(band_label, sizeof band_label, "MW");
+    else if (hz >= 1800000UL && hz <= 2000000UL) snprintf(band_label, sizeof band_label, "160 m");
+    else if (hz >= 3500000UL && hz <= 4000000UL) snprintf(band_label, sizeof band_label, "80 m");
+    else if (hz >= 5250000UL && hz <= 5450000UL) snprintf(band_label, sizeof band_label, "60 m");
+    else if (hz >= 7000000UL && hz <= 7300000UL) snprintf(band_label, sizeof band_label, "40 m");
+    else if (hz >= 10100000UL && hz <= 10150000UL) snprintf(band_label, sizeof band_label, "30 m");
+    else if (hz >= 14000000UL && hz <= 14350000UL) snprintf(band_label, sizeof band_label, "20 m");
+    else if (hz >= 18068000UL && hz <= 18168000UL) snprintf(band_label, sizeof band_label, "17 m");
+    else if (hz >= 21000000UL && hz <= 21450000UL) snprintf(band_label, sizeof band_label, "15 m");
+    else if (hz >= 24890000UL && hz <= 24990000UL) snprintf(band_label, sizeof band_label, "12 m");
+    else if (hz >= 28000000UL && hz <= 29700000UL) snprintf(band_label, sizeof band_label, "10 m");
+    g.setTextColor(theme.accent, theme.background);
+    g.setTextDatum(lgfx::textdatum_t::top_right); g.drawString(band_label, 310, 55);
+'''
+u = u.replace(freq_unit, freq_unit + band_label, 1)
+if "if (showPs || showRt) {" in u or "signalBarsWidth = 60" in u:
+    raise SystemExit("Old RDS-over-frequency or narrow meter layout remains")
+if "for (int i = 0; i < 30; ++i)" not in u or 'g.drawString("PS:", 8, 96);' not in u:
+    raise SystemExit("Wide meter or FM RDS layout missing")
 
 # C is compiled as C11: never emit C++ auto deduction in receiver.c.
 r = r.replace("const auto* current_band = radio_model_band(&model);",
