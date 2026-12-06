@@ -1,4 +1,5 @@
 #include "app/mlr_vhf_converter.h"
+#include "drivers/si473x/tuning.h"
 #include <assert.h>
 #include <stdio.h>
 
@@ -36,6 +37,13 @@ int main(void) {
   assert(!mlr_vhf_make_plan(145000000UL, NULL));
   assert(!mlr_vhf_nfm_available());
 
-  puts("VHF plan: IF, image, Si5351 PLLA and multisynth ranges passed");
+  /* The 10.7 MHz IF is inside the SI4732 AM/SSB tuning word range. */
+  si473x_tune_word_t word;
+  assert(si473x_encode_frequency(SI473X_USB, MLR_VHF_IF_HZ, &word));
+  assert(word.carrier == 10700 && word.bfo == 0);
+  assert(si473x_encode_frequency(SI473X_LSB, MLR_VHF_IF_HZ, &word));
+  assert(word.carrier == 10700 && word.bfo == 0);
+
+  puts("VHF plan: IF, image, Si5351 PLLA/MS0 and SI4732 SSB IF tuning passed");
   return 0;
 }
