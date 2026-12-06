@@ -77,16 +77,14 @@ Il test VHF nativo verifica anche che il driver SI4732 riesca a codificare 10,7 
 Il pianificatore espone ora anche il flag `multisynth_integer_mode`: deve essere falso per il rapporto 12,0 in modalità frazionaria e vero per il rapporto 6 in modalità intera. Il test controlla esplicitamente questa distinzione, oltre ai valori PLL e alle frequenze immagine.
 
 
-## Integrazione software 2 m SSB
+## Stato aggiornato e priorità
 
-Il ramo MLR ora estende la memoria AIR esistente senza cambiare il numero delle bande persistenti:
+La sperimentazione **SSB 144–146 MHz è sospesa** per non rallentare la stabilizzazione della V5A. Non deve essere esposta nel menu né considerata una funzione integrata. Rimane soltanto il calcolo matematico isolato della conversione, utile come appunto tecnico; non costituisce un ricevitore funzionante.
 
-- AIR in AM resta limitata a 118–137 MHz, con sintonia su griglia di 1 kHz.
-- Selezionando USB o LSB, la stessa memoria passa alla porzione 144–146 MHz e l'interfaccia la etichetta **2M**.
-- La sintonia RF 2 m usa passi da 10 Hz a 1 kHz; il SI4732 resta sintonizzato sulla IF convertita di 10,7 MHz.
-- Il driver front-end esistente seleziona il percorso mixer per RF oltre 110 MHz; il driver Si5351 genera il LO 133,3–135,3 MHz.
-- Il formato dei salvataggi non cambia. Per ora AIR e 2M condividono la stessa memoria: cambiando AM/SSB il firmware riporta la frequenza rispettivamente a 125 MHz o 145 MHz se si trova fuori dal segmento valido.
+Le priorità del progetto sono ora:
 
-La logica è coperta da test del modello (limiti, griglia 10 Hz, passi, cambio modalità, etichetta e ripristino dello stato). **Non è ancora una conferma di ricezione RF**: filtro d'ingresso, guadagno, reiezione immagine, livello IF e demodulazione SSB devono essere verificati sulla scheda.
+1. Stabilizzare avvio, firmware, installatore Windows e percorso analogico originale.
+2. Sviluppare i modi digitali HF partendo dalla validazione RTTY e dalla continuità audio; poi CW e valutazione FT8/FT4, PSK31, WSPR e NAVTEX in base alle risorse dell'ESP32.
+3. Progettare la ricezione **NFM 70–80 MHz**. La conversione LO/IF è soltanto una parte del lavoro: servono commutazione RF dedicata e un vero demodulatore FM sulla IF (o un percorso IF/IQ separato). Fino a quando questi elementi non saranno definiti e collaudati, NFM resta non disponibile.
 
-La porzione 70–80 MHz non è ancora esposta nel menu. Richiede una selezione del percorso RF che non interferisca con la FM broadcast 64–108 MHz e un demodulatore NFM dedicato sulla IF. Il solo SI4732 in AM/SSB non fornisce la discriminazione FM stretta.
+Nessuna di queste prove deve alterare il percorso HF, FM broadcast o AIR già esistente. I test matematici e software non sostituiscono le misure RF sulla scheda fisica.
