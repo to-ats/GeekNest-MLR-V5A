@@ -83,3 +83,16 @@ NTP via Internet deve fornire UTC quando il Wi-Fi è disponibile; la radio analo
 5. Backup completo e verificato della flash originale da 4 MiB prima di qualsiasi flash.
 
 Non considerare questa revisione un firmware digitale completo e non installarla come tale: i test CI e il BIN integro non sostituiscono il collaudo hardware.
+
+## Studio di espansione VHF (6 dicembre 2026)
+
+Aggiunto il modulo isolato `mlr_vhf_converter` e il relativo test nativo. Il modulo calcola il piano di conversione con IF 10,7 MHz e iniezione inferiore per 70–80 MHz e 144–146 MHz:
+
+- 70–80 MHz: Si5351 LO 59,3–69,3 MHz.
+- 144–146 MHz: Si5351 LO 133,3–135,3 MHz.
+
+**Limite importante:** il modulo calcola soltanto le frequenze; non programma Si5351, mixer o SI4732 e non abilita una nuova banda nel menu. L'uso SSB è un candidato da provare con il SI4732 sintonizzato sulla IF 10,7 MHz, ma resta non verificato sulla V5A. NFM non è disponibile con la sola uscita audio AM/SSB del SI4732: richiede un demodulatore FM dedicato sulla IF oppure un percorso IF/IQ separato. Non è stato aggiunto un selettore NFM fittizio.
+
+Prima di integrare la sintonia VHF occorrono prove di CLK0, SA602, filtri RF/preselettori, frequenza immagine (RF − 21,4 MHz con questa iniezione) e qualità della IF. L'intervallo 70–80 MHz è una copertura di ricezione sperimentale, non una banda radioamatoriale assegnata per intero; in Italia l'allocazione 4 m è soltanto una porzione limitata. La ricezione 144–146 MHz è il segmento 2 m radioamatoriale.
+
+Documento tecnico: `VHF-EXPANSION-PLAN.md`. Nessuna modifica al percorso AIR/HF/FM originale.
