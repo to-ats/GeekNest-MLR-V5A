@@ -109,7 +109,10 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Smoke test standalone EXE and embedded firmware
-        run: build/exe/INSTALLA_V5A.exe --self-test
+        shell: pwsh
+        run: |
+          & build/exe/INSTALLA_V5A.exe --self-test
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Add EXE to the self-contained installation ZIP
         run: python tools/package_windows_exe.py --dist dist --exe build/exe/INSTALLA_V5A.exe
