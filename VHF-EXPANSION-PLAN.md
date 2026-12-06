@@ -41,3 +41,12 @@ Il modulo mlr_vhf_converter calcola questi valori e rifiuta frequenze fuori dai 
 ## Criterio di integrazione
 
 Il menu VHF e il controllo del Si5351 restano disabilitati finché non sono verificati schema e hardware. Il primo step software è isolato e coperto da test nativi. La ricezione analogica originale, AIR compresa, non deve essere modificata da questo studio.
+
+
+## Vincoli emersi dal controllo del firmware upstream
+
+Il driver V5A attuale per CLK0 calcola PLLA come frequenza LO moltiplicata per 6 e usa un divisore MultiSynth fisso pari a 6. Il Si5351 deve mantenere PLLA nell'intervallo operativo previsto (600–900 MHz): con LO 133,3–135,3 MHz si ottiene 799,8–811,8 MHz, quindi la catena di clock è coerente con il progetto attuale. Con LO 59,3–69,3 MHz si ottengono invece soltanto 355,8–415,8 MHz, fuori dall'intervallo previsto. Il controllo software presente nel driver non costituisce una garanzia per questi valori bassi: non bisogna usare questa configurazione senza una revisione del driver.
+
+La V5A instrada oggi la conversione attraverso il ramo AIR soltanto sopra 110 MHz. Di conseguenza 144–146 MHz seleziona già il ramo convertito, ma il modello radio e i limiti di banda/UI devono comunque essere estesi con cautela; 70–80 MHz seleziona invece il ramo LNA diretto e non raggiunge il mixer AIR. Per 70–80 MHz servono quindi sia un nuovo percorso di commutazione RF sia un generatore LO con divisore PLL corretto.
+
+Questi risultati restringono l'ordine di lavoro: prima prototipo software e verifica del percorso 144–146 MHz; poi revisione del driver Si5351 e della commutazione per 70–80 MHz. Non abilitare alcuna nuova banda solo perché il test matematico del convertitore passa.
