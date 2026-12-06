@@ -10,7 +10,7 @@ import threading
 import time
 from pathlib import Path
 import tkinter as tk
-from tkinter import ttk, messagebox
+from tkinter import ttk, messagebox, filedialog
 import contextlib
 import io
 
@@ -45,7 +45,7 @@ class V5AInstaller:
         self.checked_port: str | None = None
         self.backup_port: str | None = None
         self.backup_path: Path | None = None
-        self.selected_port = tk.StringVar()
+        self.backup_folder = tk.StringVar(value=str(Path.home() / "Documents" / "GeekNest V5A" / "backup_originale"))        self.selected_port = tk.StringVar()
         self.status = tk.StringVar(value="Collega la radio accesa al PC con un cavo USB dati.")
         self.progress_value = tk.DoubleVar(value=0)
         self.progress_text = tk.StringVar(value="In attesa")
@@ -108,6 +108,12 @@ class V5AInstaller:
         connection = ttk.LabelFrame(outer, text="  COLLEGAMENTO USB  ",
                                     style="Section.TLabelframe", padding=(12, 10))
         connection.pack(fill="x", pady=(0, 10))
+        backup_row = ttk.Frame(connection, style="Card.TFrame")
+        backup_row.pack(fill="x", pady=(0, 8))
+        ttk.Label(backup_row, text="Cartella backup:", style="Body.TLabel").pack(side="left")
+        self.backup_entry = ttk.Entry(backup_row, textvariable=self.backup_folder)
+        self.backup_entry.pack(side="left", fill="x", expand=True, padx=(10, 8))
+        ttk.Button(backup_row, text="Sfoglia…", command=self.choose_backup_folder).pack(side="left")
         port_row = ttk.Frame(connection, style="Card.TFrame")
         port_row.pack(fill="x")
         ttk.Label(port_row, text="Porta della radio:", style="Body.TLabel").pack(side="left")
@@ -230,17 +236,43 @@ class V5AInstaller:
         if (APP_DIR / "geeknest-v5a-firmware.bin").read_bytes()[:1] != bytes([0xE9]):
             raise RuntimeError("Il firmware non ha una firma ESP32 valida.")
 
-    def find_verified_backup(self) -> Path | None:
+    def choose_backup_folder(self):
+        current = Path(self.backup_folder.get()).expanduser()
+        initial = current if current.is_dir() else Path.home()
+        selected = filedialog.askdirectory(
+            title="Seleziona la cartella che contiene i backup BIN e SHA-256",
+            initialdir=str(initial),
+            mustexist=True,
+        )
+        if selected:
+            self.backup_folder.set(str(Path(selected)))
+            self.log_line(f"Cartella backup selezionata: {selected}")
+            self.backup_path = None
+            self.backup_port = None
+            self.install_button.configure(state="disabled")
+
+    def backup_directory(self) -> Path:
+        raw = self.backup_folder.get().strip().strip('"')
+        if not raw:
+            raise RuntimeError("Seleziona prima la cartella dei backup.")
+        folder = Path(raw).expanduser()
+        if not folder.is_absolute():
+            raise RuntimeError("Il percorso della cartella backup deve essere assoluto.")
+        return folder
+
+    def find_verified_backup(self, folder: Path | None = None) -> Path | None:
         """Find the newest 4 MiB backup with a matching SHA-256 sidecar.
 
         Accept both common sidecar names (file.bin.sha256 and file.sha256)
         and common checksum text formats (GNU, bare digest, and OpenSSL).
         A sidecar is only considered for the BIN whose basename it belongs to.
         """
-        folder = Path.home() / "Documents" / "GeekNest V5A" / "backup_originale"
+        folder = folder or self.backup_directory()
         if not folder.is_dir():
+            self.log_line(f"Cartella backup non trovata: {folder}")
             return None
 
+        self.log_line(f"Ricerca backup in: {folder}")
         backups = sorted(
             (p for p in folder.glob("*.bin") if p.is_file()),
             key=lambda p: p.stat().st_mtime,
@@ -249,6 +281,7 @@ class V5AInstaller:
         for backup in backups:
             try:
                 if backup.stat().st_size != FLASH_SIZE:
+                    self.log_line(f"Scartato {backup.name}: dimensione {backup.stat().st_size} byte, attesi {FLASH_SIZE}.")
                     continue
                 sidecars = (backup.with_suffix(".bin.sha256"), backup.with_suffix(".sha256"))
                 for sidecar in sidecars:
@@ -263,6 +296,7 @@ class V5AInstaller:
                     # SHA256 (filename) = HASH, or a digest-only sidecar.
                     digest_match = re.search(r"(?i)(?<![0-9a-f])[0-9a-f]{64}(?![0-9a-f])", content)
                     if not digest_match:
+                        self.log_line(f"Scartato {sidecar.name}: SHA-256 non leggibile.")
                         continue
                     expected = digest_match.group(0).lower()
 
@@ -272,8 +306,11 @@ class V5AInstaller:
                     )
                     if referenced_bins and any(name != backup.name for name in referenced_bins):
                         continue
-                    if sha256_file(backup) == expected:
+                    actual = sha256_file(backup)
+                    if actual == expected:
+                        self.log_line(f"Backup verificato: {backup.name}")
                         return backup
+                    self.log_line(f"Scartato {backup.name}: SHA-256 non corrisponde al sidecar.")
             except OSError:
                 continue
         return None
@@ -357,7 +394,9 @@ class V5AInstaller:
             flash = self.esptool_call(port, "flash-id")
             if not re.search(r"Detected flash size:\s*4\s*MB", flash, re.IGNORECASE):
                 raise RuntimeError("Memoria flash da 4 MB non confermata. Backup interrotto.")
-            backup_dir = Path.home() / "Documents" / "GeekNest V5A" / "backup_originale"
+            backup_dir = Path(self.backup_folder.get().strip().strip('"')).expanduser()
+            if not backup_dir.is_absolute():
+                raise RuntimeError("Il percorso della cartella backup deve essere assoluto.")
             backup_dir.mkdir(parents=True, exist_ok=True)
             stamp = time.strftime("%Y%m%d-%H%M%S")
             backup = backup_dir / f"geeknest-v5a-flash-{stamp}.bin"
@@ -389,7 +428,7 @@ class V5AInstaller:
         if self.busy or not self.backup_path or not self.backup_path.is_file():
             messagebox.showwarning("Backup necessario", "Prima completa o individua un backup verificato.")
             return
-        current_backup = self.find_verified_backup()
+        current_backup = self.find_verified_backup(self.backup_directory())
         if current_backup is None or current_backup != self.backup_path:
             self.backup_path = None
             self.backup_port = None
@@ -458,7 +497,12 @@ class V5AInstaller:
                     self.checked_port = self.selected_com()
                     self.backup_button.configure(state="normal")
                     self.check_button.configure(state="normal")
-                    cached_backup = self.find_verified_backup()
+                    try:
+                        selected_folder = self.backup_directory()
+                    except RuntimeError as exc:
+                        selected_folder = None
+                        self.log_line(f"Percorso backup non valido: {exc}")
+                    cached_backup = self.find_verified_backup(selected_folder) if selected_folder else None
                     if cached_backup:
                         self.backup_path = cached_backup
                         self.backup_port = self.checked_port
@@ -524,7 +568,11 @@ class V5AInstaller:
         self.root.after(150, self.poll_events)
 
     def open_backup_folder(self):
-        folder = Path.home() / "Documents" / "GeekNest V5A" / "backup_originale"
+        try:
+            folder = self.backup_directory()
+        except RuntimeError as exc:
+            messagebox.showwarning("Cartella backup", str(exc))
+            return
         folder.mkdir(parents=True, exist_ok=True)
         if sys.platform == "win32":
             import os
