@@ -18,6 +18,7 @@ typedef struct {
   uint32_t image_hz;
   uint32_t pll_hz;
   uint8_t multisynth_divider;
+  bool multisynth_integer_mode;
   mlr_vhf_segment_t segment;
 } mlr_vhf_plan_t;
 
