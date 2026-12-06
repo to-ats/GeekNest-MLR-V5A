@@ -71,34 +71,37 @@ main_renderer = r'''
 extern "C" void ui_draw_main_menu(ui_theme_id_t theme_id, uint8_t selected,
                                    const char* const values[9]) {
   const auto& theme = *ui_theme_get(theme_id);
-  auto& g = board_display_device();
+  // Reuse the already allocated 320x170 framebuffer: drawing directly to the
+  // LCD exposed the clear-and-redraw sequence and caused visible menu flicker.
+  lgfx::LGFXBase& g = buffered ? static_cast<lgfx::LGFXBase&>(frame)
+                              : static_cast<lgfx::LGFXBase&>(board_display_device());
   g.fillScreen(theme.background);
   g.setFont(&fonts::Font0); g.setTextSize(1);
   g.setTextDatum(lgfx::textdatum_t::top_left);
   g.setTextColor(theme.accent, theme.background);
-  g.drawString("MLR V5A  /  IMPOSTAZIONI", 14, 9);
-  g.drawFastHLine(12, 27, 296, theme.border_subtle);
+  g.drawString("MLR  /  CONTROLLO RICEZIONE", 10, 7);
+  g.drawFastHLine(8, 22, 304, theme.border_subtle);
   const char* labels[] = {
     "Banda", "Modulazione", "Passo frequenza", "Larghezza filtro",
     "AGC / attenuazione", "Soft mute", "Banco HF", "Digitali / Wi-Fi", "Esci"
   };
   for (uint8_t i = 0; i < 9; ++i) {
-    const int y = 33 + i * 19;
+    const int y = 26 + i * 14;
     const bool focused = i == selected;
     const uint16_t bg = focused ? theme.border_subtle : theme.background;
     const uint16_t fg = focused ? theme.control_focus : theme.text_primary;
-    if (focused) g.fillRect(10, y - 2, 300, 18, bg);
+    if (focused) g.fillRoundRect(7, y, 306, 13, 2, bg);
     g.setTextColor(fg, bg);
-    g.setTextDatum(lgfx::textdatum_t::top_left);
-    g.drawString(labels[i], 17, y + 2);
-    g.setTextDatum(lgfx::textdatum_t::top_right);
-    g.setTextColor(fg, bg);
-    g.drawString(values && values[i] ? values[i] : "--", 301, y + 2);
+    g.setTextDatum(lgfx::textdatum_t::middle_left);
+    g.drawString(labels[i], 13, y + 6);
+    g.setTextDatum(lgfx::textdatum_t::middle_right);
+    g.drawString(values && values[i] ? values[i] : "--", 306, y + 6);
   }
   g.setTextDatum(lgfx::textdatum_t::top_left);
-  g.drawFastHLine(12, 207, 296, theme.border_subtle);
+  g.drawFastHLine(8, 154, 304, theme.border_subtle);
   g.setTextColor(theme.text_secondary, theme.background);
-  g.drawString("Ruota: scorri   Premi: modifica   Tieni 2s: esci", 14, 218);
+  g.drawString("Ruota: scorri   Premi: seleziona   Tieni 2s: esci", 10, 159);
+  if (buffered) frame.pushSprite(0, 0);
 }
 '''
 if "extern \"C\" void ui_draw_main_menu" not in u:
@@ -217,38 +220,41 @@ elif "ui_draw_main_menu(theme, digital_menu_selected, values);" not in r:
     raise SystemExit("Cannot replace menu drawing hook")
 
 # The MLR screen's signal meter is expanded to a 30-segment S-scale.
-meter_old = """  constexpr int signalLeft = 6, signalRight = rightControlX - 6, signalBarsWidth = 29;
-  const int bars = stable ? constrain((signal.rssi + 5) / 6, 0, 10) : 0;
-  for (int i = 0; i < 10; ++i)
-    g.fillRect(signalLeft + i * 3, 95, 2, 8, i < bars ? theme.status_positive : theme.border_subtle);
+meter_old = """  constexpr int signalLeft = 8, signalBarsWidth = 238;
+  const int bars = stable ? constrain((signal.rssi + 5) * 3 / 6, 0, 30) : 0;
+  // A true full-width meter: 30 segments across almost the entire display.
+  for (int i = 0; i < 30; ++i) {
+    const uint16_t segment = i < bars ? (i >= 27 ? theme.active : theme.status_positive)
+                                      : theme.border_subtle;
+    g.fillRoundRect(signalLeft + i * 8, 95, 6, 9, 2, segment);
+  }
+  g.setTextColor(theme.text_muted, theme.background);
+  g.setTextDatum(lgfx::textdatum_t::top_left); g.drawString("S1", signalLeft, 105);
+  g.setTextDatum(lgfx::textdatum_t::top_center); g.drawString("S5", signalLeft + 119, 105);
+  g.drawString("S9", signalLeft + 223, 105);
   char rssi[16], snr[16];
   if (stable) {
     snprintf(rssi, sizeof rssi, "%udBuV", signal.rssi); snprintf(snr, sizeof snr, "SNR%udB", signal.snr);
   } else {
     snprintf(rssi, sizeof rssi, "--dBuV"); snprintf(snr, sizeof snr, "SNR--dB");
   }
-  const char* status = failed ? "ERROR" : pending ? (view->seeking ? "SEEK" : "TUNING") :
-                       stable ? (signal.valid ? "VALID" : "INVALID") : "--";
+  const char* status = failed ? "ERROR" : pending ? (view->seeking ? "SEEK" : "TUNE") :
+                       stable ? (signal.valid ? "OK" : "INVALID") : "--";
   const struct { const char* text; uint16_t color; } readings[] = {
     {rssi, theme.text_secondary}, {snr, theme.text_secondary},
     {status, failed ? theme.status_danger : stable && signal.valid ? theme.status_positive : theme.text_muted},
-    {!stable ? "AFC --" : signal.afc_rail ? "AFC!" : "AFC OK", stable && signal.afc_rail ? theme.status_danger : theme.text_secondary},
+    {!stable ? "AFC--" : signal.afc_rail ? "AFC!" : "AFC OK", stable && signal.afc_rail ? theme.status_danger : theme.text_secondary},
     {"RDS", !rdsVisible || !view->rds_synchronized ? theme.text_muted :
             view->rds_receiving ? theme.status_positive : theme.active},
   };
   const int readingCount = band->fm ? 5 : 4;
-  int textWidth = 0;
-  for (int i = 0; i < readingCount; ++i) textWidth += g.textWidth(readings[i].text);
-  // Distribute the remaining pixels evenly, including the gap after the bars.
-  // Measuring the labels also accommodates INVALID, pending values and AM's omitted RDS label.
-  const int freeSpace = signalRight - signalLeft - signalBarsWidth - textWidth;
-  const int gap = freeSpace / readingCount, remainder = freeSpace % readingCount;
-  int x = signalLeft + signalBarsWidth;
+  const int cellWidth = 244 / readingCount;
+  g.setTextDatum(lgfx::textdatum_t::top_center);
   for (int i = 0; i < readingCount; ++i) {
-    x += gap + (i < remainder ? 1 : 0);
-    g.setTextColor(readings[i].color, theme.background); g.setCursor(x, 95); g.print(readings[i].text);
-    x += g.textWidth(readings[i].text);
-  }"""
+    g.setTextColor(readings[i].color, theme.background);
+    g.drawString(readings[i].text, signalLeft + cellWidth * i + cellWidth / 2, 116);
+  }
+  g.setTextDatum(lgfx::textdatum_t::top_left);"""
 meter_new = """  constexpr int signalLeft = 6, signalRight = rightControlX - 6, signalBarsWidth = 60;
   const int bars = stable ? constrain((signal.rssi + 5) / 6, 0, 10) : 0;
   for (int i = 0; i < 20; ++i) {
