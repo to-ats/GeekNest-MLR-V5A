@@ -37,6 +37,8 @@ if old_ruler in source:
     source = source.replace(old_ruler, new_ruler, 1)
 elif new_ruler not in source:
     raise SystemExit("Cannot locate tuning ruler call")
+if '[[maybe_unused]] void drawRuler(' not in source:
+    raise SystemExit('The hidden tuning ruler helper must be marked maybe_unused')
 ui.write_text(source)
 
 t = test.read_text()
