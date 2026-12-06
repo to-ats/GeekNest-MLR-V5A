@@ -62,7 +62,7 @@ model.write_text(m)
 
 u = ui_cpp.read_text()
 old_scale = "const float scale = float(textHeight - 4) / metrics.height;"
-new_scale = "const float scale = float(textHeight - 1) / metrics.height; // Larger frequency digits, still inside the existing row."
+new_scale = "const float scale = float(textHeight - 4) / metrics.height; // Restore the original, better-proportioned frequency typography."
 if old_scale in u:
     u = u.replace(old_scale, new_scale, 1)
 elif new_scale not in u:
