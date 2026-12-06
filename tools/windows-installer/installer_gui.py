@@ -128,7 +128,7 @@ class V5AInstaller:
             style="Action.TButton", command=self.start_backup, state="disabled")
         self.backup_button.pack(fill="x", pady=4)
         self.install_button = ttk.Button(
-            steps, text="3   INSTALLA FIRMWARE  ·  disponibile dopo backup verificato",
+            steps, text="3   INSTALLA FIRMWARE  ·  usa il backup verificato già presente",
             style="Primary.TButton", command=self.start_install, state="disabled")
         self.install_button.pack(fill="x", pady=4)
 
@@ -230,6 +230,29 @@ class V5AInstaller:
         if (APP_DIR / "geeknest-v5a-firmware.bin").read_bytes()[:1] != bytes([0xE9]):
             raise RuntimeError("Il firmware non ha una firma ESP32 valida.")
 
+    def find_verified_backup(self) -> Path | None:
+        folder = Path.home() / "Documents" / "GeekNest V5A" / "backup_originale"
+        if not folder.is_dir():
+            return None
+        for backup in sorted(folder.glob("*.bin"), key=lambda p: p.stat().st_mtime, reverse=True):
+            if backup.stat().st_size != FLASH_SIZE:
+                continue
+            sidecar = backup.with_suffix(".bin.sha256")
+            if not sidecar.is_file():
+                continue
+            try:
+                fields = sidecar.read_text(encoding="ascii").strip().split()
+                if len(fields) < 2 or fields[1].lstrip("*") != backup.name:
+                    continue
+                expected = fields[0].lower()
+                if not re.fullmatch(r"[0-9a-f]{64}", expected):
+                    continue
+                if sha256_file(backup) == expected:
+                    return backup
+            except (OSError, UnicodeError):
+                continue
+        return None
+
     def selected_com(self) -> str:
         value = self.selected_port.get().split(" — ", 1)[0].strip()
         if not re.fullmatch(r"COM\d+", value, re.IGNORECASE):
@@ -245,8 +268,8 @@ class V5AInstaller:
             messagebox.showwarning("Porta USB", str(exc))
             return
         self.checked_port = None
-        self.backup_path = None
-        self.backup_port = None
+        # Keep any previously verified backup; revalidate it after the
+        # current radio identity and flash-size check completes.
         self.busy = True
         self.check_button.configure(state="disabled")
         self.backup_button.configure(state="disabled")
@@ -339,7 +362,14 @@ class V5AInstaller:
 
     def start_install(self):
         if self.busy or not self.backup_path or not self.backup_path.is_file():
-            messagebox.showwarning("Backup necessario", "Prima completa il backup verificato.")
+            messagebox.showwarning("Backup necessario", "Prima completa o individua un backup verificato.")
+            return
+        current_backup = self.find_verified_backup()
+        if current_backup is None or current_backup != self.backup_path:
+            self.backup_path = None
+            self.backup_port = None
+            self.install_button.configure(state="disabled")
+            messagebox.showwarning("Backup non verificabile", "Il backup precedente non supera più il controllo SHA-256. Esegui un nuovo backup prima di installare.")
             return
         accepted = messagebox.askyesno(
             "Conferma installazione",
@@ -401,13 +431,31 @@ class V5AInstaller:
                 elif kind == "check_ok":
                     self.busy = False
                     self.checked_port = self.selected_com()
-                    self.check_button.configure(state="normal")
                     self.backup_button.configure(state="normal")
-                    self.install_button.configure(state="disabled")
-                    self.status.set("Controllo completato. Nessun backup è stato avviato.")
-                    self.progress_value.set(100)
-                    self.log_line(value)
-                    messagebox.showinfo("Controllo radio completato", value + "\n\nIl backup NON è partito. Per crearlo, premi il pulsante 2.")
+                    self.check_button.configure(state="normal")
+                    cached_backup = self.find_verified_backup()
+                    if cached_backup:
+                        self.backup_path = cached_backup
+                        self.backup_port = self.checked_port
+                        self.install_button.configure(state="normal")
+                        self.status.set("Backup originale già presente: dimensione e SHA-256 verificati. Puoi installare direttamente.")
+                        self.log_line(f"BACKUP PREESISTENTE RIUTILIZZABILE: {cached_backup}")
+                        messagebox.showinfo(
+                            "Backup già disponibile",
+                            value + "\n\nHo trovato il backup originale da 4 MB e ne ho verificato lo SHA-256.\n"
+                            "Non serve ripetere il backup: puoi passare direttamente all'installazione."
+                        )
+                    else:
+                        self.backup_path = None
+                        self.backup_port = None
+                        self.install_button.configure(state="disabled")
+                        self.status.set("Controllo completato. Non trovo un backup precedente integro: esegui il backup una sola volta.")
+                        self.progress_value.set(100)
+                        self.log_line(value)
+                        messagebox.showinfo(
+                            "Controllo radio completato",
+                            value + "\n\nNon ho trovato un backup precedente verificabile. Premi il pulsante 2 per crearlo."
+                        )
                 elif kind == "check_failed":
                     self.busy = False
                     self.checked_port = None
