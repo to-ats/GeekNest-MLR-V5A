@@ -520,7 +520,7 @@ class V5AInstaller:
                 self.esptool_call(port, "verify-flash", offset, str(APP_DIR / filename))
                 self.emit_progress(75 + (index + 1) * 6, f"Verifica file {index + 1}/{len(PAYLOADS)}")
             self.emit_progress(100, "Installazione verificata")
-            self.emit("installed", "Scrittura terminata. Lascia riavviare la radio senza scollegare il cavo.")
+            self.emit("installed", "Scrittura e verifica della memoria completate. L’avvio del nuovo firmware deve ancora essere confermato sul display.")
         except Exception as exc:
             self.emit("log", f"ERRORE DURANTE LA SCRITTURA: {exc}")
             self.emit("flash_failed", "La scrittura o la verifica non è stata confermata. Non ripetere tentativi: conserva il backup e chiedi assistenza.")
@@ -602,7 +602,7 @@ class V5AInstaller:
                     self.backup_button.configure(state="normal")
                     self.install_button.configure(state="disabled")
                     self.status.set("Installazione terminata. Attendi il riavvio della radio.")
-                    messagebox.showinfo("Scrittura terminata", value + "\n\nPROCEDURA CONCLUSA: ORA PUOI RILASCIARE L’ENCODER. Lascia riavviare la radio senza scollegare il cavo.")
+                    messagebox.showinfo("Scrittura e verifica completate", value + "\n\nLa memoria è stata scritta e riletta correttamente. Attendi il riavvio senza scollegare il cavo. Sul display deve comparire MLR V5A TEST; se resta TinyRadio, l’avvio del nuovo firmware non è riuscito.")
                 elif kind == "backup_failed":
                     self.progress.stop()
                     self.progress.configure(mode="determinate")
