@@ -2,6 +2,8 @@ name: Build and publish GeekNest V5A firmware
 
 on:
   push:
+    branches: [main, review/digital-tools-foundation]
+  pull_request:
     branches: [main]
   workflow_dispatch:
 
@@ -34,34 +36,120 @@ jobs:
       - name: Apply MLR V5A customization
         run: python tools/apply_mlr.py
 
+      - name: Apply MLR V5A menu and display refinement
+        run: python tools/apply_mlr_ui.py
+
+      - name: Apply V5A tuning and display polish
+        run: python tools/apply_mlr_polish.py
+
+      - name: Apply V5A side-key bank selection
+        run: python tools/apply_mlr_side_keys.py
+
+      - name: Apply weak-signal AM defaults and side-key verification
+        run: python tools/apply_mlr_rf_keys.py
+
+      - name: Move frequency banks to the lower display row
+        run: python tools/apply_mlr_layout.py
+
       - name: Run source tests
         run: make -C upstream test
 
       - name: Build and package GeekNest V5A
         run: make -C upstream package BOARDS=v5a PYTHON=python OUTPUT=dist ALLOW_DIRTY=1
 
+      - name: Add guided Windows installer sources to install ZIP
+        run: python tools/package_windows_installer.py
+
       - name: Verify firmware image and flash layout
         run: python tools/verify_v5a_package.py
 
-      - name: Upload workflow artifact
+      - name: Upload firmware package for Windows packaging
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: GeekNest-V5A-MLR-${{ github.sha }}
+          name: v5a-firmware-dist-${{ github.sha }}
           path: upstream/dist/*
+          if-no-files-found: error
+          retention-days: 7
+
+  windows-installer:
+    needs: build-v5a
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - name: Checkout this project
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.11'
+
+      - name: Download verified firmware package
+        uses: actions/download-artifact@v4
+        with:
+          name: v5a-firmware-dist-${{ github.sha }}
+          path: dist
+
+      - name: Install Windows packaging tools
+        run: python -m pip install pyinstaller==6.17.0 esptool==5.7.0 pyserial==3.5
+
+      - name: Build standalone Windows application
+        shell: pwsh
+        run: |
+          $dataFiles = @(
+            "dist/windows-app-data/geeknest-v5a-bootloader.bin",
+            "dist/windows-app-data/geeknest-v5a-partitions.bin",
+            "dist/windows-app-data/geeknest-v5a-firmware.bin",
+            "dist/windows-app-data/geeknest-v5a-full.bin",
+            "dist/windows-app-data/geeknest-v5a-sha256sums.txt"
+          )
+          $pyArgs = @(
+            "--noconfirm", "--clean", "--onefile", "--windowed",
+            "--name", "INSTALLA_V5A",
+            "--distpath", "build/exe", "--workpath", "build/work", "--specpath", "build",
+            "--collect-all", "esptool", "--collect-all", "serial"
+          )
+          foreach ($file in $dataFiles) {
+            $absolutePath = (Resolve-Path $file).Path
+            $pyArgs += @("--add-data", "$absolutePath;.")
+          }
+          $pyArgs += "tools/windows-installer/installer_gui.py"
+          & pyinstaller @pyArgs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Smoke test standalone EXE and embedded firmware
+        shell: pwsh
+        run: |
+          & build/exe/INSTALLA_V5A.exe --self-test
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Add EXE to the self-contained installation ZIP
+        run: python tools/package_windows_exe.py --dist dist --exe build/exe/INSTALLA_V5A.exe
+
+      - name: Verify final Windows installer and checksums
+        run: python tools/verify_windows_installer.py --dist dist
+
+      - name: Upload final Windows installer package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: GeekNest-V5A-Installer-${{ github.sha }}
+          path: dist/*
           if-no-files-found: error
           retention-days: 90
 
       - name: Publish downloadable GitHub Release
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="v5a-${{ github.run_number }}-${{ github.run_attempt }}"
           gh release create "$TAG" \
-            upstream/dist/geeknest-v5a-firmware.bin \
-            upstream/dist/geeknest-v5a-full.bin \
-            upstream/dist/geeknest-v5a-install.zip \
-            upstream/dist/geeknest-v5a-build-info.json \
-            upstream/dist/geeknest-v5a-sha256sums.txt \
+            dist/geeknest-v5a-firmware.bin \
+            dist/geeknest-v5a-full.bin \
+            dist/geeknest-v5a-install.zip \
+            dist/INSTALLA_V5A.exe \
+            dist/geeknest-v5a-build-info.json \
+            dist/geeknest-v5a-sha256sums.txt \
             --title "GeekNest V5A MLR - build ${{ github.run_number }}" \
-            --notes "Build automatica GeekNest V5A. Il file geeknest-v5a-firmware.bin è l'immagine applicativa da scrivere a 0x10000. Il file geeknest-v5a-full.bin è un'immagine completa da 4 MiB e cancella le impostazioni/dati. Usare esclusivamente su GeekNest V5A ESP32 classico da 4 MiB. Integrità e layout verificati automaticamente; il funzionamento sulla radio fisica non è certificato finché non viene provato sull'hardware." \
+            --notes "Pacchetto GeekNest V5A con applicazione Windows autonoma. INSTALLA_V5A.exe è utilizzabile direttamente senza installare Python; lo ZIP contiene anche il pacchetto completo. Destinato esclusivamente a GeekNest V5A ESP32 classico con flash 4 MB. Il backup viene creato e verificato prima che l'utente possa scegliere l'installazione. Integrità e layout verificati automaticamente; il funzionamento RF sulla radio fisica non è certificato finché non viene provato sull'hardware." \
             --latest
