@@ -836,3 +836,17 @@ if "boot_app0.bin" in package_text or "all four files" in package_text or "0xe00
 if "all three files" not in package_text:
     raise SystemExit("V5A package instructions do not describe the three-file layout")
 package_script.write_text(package_text)
+
+
+# Add an isolated, receive-only VHF frequency-conversion planner.
+# It computes the low-side Si5351 LO for the existing 10.7 MHz IF concept;
+# it does not touch the live radio tuning path until hardware is validated.
+vhf_app = upstream / "src" / "app"
+shutil.copy2(root / "mlr" / "mlr_vhf_converter.h", vhf_app / "mlr_vhf_converter.h")
+shutil.copy2(root / "mlr" / "mlr_vhf_converter.c", vhf_app / "mlr_vhf_converter.c")
+shutil.copy2(root / "test" / "native" / "vhf_converter_test.c", upstream / "test" / "native" / "vhf_converter_test.c")
+vhf_tests = native_tests.read_text()
+vhf_test_command = "run vhf_converter test/native/vhf_converter_test.c src/app/mlr_vhf_converter.c"
+if vhf_test_command not in vhf_tests:
+    vhf_tests += chr(10) + vhf_test_command + chr(10)
+    native_tests.write_text(vhf_tests)
