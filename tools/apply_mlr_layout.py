@@ -80,9 +80,9 @@ replacements = {
 for old, new in replacements.items():
     t = t.replace(old, new)
 required = [
-    'find(main, "rect", 3, 145)', 'find(main, "text", 16, 153)',
-    'find(main, "rect", 87, 145)', 'find(PANEL, "rect", 31, 145)',
-    'find(PANEL, "text", 44, 153)', 'find(PANEL, "text", 128, 153)',
+    'find(main, "rect", 3, 2)', 'find(main, "text", 16, 10)',
+    'find(main, "rect", 87, 2)', 'find(PANEL, "rect", 31, 2)',
+    'find(PANEL, "text", 44, 10)', 'find(PANEL, "text", 128, 10)',
 ]
 if not all(item in t for item in required):
     raise SystemExit("Band-row regression assertions did not update")
