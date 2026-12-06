@@ -113,3 +113,6 @@ Il test nativo Si5351 è stato esteso per controllare i registri PLLA/MS0, il lo
 
 
 **Precisazione MultiSynth:** il divisore 12,0 per il LO 59,3–69,3 MHz viene codificato in modalità fractional (MSx_INT=0, numeratore 0, denominatore 1), perché il Si5351 consente la modalità integer soltanto per 4, 6 e 8. Il divisore 6 resta in modalità integer per AIR e 144–146 MHz. Il test nativo verifica il bit di controllo CLK0 oltre ai registri PLLA/MS0.
+
+
+Il test di pianificazione VHF controlla ora anche la codifica della IF 10,7 MHz nei tune word SI4732 in USB e LSB. È una prova di compatibilità del driver di sintonia; non sostituisce la verifica del patch SSB, del filtro e della demodulazione su hardware.
