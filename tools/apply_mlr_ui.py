@@ -408,8 +408,10 @@ band_label = r'''
 u = u.replace(freq_unit, freq_unit + band_label, 1)
 if "if (showPs || showRt) {" in u or "signalBarsWidth = 60" in u:
     raise SystemExit("Old RDS-over-frequency or narrow meter layout remains")
-if "for (int i = 0; i < 30; ++i)" not in u or "filteredRssi" not in u or 'g.drawString("RT", 8, 96);' not in u:
-    raise SystemExit("Smoothed wide HF meter or compact FM RT layout missing")
+if "signalBarsWidth = 29" not in u or "for (int i = 0; i < 10; ++i)" not in u or 'g.drawString("RT", 8, 96);' not in u:
+    raise SystemExit("Original S-meter scale or compact FM RT layout missing")
+if "for (int i = 0; i < 30; ++i)" in u or "filteredRssi" in u:
+    raise SystemExit("Unexpected S-meter rescaling detected")
 
 
 # Update the renderer regression test for the new HF/FM split.
