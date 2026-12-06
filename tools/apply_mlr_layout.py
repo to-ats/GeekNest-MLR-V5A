@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Move V5A band-bank selectors to the lower edge of the main screen."""
+"""Keep V5A band selectors at the top and reserve lower rows for readouts."""
 from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
@@ -18,9 +18,9 @@ elif new_decl not in source:
     raise SystemExit("Cannot find drawRuler declaration")
 
 old_rect = "g.drawRect(x, 2, 26, 17, style.border);"
-new_rect = "g.drawRect(x, 145, 26, 17, style.border);"
+new_rect = "g.drawRect(x, 2, 26, 17, style.border);"
 old_text = "g.drawString(radio_bands[i].name, x + 13, 10);"
-new_text = "g.drawString(radio_bands[i].name, x + 13, 153);"
+new_text = "g.drawString(radio_bands[i].name, x + 13, 10);"
 if old_rect in source:
     source = source.replace(old_rect, new_rect, 1)
 elif new_rect not in source:
@@ -32,7 +32,7 @@ elif new_text not in source:
 # The lower bank row occupies the former tuning-ruler strip; the large
 # frequency, signal meter and upper control tiles remain unobstructed.
 old_ruler = "  drawRuler(g, model, view->band_locked, theme);"
-new_ruler = "  // Bank selectors occupy the lower edge; keep the central readout uncluttered."
+new_ruler = "  // The top selector row is retained; custom lower rows are reserved for receiver readouts."
 if old_ruler in source:
     source = source.replace(old_ruler, new_ruler, 1)
 elif new_ruler not in source:
@@ -67,15 +67,15 @@ elif new_find not in t:
 # cleaner lower-bank layout; do not keep asserting that obsolete draw call.
 t = t.replace('      assert(find(main, "text", 100, 10).color == theme.active); // Locked VHF.\n', '')
 replacements = {
-  'find(main, "rect", 3, 2)': 'find(main, "rect", 3, 145)',
-  'find(main, "text", 16, 10)': 'find(main, "text", 16, 153)',
-  'find(main, "rect", 87, 2)': 'find(main, "rect", 87, 145)',
-  'find(main, "rect", 115, 2)': 'find(main, "rect", 115, 145)',
-  'find(PANEL, "rect", 115, 2)': 'find(PANEL, "rect", 115, 145)',
-  'find(PANEL, "text", 128, 10)': 'find(PANEL, "text", 128, 153)',
-  'find(PANEL, "rect", 31, 2)': 'find(PANEL, "rect", 31, 145)',
-  'find(PANEL, "text", 44, 10)': 'find(PANEL, "text", 44, 153)',
-  'draw.y == 2': 'draw.y == 145',
+  'find(main, "rect", 3, 2)': 'find(main, "rect", 3, 2)',
+  'find(main, "text", 16, 10)': 'find(main, "text", 16, 10)',
+  'find(main, "rect", 87, 2)': 'find(main, "rect", 87, 2)',
+  'find(main, "rect", 115, 2)': 'find(main, "rect", 115, 2)',
+  'find(PANEL, "rect", 115, 2)': 'find(PANEL, "rect", 115, 2)',
+  'find(PANEL, "text", 128, 10)': 'find(PANEL, "text", 128, 10)',
+  'find(PANEL, "rect", 31, 2)': 'find(PANEL, "rect", 31, 2)',
+  'find(PANEL, "text", 44, 10)': 'find(PANEL, "text", 44, 10)',
+  'draw.y == 2': 'draw.y == 2',
 }
 for old, new in replacements.items():
     t = t.replace(old, new)
@@ -87,4 +87,4 @@ required = [
 if not all(item in t for item in required):
     raise SystemExit("Band-row regression assertions did not update")
 test.write_text(t)
-print("V5A layout applied: bank tiles at bottom; frequency, S-meter and receiver controls remain in the main area.")
+print("V5A layout applied: band selector tiles remain at top; receiver readouts use the lower rows.")
