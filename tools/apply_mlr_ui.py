@@ -282,7 +282,7 @@ meter_old = """  constexpr int signalLeft = 6, signalRight = rightControlX - 6, 
   }"""
 meter_new = """  if (!band->fm) {
     constexpr int signalLeft = 8;
-    const int bars = stable ? constrain((signal.rssi * 30 + 63) / 127, 0, 30) : 0;
+    const int bars = stable ? constrain((signal.rssi + 1) / 2, 0, 30) : 0;
     for (int i = 0; i < 30; ++i) {
       const uint16_t segment = i < bars ? (i >= 27 ? theme.active : theme.status_positive)
                                         : theme.border_subtle;
@@ -358,12 +358,6 @@ if meter_old in u:
 elif "const int longBars = sLevel * 3;" not in u:
     raise SystemExit("Cannot locate original compact S-meter")
 
-
-# Reduce the frequency numerals slightly and reserve a clean strip for the HF band divisions.
-old_frequency_size = "constexpr int textTop = 22, textHeight = 46, regionWidth = 304;"
-if old_frequency_size not in u:
-    raise SystemExit("Cannot locate frequency sizing")
-u = u.replace(old_frequency_size, "constexpr int textTop = 24, textHeight = 40, regionWidth = 304;", 1)
 
 # FM station name replaces the large frequency field, at the same font size.
 # If PS is unavailable, the original frequency branch remains the fallback.
@@ -454,8 +448,8 @@ static void checkSignalRow(Surface surface, bool fm) {
   }
   if (fm) {
     assert(meter_segments == 0 && readings == 0);
-    assert(find(surface, "text", 8, 96).text == "PS:");
-    assert(find(surface, "text", 8, 111).text == "RT:");
+    assert(find(surface, "text", 8, 96).text == "RT");
+    assert(!signalText("PS:"));
   } else {
     assert(meter_segments == 30);
     assert(readings == 4 && previousRight <= 312);
@@ -468,7 +462,7 @@ rds_start = test_text.find("  // RDS reflects live synchronization,")
 rds_end = test_text.find("  // Configuration, runtime emphasis and focus", rds_start)
 if rds_start < 0 or rds_end < 0:
     raise SystemExit("Cannot locate original RDS UI regression block")
-new_rds_test = """  // FM keeps frequency visible and reserves the lower information area for RDS PS/RT.
+new_rds_test = """  // FM shows PS in the large frequency field; RT and frequency remain in compact rows below.
   for (int index = 0; index < UI_THEME_COUNT; ++index) {
     view.theme = (ui_theme_id_t)index;
     assert(radio_model_set_band(&model, 3));
@@ -476,13 +470,14 @@ new_rds_test = """  // FM keeps frequency visible and reserves the lower informa
     view.ps = "RADIO TEST";
     view.message = "TESTO RDS IN SCORRIMENTO";
     draws.clear(); ui_draw(&view);
-    assert(signalText("PS:") && signalText("RADIO TEST"));
-    assert(signalText("RT:") && signalText("TESTO RDS IN SCORRIMENTO"));
+    assert(signalText("RADIO TEST"));
+    assert(signalText("RT") && signalText("TESTO RDS IN SCORRIMENTO"));
+    assert(!signalText("PS:"));
     assert(!signalText("RDS") && !signalText("SNR--dB"));
     checkSignalRow(PANEL, true);
     view.pending = true;
     draws.clear(); ui_draw(&view);
-    assert(signalText("PS:") && signalText("RT:"));
+    assert(signalText("RADIO TEST") && signalText("RT"));
     view.pending = false; view.failed = true;
     draws.clear(); ui_draw(&view);
     assert(signalText("PS:") && signalText("RT:"));
