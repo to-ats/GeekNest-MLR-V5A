@@ -161,7 +161,7 @@ if "static void mlr_menu_activate(void)" not in r:
 
 # In the digital submenu, the final row returns to the radio settings menu.
 r = r.replace("case 8: digital_menu_open = false; break;",
-              "case 8: digital_menu_page = false; digital_menu_selected = 0; break;")
+              "case 8: ui_reset_main_menu(); digital_menu_page = false; digital_menu_selected = 0; break;")
 
 # A short press activates the highlighted menu entry; normal short-press behavior is unchanged.
 start = r.find("static void short_press(void) {")
