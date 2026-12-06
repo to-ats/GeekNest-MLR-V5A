@@ -63,6 +63,9 @@ if old_find in t:
     t = t.replace(old_find, new_find, 1)
 elif new_find not in t:
     raise SystemExit("Cannot instrument native UI test find() helper")
+# The old locked-VHF ruler label at (100,10) is intentionally absent in the
+# cleaner lower-bank layout; do not keep asserting that obsolete draw call.
+t = t.replace('      assert(find(main, "text", 100, 10).color == theme.active); // Locked VHF.\\n', '')
 replacements = {
   'find(main, "rect", 3, 2)': 'find(main, "rect", 3, 145)',
   'find(main, "text", 16, 10)': 'find(main, "text", 16, 153)',
