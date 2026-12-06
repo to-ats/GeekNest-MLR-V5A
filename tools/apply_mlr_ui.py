@@ -358,11 +358,6 @@ if meter_old in u:
 elif "const int longBars = sLevel * 3;" not in u:
     raise SystemExit("Cannot locate original compact S-meter")
 
-# Reduce the frequency numerals slightly and reserve a clean strip for the HF band divisions.
-old_frequency_size = "constexpr int textTop = 22, textHeight = 46, regionWidth = 304;"
-if old_frequency_size not in u:
-    raise SystemExit("Cannot locate frequency sizing")
-u = u.replace(old_frequency_size, "constexpr int textTop = 24, textHeight = 40, regionWidth = 304;", 1)
 
 # Reduce the frequency numerals slightly and reserve a clean strip for the HF band divisions.
 old_frequency_size = "constexpr int textTop = 22, textHeight = 46, regionWidth = 304;"
@@ -375,6 +370,16 @@ u = u.replace(old_frequency_size, "constexpr int textTop = 24, textHeight = 40, 
 if "  if (showPs || showRt) {" not in u:
     raise SystemExit("Cannot locate upstream RDS display branch")
 u = u.replace("  if (showPs || showRt) {", "  if (band->fm && showPs) {", 1)
+old_ps_draw = """    const int rowHeight = splitRds ? textHeight / 2 : textHeight;
+    g.setTextSize(float(rowHeight - (splitRds ? 2 : 4)) / g.fontHeight());
+    drawText(showPs ? view->ps : view->message, textTop, rowHeight, 0);
+    if (splitRds) drawText(view->message, textTop + rowHeight, rowHeight, 1);"""
+new_ps_draw = """    const int rowHeight = textHeight;
+    g.setTextSize(float(textHeight - 4) / g.fontHeight());
+    drawText(view->ps, textTop, rowHeight, 0);"""
+if old_ps_draw not in u:
+    raise SystemExit("Cannot locate original split PS/RT renderer")
+u = u.replace(old_ps_draw, new_ps_draw, 1)
 freq_unit = "    g.drawString(frequency.unit, 8 + width + 4, unitBaseline);"
 if freq_unit not in u:
     raise SystemExit("Cannot locate frequency unit for band label")
@@ -402,8 +407,8 @@ band_label = r'''
 u = u.replace(freq_unit, freq_unit + band_label, 1)
 if "if (showPs || showRt) {" in u or "signalBarsWidth = 60" in u:
     raise SystemExit("Old RDS-over-frequency or narrow meter layout remains")
-if "if (false)" not in u or "for (int i = 0; i < 30; ++i)" not in u or 'g.drawString("PS:", 8, 96);' not in u:
-    raise SystemExit("Wide meter or FM RDS layout missing")
+if "for (int i = 0; i < 30; ++i)" not in u or 'g.drawString("RT", 8, 96);' not in u:
+    raise SystemExit("Wide HF meter or compact FM RT layout missing")
 
 
 # Update the renderer regression test for the new HF/FM split.
