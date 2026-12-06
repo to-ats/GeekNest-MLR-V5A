@@ -90,7 +90,7 @@ extern "C" void ui_draw_main_menu(ui_theme_id_t theme_id, uint8_t selected,
     const bool focused = i == selected;
     const uint16_t bg = focused ? theme.border_subtle : theme.background;
     const uint16_t fg = focused ? theme.control_focus : theme.text_primary;
-    if (focused) g.fillRoundRect(7, y, 306, 13, 2, bg);
+    if (focused) g.fillRect(7, y, 306, 13, bg);
     g.setTextColor(fg, bg);
     g.setTextDatum(lgfx::textdatum_t::middle_left);
     g.drawString(labels[i], 13, y + 6);
