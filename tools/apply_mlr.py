@@ -617,6 +617,32 @@ if "ui_draw_digital_menu" not in ui_header:
 
 ui_cpp = upstream / "src" / "ui" / "ui.cpp"
 ui_source = ui_cpp.read_text()
+
+# Give the first MLR test build a visible, restrained visual identity without
+# changing screen geometry, controls, or the underlying receiver UI.
+if "MLR V5A visual frame" not in ui_source:
+    old_header = '  g.fillScreen(theme.background); g.setFont(&fonts::Font0); g.setTextSize(1);'
+    new_header = old_header + """
+  // MLR V5A visual frame: accent rule, framed frequency area and build tag.
+  g.drawRoundRect(4, 21, 312, 48, 5, theme.border_subtle);
+  g.fillRect(4, 21, 312, 2, theme.accent);
+  g.setTextDatum(lgfx::textdatum_t::top_right);
+  g.setTextColor(theme.accent, theme.background);
+  g.drawString("MLR V5A", 310, 24);
+  g.setTextDatum(lgfx::textdatum_t::top_left);
+"""
+    if old_header not in ui_source:
+        raise SystemExit("Cannot find main UI header for MLR visual frame")
+    ui_source = ui_source.replace(old_header, new_header, 1)
+    old_frequency_color = 'g.setTextColor(failed ? theme.status_danger : view->seek_mode ? theme.active : view->field == UI_FIELD_FREQUENCY ? theme.control_focus : theme.text_primary, theme.background);'
+    new_frequency_color = 'g.setTextColor(failed ? theme.status_danger : view->seek_mode ? theme.active : view->field == UI_FIELD_FREQUENCY ? theme.control_focus : theme.accent, theme.background);'
+    if old_frequency_color not in ui_source:
+        raise SystemExit("Cannot find frequency color expression for MLR accent")
+    ui_source = ui_source.replace(old_frequency_color, new_frequency_color, 1)
+    if 'g.drawString("MLR V5A", 310, 24);' not in ui_source:
+        raise SystemExit("MLR visual frame tag insertion failed")
+    ui_cpp.write_text(ui_source)
+
 menu_renderer = r'''
 extern "C" void ui_draw_digital_menu(ui_theme_id_t theme_id, uint8_t selected,
                                       bool wifi_enabled, bool wifi_connected,
