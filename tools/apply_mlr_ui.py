@@ -290,6 +290,12 @@ if meter_old in u:
 elif "const int longBars = sLevel * 3;" not in u:
     raise SystemExit("Cannot locate original compact S-meter")
 
+# C is compiled as C11: never emit C++ auto deduction in receiver.c.
+r = r.replace("const auto* current_band = radio_model_band(&model);",
+              "const radio_band_t* current_band = radio_model_band(&model);")
+if "const auto* current_band" in r:
+    raise SystemExit("C++ auto declaration remains in receiver.c")
+
 # Persist modifications only after every expected anchor was found.
 receiver.write_text(r)
 ui_cpp.write_text(u)
