@@ -339,15 +339,19 @@ meter_new = """  if (!band->fm) {
     }
   } else {
     g.setFont(&fonts::Font0); g.setTextSize(1);
-    g.setTextColor(theme.accent, theme.background);
+    g.setTextColor(theme.text_secondary, theme.background);
     g.setTextDatum(lgfx::textdatum_t::top_left);
-    g.drawString("PS:", 8, 96);
-    g.setClipRect(32, 95, 278, 13); g.drawString(showPs ? view->ps : "--", 32, 96); g.clearClipRect();
-    g.drawString("RT:", 8, 111);
-    g.setClipRect(32, 110, 278, 13); g.drawString(showRt ? view->message : "--", 32, 111); g.clearClipRect();
+    g.drawString("RT", 8, 96);
+    g.setClipRect(28, 95, 282, 13); g.drawString(showRt ? view->message : "--", 28, 96); g.clearClipRect();
+    const auto fm_frequency = radio_format_frequency(radio_model_frequency(&model));
+    g.setTextDatum(lgfx::textdatum_t::top_left);
+    g.drawString(fm_frequency.number, 8, 112);
+    g.drawString(fm_frequency.unit, 58, 112);
     g.setTextColor(view->signal.stereo ? theme.status_positive : theme.text_secondary, theme.background);
     g.setTextDatum(lgfx::textdatum_t::top_right);
-    g.drawString(view->signal.stereo ? "STEREO" : "MONO", 310, 126);
+    g.drawString(view->signal.stereo ? "STEREO" : "MONO", 310, 112);
+    g.setTextColor(view->rds_synchronized ? theme.status_positive : theme.text_muted, theme.background);
+    g.setCursor(8, 128); g.print(view->rds_synchronized ? "RDS OK" : "RDS --");
   }"""
 if meter_old in u:
     u = u.replace(meter_old, meter_new, 1)
@@ -366,12 +370,11 @@ if old_frequency_size not in u:
     raise SystemExit("Cannot locate frequency sizing")
 u = u.replace(old_frequency_size, "constexpr int textTop = 24, textHeight = 40, regionWidth = 304;", 1)
 
-# Keep frequency visible when RDS is active. The old large-text RDS branch is
-# retained as dead compatibility code; the FM-specific compact PS/RT rows are
-# drawn beside the frequency by the meter replacement above.
+# FM station name replaces the large frequency field, at the same font size.
+# If PS is unavailable, the original frequency branch remains the fallback.
 if "  if (showPs || showRt) {" not in u:
     raise SystemExit("Cannot locate upstream RDS display branch")
-u = u.replace("  if (showPs || showRt) {", "  if (false) {", 1)
+u = u.replace("  if (showPs || showRt) {", "  if (band->fm && showPs) {", 1)
 freq_unit = "    g.drawString(frequency.unit, 8 + width + 4, unitBaseline);"
 if freq_unit not in u:
     raise SystemExit("Cannot locate frequency unit for band label")
