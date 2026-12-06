@@ -50,3 +50,17 @@ Il driver V5A attuale per CLK0 calcola PLLA come frequenza LO moltiplicata per 6
 La V5A instrada oggi la conversione attraverso il ramo AIR soltanto sopra 110 MHz. Di conseguenza 144–146 MHz seleziona già il ramo convertito, ma il modello radio e i limiti di banda/UI devono comunque essere estesi con cautela; 70–80 MHz seleziona invece il ramo LNA diretto e non raggiunge il mixer AIR. Per 70–80 MHz servono quindi sia un nuovo percorso di commutazione RF sia un generatore LO con divisore PLL corretto.
 
 Questi risultati restringono l'ordine di lavoro: prima prototipo software e verifica del percorso 144–146 MHz; poi revisione del driver Si5351 e della commutazione per 70–80 MHz. Non abilitare alcuna nuova banda solo perché il test matematico del convertitore passa.
+
+
+## Revisione del generatore Si5351 applicata nel ramo MLR
+
+È stata preparata anche la modifica al driver CLK0, senza cambiare la commutazione RF o rendere selezionabili le nuove bande:
+
+- LO 59,3–69,3 MHz: MultiSynth intero ÷12, PLLA 711,6–831,6 MHz.
+- LO 107,3–135,3 MHz: MultiSynth intero ÷6, PLLA 643,8–811,8 MHz. Questo conserva il rapporto usato dalla banda AIR esistente e copre anche il LO richiesto dai 144–146 MHz.
+- Il driver rifiuta frequenze LO fuori da questi intervalli, verifica il lock di PLLA e mantiene CLK1/PLLB separato per il riferimento 32,768 kHz del SI4732.
+- Il controllo PLL è stato corretto per verificare realmente 600–900 MHz, invece di usare il precedente controllo approssimativo sul moltiplicatore.
+
+I test nativi ora verificano i registri PLLA/MS0 per ÷12 e ÷6, il mantenimento della configurazione AIR, il rifiuto delle frequenze fuori intervallo e il mancato enable dell'uscita in caso di mancato lock PLLA.
+
+Questa è una verifica software del driver e dei registri attesi, non una misura dell'onda CLK0 reale. Il livello, la forma d'onda, le spurie e il funzionamento del SA602 vanno ancora misurati sulla scheda. La commutazione RF e le nuove bande UI restano intenzionalmente non attive.
