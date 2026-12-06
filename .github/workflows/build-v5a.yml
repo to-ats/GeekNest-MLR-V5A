@@ -36,6 +36,9 @@ jobs:
       - name: Apply MLR V5A customization
         run: python tools/apply_mlr.py
 
+      - name: Apply MLR V5A menu and display refinement
+        run: python tools/apply_mlr_ui.py
+
       - name: Run source tests
         run: make -C upstream test
 
