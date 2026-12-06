@@ -13,17 +13,22 @@ import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
 import contextlib
 import io
+import tempfile
 
 import esptool
 from serial.tools import list_ports
 
 APP_DIR = Path(sys._MEIPASS) if getattr(sys, "frozen", False) else Path(__file__).resolve().parent
 FLASH_SIZE = 0x400000
-PAYLOADS = [
-    ("0x1000", "geeknest-v5a-bootloader.bin"),
-    ("0x8000", "geeknest-v5a-partitions.bin"),
-    ("0x10000", "geeknest-v5a-firmware.bin"),
-]
+PACKAGE_FILES = {
+    "geeknest-v5a-bootloader.bin",
+    "geeknest-v5a-partitions.bin",
+    "geeknest-v5a-firmware.bin",
+    "geeknest-v5a-full.bin",
+}
+# First hardware trial: write the application only. Bootloader and partition
+# table are verified as package inputs but are never overwritten.
+PAYLOADS = [("0x10000", "geeknest-v5a-firmware.bin")]
 MANIFEST = "geeknest-v5a-sha256sums.txt"
 
 
@@ -218,7 +223,7 @@ class V5AInstaller:
         return result
 
     def verify_package(self):
-        missing = [name for _, name in PAYLOADS if not (APP_DIR / name).is_file()]
+        missing = [name for name in sorted(PACKAGE_FILES) if not (APP_DIR / name).is_file()]
         if missing:
             raise RuntimeError("Pacchetto incompleto. Mancano: " + ", ".join(missing))
         manifest_path = APP_DIR / MANIFEST
@@ -237,7 +242,7 @@ class V5AInstaller:
             target = APP_DIR / filename
             if not target.is_file() or sha256_file(target) != expected:
                 raise RuntimeError(f"File danneggiato o modificato: {filename}. Scarica nuovamente il pacchetto.")
-        required = {name for _, name in PAYLOADS} | {"geeknest-v5a-full.bin"}
+        required = PACKAGE_FILES
         if seen != required:
             raise RuntimeError("Manifest dei controlli di integrità incompleto o non valido.")
         if (APP_DIR / "geeknest-v5a-firmware.bin").read_bytes()[:1] != bytes([0xE9]):
@@ -453,8 +458,9 @@ class V5AInstaller:
         accepted = messagebox.askyesno(
             "Conferma installazione",
             f"Il backup è stato verificato e conservato in:\n{self.backup_path.parent}\n\n"
-            "La procedura aggiorna bootloader, tabella delle partizioni e firmware.\n"
-            "È destinata solo alla GeekNest V5A ESP32 con flash da 4 MB.\n\n"
+            "La procedura aggiorna SOLO il programma a 0x10000.\n"
+            "Prima confronta la tabella delle partizioni della radio con quella prevista dal pacchetto.\n"
+            "Se non coincidono, si ferma senza scrivere. Bootloader e partizioni non vengono modificati.\n\n"
             "Vuoi procedere? Premi NO per fermarti senza modificare la radio."
         )
         if not accepted:
@@ -486,7 +492,21 @@ class V5AInstaller:
             if not re.search(r"Detected flash size:\s*4\s*MB", flash, re.IGNORECASE):
                 raise RuntimeError("Flash da 4 MB non riconfermata: scrittura annullata.")
             self.emit_progress(12, "Radio riconfermata")
-            self.emit("status", "Scrittura del firmware in corso. Non scollegare la radio…")
+            # Read-only compatibility gate: compare the live partition table
+            # with the exact table used to build this application image.
+            with tempfile.TemporaryDirectory(prefix="v5a-partition-check-") as tmp:
+                live_table = Path(tmp) / "radio-partitions.bin"
+                self.emit("status", "Controllo compatibilità partizioni (sola lettura)…")
+                self.esptool_call(port, "read-flash", "0x8000", "0x1000", str(live_table))
+                expected = (APP_DIR / "geeknest-v5a-partitions.bin").read_bytes()
+                actual = live_table.read_bytes()
+                if len(actual) < len(expected) or actual[:len(expected)] != expected:
+                    raise RuntimeError(
+                        "La tabella delle partizioni presente sulla radio non coincide con quella del pacchetto. "
+                        "Mi fermo senza scrivere nulla: serve prima una verifica specifica della memoria."
+                    )
+            self.emit_progress(18, "Partizioni compatibili")
+            self.emit("status", "Scrittura del solo firmware applicativo a 0x10000. Non scollegare la radio…")
             args = ["write-flash", "--flash-mode", "dio", "--flash-freq", "40m", "--flash-size", "4MB"]
             for offset, filename in PAYLOADS:
                 args.extend([offset, str(APP_DIR / filename)])
