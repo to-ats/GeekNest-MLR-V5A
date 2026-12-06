@@ -358,8 +358,65 @@ meter_new = """  if (!band->fm) {
     g.setTextColor(view->rds_synchronized ? theme.status_positive : theme.text_muted, theme.background);
     g.setCursor(8, 128); g.print(view->rds_synchronized ? "RDS OK" : "RDS --");
   }"""
-if meter_old not in u and "const int longBars = sLevel * 3;" not in u:
+if meter_old not in u:
     raise SystemExit("Cannot locate original compact S-meter; refusing to change its scale")
+
+meter_new = """  if (!band->fm) {
+    constexpr int signalLeft = 8;
+    // Keep the original 0..10 RSSI calibration; enlarge only the physical meter.
+    const int bars = stable ? constrain((signal.rssi + 5) / 6, 0, 10) : 0;
+    constexpr int segmentWidth = 25, segmentGap = 5;
+    for (int i = 0; i < 10; ++i) {
+      const uint16_t color = i < bars ? (i >= 9 ? theme.active : theme.status_positive)
+                                      : theme.border_subtle;
+      g.fillRect(signalLeft + i * (segmentWidth + segmentGap), 95, segmentWidth, 12, color);
+    }
+    g.setFont(&fonts::Font0); g.setTextSize(1);
+    g.setTextColor(theme.text_muted, theme.background);
+    g.setTextDatum(lgfx::textdatum_t::top_left); g.drawString("S1", signalLeft, 108);
+    g.setTextDatum(lgfx::textdatum_t::top_center); g.drawString("S5", 155, 108);
+    g.setTextDatum(lgfx::textdatum_t::top_right); g.drawString("S9+", 310, 108);
+    char rssi[16], snr[16];
+    if (stable) {
+      snprintf(rssi, sizeof rssi, "%udBuV", signal.rssi); snprintf(snr, sizeof snr, "SNR%udB", signal.snr);
+    } else {
+      snprintf(rssi, sizeof rssi, "--dBuV"); snprintf(snr, sizeof snr, "SNR--dB");
+    }
+    const char* status = failed ? "ERR" : pending ? (view->seeking ? "SEEK" : "TUNE") :
+                         stable ? (signal.valid ? "OK" : "INV") : "--";
+    const struct { const char* text; uint16_t color; } readings[] = {
+      {rssi, theme.text_secondary}, {snr, theme.text_secondary},
+      {status, failed ? theme.status_danger : stable && signal.valid ? theme.status_positive : theme.text_muted},
+      {!stable ? "AFC--" : signal.afc_rail ? "AFC!" : "AFC OK", stable && signal.afc_rail ? theme.status_danger : theme.text_secondary},
+    };
+    int x = 8;
+    for (int i = 0; i < 4; ++i) {
+      g.setTextColor(readings[i].color, theme.background);
+      g.setTextDatum(lgfx::textdatum_t::top_left); g.drawString(readings[i].text, x, 120);
+      x += g.textWidth(readings[i].text) + 10;
+    }
+  } else {
+    g.setFont(&fonts::Font0); g.setTextSize(1);
+    g.setTextColor(theme.text_secondary, theme.background);
+    g.setTextDatum(lgfx::textdatum_t::top_left);
+    g.drawString("RT", 8, 96);
+    g.setClipRect(28, 95, 282, 13); g.drawString(showRt ? view->message : "--", 28, 96); g.clearClipRect();
+    const auto fm_frequency = radio_format_frequency(radio_model_frequency(&model));
+    g.setTextDatum(lgfx::textdatum_t::top_left);
+    g.drawString(fm_frequency.number, 8, 112);
+    g.drawString(fm_frequency.unit, 58, 112);
+    g.setTextColor(view->signal.stereo ? theme.status_positive : theme.text_secondary, theme.background);
+    g.setTextDatum(lgfx::textdatum_t::top_right);
+    g.drawString(view->signal.stereo ? "STEREO" : "MONO", 310, 112);
+    g.setTextColor(view->rds_synchronized ? theme.status_positive : theme.text_muted, theme.background);
+    g.setCursor(8, 128); g.print(view->rds_synchronized ? "RDS OK" : "RDS --");
+  }"""
+
+u = u.replace(meter_old, meter_new, 1)
+if "signalBarsWidth = 29" not in u or "for (int i = 0; i < 10; ++i)" not in u:
+    raise SystemExit("Original S-meter scale missing after enlargement")
+if "for (int i = 0; i < 30; ++i)" in u or "filteredRssi" in u:
+    raise SystemExit("Unexpected S-meter rescaling detected")
 
 
 # FM station name replaces the large frequency field, at the same font size.
