@@ -197,7 +197,7 @@ new_draw = """      if (digital_menu_open) {
                                mlr_clock_network_connected(), mlr_clock_network_ntp_enabled(), rtty_enabled);
         } else {
           char step_value[20], bw_value[20], gain_value[20], mute_value[20];
-          const auto* current_band = radio_model_band(&model);
+          const radio_band_t* current_band = radio_model_band(&model);
           const si473x_mode_t current_mode = radio_model_mode(&model);
           const si473x_reception_t* current_reception = settings();
           snprintf(step_value, sizeof step_value, "%lu Hz", (unsigned long)radio_model_step(&model));
