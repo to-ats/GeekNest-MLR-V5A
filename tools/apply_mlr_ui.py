@@ -368,14 +368,18 @@ elif "const int longBars = sLevel * 3;" not in u:
 # If PS is unavailable, the original frequency branch remains the fallback.
 if "  if (showPs || showRt) {" not in u:
     raise SystemExit("Cannot locate upstream RDS display branch")
-u = u.replace("  if (showPs || showRt) {", "  if (band->fm && showPs) {", 1)
+u = u.replace("  if (showPs || showRt) {", "  if (band->fm && (showPs || showRt)) {", 1)
 old_ps_draw = """    const int rowHeight = splitRds ? textHeight / 2 : textHeight;
     g.setTextSize(float(rowHeight - (splitRds ? 2 : 4)) / g.fontHeight());
     drawText(showPs ? view->ps : view->message, textTop, rowHeight, 0);
     if (splitRds) drawText(view->message, textTop + rowHeight, rowHeight, 1);"""
-new_ps_draw = """    const int rowHeight = textHeight;
-    g.setTextSize(float(textHeight - 4) / g.fontHeight());
-    drawText(view->ps, textTop, rowHeight, 0);"""
+new_ps_draw = """    // Keep the station PS name static and prominent; only the RT line scrolls.
+    g.setTextSize(float(29) / g.fontHeight());
+    g.setTextDatum(lgfx::textdatum_t::middle_center);
+    if (showPs) g.drawString(view->ps, 160, textTop + 16);
+    g.setFont(&fonts::Font0); g.setTextSize(1);
+    g.setTextDatum(lgfx::textdatum_t::top_left);
+    if (showRt) drawText(view->message, textTop + 34, 12, 1);"""
 if old_ps_draw not in u:
     raise SystemExit("Cannot locate original split PS/RT renderer")
 u = u.replace(old_ps_draw, new_ps_draw, 1)
