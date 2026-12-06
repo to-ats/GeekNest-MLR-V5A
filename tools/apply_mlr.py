@@ -624,7 +624,7 @@ if "MLR V5A visual frame" not in ui_source:
     old_header = '  g.fillScreen(theme.background); g.setFont(&fonts::Font0); g.setTextSize(1);'
     new_header = old_header + """
   // MLR V5A visual frame: accent rule, framed frequency area and build tag.
-  g.drawRoundRect(4, 21, 312, 48, 5, theme.border_subtle);
+  g.drawRect(4, 21, 312, 48, theme.border_subtle);
   g.fillRect(4, 21, 312, 2, theme.accent);
   g.setTextDatum(lgfx::textdatum_t::top_right);
   g.setTextColor(theme.accent, theme.background);
@@ -661,8 +661,8 @@ if "MLR modulation and HF bank labels" not in ui_source:
     const auto mode = static_cast<si473x_mode_t>(i); const int x = 3 + i * 28;
     const bool selected = currentMode == mode;
     const auto style = controlStyle(theme, {radio_mode_allowed(band, mode), selected, selected && view->field == UI_FIELD_MODE, false});
-    if (selected) g.fillRoundRect(x + 1, 71, 24, 15, 3, theme.active);
-    g.drawRoundRect(x, 70, 26, 17, 3, style.border);
+    if (selected) g.fillRect(x + 1, 71, 24, 15, theme.active);
+    g.drawRect(x, 70, 26, 17, style.border);
     g.setTextColor(selected ? theme.background : style.text, selected ? theme.active : theme.background);
     g.drawString(si473x_mode_name(mode), x + 13, 78);
   }"""
