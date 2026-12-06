@@ -55,7 +55,7 @@ old_find = """static const Draw& find(Surface surface, const char* operation, in
 new_find = """static const Draw& find(Surface surface, const char* operation, int x, int y) {
   for (const auto& draw : draws)
     if (draw.surface == surface && draw.operation == operation && draw.x == x && draw.y == y) return draw;
-  fprintf(stderr, "Missing draw: surface=%d operation=%s x=%d y=%d\n", (int)surface, operation, x, y);
+  fprintf(stderr, "Missing draw: surface=%d operation=%s x=%d y=%d\\n", (int)surface, operation, x, y);
   assert(false && "Missing draw operation");
   return draws.front();
 }"""
