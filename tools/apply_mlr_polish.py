@@ -108,7 +108,7 @@ new_begin = """bool ui_begin(ui_theme_id_t theme_id) {
   g.drawString("TO-ATS", 160, 112);
   g.setTextSize(1);
   g.setTextColor(theme.text_secondary, theme.background);
-  g.drawString("GE EKNEST  /  V5A", 160, 139);
+  g.drawString("GEEKNEST  /  V5A", 160, 139);
   if (buffered) frame.pushSprite(0, 0);
   delay(750);
   return buffered;
