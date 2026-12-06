@@ -75,3 +75,18 @@ Il test VHF nativo verifica anche che il driver SI4732 riesca a codificare 10,7 
 
 
 Il pianificatore espone ora anche il flag `multisynth_integer_mode`: deve essere falso per il rapporto 12,0 in modalità frazionaria e vero per il rapporto 6 in modalità intera. Il test controlla esplicitamente questa distinzione, oltre ai valori PLL e alle frequenze immagine.
+
+
+## Integrazione software 2 m SSB
+
+Il ramo MLR ora estende la memoria AIR esistente senza cambiare il numero delle bande persistenti:
+
+- AIR in AM resta limitata a 118–137 MHz, con sintonia su griglia di 1 kHz.
+- Selezionando USB o LSB, la stessa memoria passa alla porzione 144–146 MHz e l'interfaccia la etichetta **2M**.
+- La sintonia RF 2 m usa passi da 10 Hz a 1 kHz; il SI4732 resta sintonizzato sulla IF convertita di 10,7 MHz.
+- Il driver front-end esistente seleziona il percorso mixer per RF oltre 110 MHz; il driver Si5351 genera il LO 133,3–135,3 MHz.
+- Il formato dei salvataggi non cambia. Per ora AIR e 2M condividono la stessa memoria: cambiando AM/SSB il firmware riporta la frequenza rispettivamente a 125 MHz o 145 MHz se si trova fuori dal segmento valido.
+
+La logica è coperta da test del modello (limiti, griglia 10 Hz, passi, cambio modalità, etichetta e ripristino dello stato). **Non è ancora una conferma di ricezione RF**: filtro d'ingresso, guadagno, reiezione immagine, livello IF e demodulazione SSB devono essere verificati sulla scheda.
+
+La porzione 70–80 MHz non è ancora esposta nel menu. Richiede una selezione del percorso RF che non interferisca con la FM broadcast 64–108 MHz e un demodulatore NFM dedicato sulla IF. Il solo SI4732 in AM/SSB non fornisce la discriminazione FM stretta.
