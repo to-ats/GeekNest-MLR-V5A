@@ -106,7 +106,7 @@ extern "C" void ui_draw_main_menu(ui_theme_id_t theme_id, uint8_t selected,
     g.fillRect(7, y, 306, 13, bg);
     g.setTextColor(fg, bg);
     g.setTextDatum(lgfx::textdatum_t::middle_left); g.drawString(labels[i], 13, y + 6);
-    g.setTextDatum(lgfx::textdatum_t::middle_right); g.drawString(value, 306, y + 6);
+    g.setTextDatum(lgfx::textdatum_t::top_right); g.drawString(value, 306, y + 2);
     snprintf(previous_values[i], sizeof previous_values[i], "%s", value);
   }
   previous_selected = selected; previous_theme = theme_id; mlr_menu_cache_valid = true;
@@ -267,7 +267,7 @@ meter_new = """  if (!band->fm) {
     for (int i = 0; i < 30; ++i) {
       const uint16_t segment = i < bars ? (i >= 27 ? theme.active : theme.status_positive)
                                         : theme.border_subtle;
-      g.fillRoundRect(signalLeft + i * 8, 95, 6, 9, 2, segment);
+      g.fillRect(signalLeft + i * 8, 95, 6, 9, segment);
     }
     g.setTextColor(theme.text_muted, theme.background);
     g.setTextDatum(lgfx::textdatum_t::top_left); g.drawString("S1", signalLeft, 105);
@@ -324,6 +324,8 @@ rds_block = u[rds_start:rds_end]
 if "drawText(showPs ? view->ps" not in rds_block:
     raise SystemExit("Unexpected upstream RDS layout; refusing replacement")
 u = u[:rds_start] + "  {\\n" + rds_block[rds_block.find("    g.setFont(&fonts::efontCN_24_b);", rds_block.find("  } else {")):rds_block.rfind("  }")] + "  }\\n" + u[rds_end:]
+u = u.replace("  const bool splitRds = showPs && showRt;", "");
+u = u.replace("  if (!splitRds) scroll[1] = {};", "  scroll[1] = {};");
 # The frequency block above now always draws; append a compact band label beside it.
 freq_unit = "    g.drawString(frequency.unit, 8 + width + 4, unitBaseline);"
 if freq_unit not in u:
