@@ -234,7 +234,7 @@ new_draw = """      if (digital_menu_open) {
             else snprintf(bw_value, sizeof bw_value, "WIDE 6k");
           }
           if (current_reception->gain < 0) snprintf(gain_value, sizeof gain_value, "AUTO");
-          else snprintf(gain_value, sizeof gain_value, "ATT %d", current_reception->gain);
+          else snprintf(gain_value, sizeof gain_value, "MAN %d", current_reception->gain);
           snprintf(mute_value, sizeof mute_value, "%s", current_reception->soft_mute_db ? "ON" : "OFF");
           const char* values[9] = {current_band->name, si473x_mode_name(current_mode), step_value,
                                    bw_value, gain_value, mute_value, mlr_channel_bank_name(),
@@ -282,7 +282,7 @@ meter_old = """  constexpr int signalLeft = 6, signalRight = rightControlX - 6, 
   }"""
 meter_new = """  if (!band->fm) {
     constexpr int signalLeft = 8;
-    const int bars = stable ? constrain((signal.rssi + 5) * 3 / 6, 0, 30) : 0;
+    const int bars = stable ? constrain((signal.rssi * 30 + 63) / 127, 0, 30) : 0;
     for (int i = 0; i < 30; ++i) {
       const uint16_t segment = i < bars ? (i >= 27 ? theme.active : theme.status_positive)
                                         : theme.border_subtle;
@@ -315,6 +315,28 @@ meter_new = """  if (!band->fm) {
       g.setTextColor(readings[i].color, theme.background); g.setCursor(x, 118); g.print(readings[i].text);
       x += g.textWidth(readings[i].text);
     }
+    // Compact HF amateur-band divisions in metres; the highlighted cell follows the tuned band.
+    const uint32_t tuned_hz = radio_model_frequency(&model);
+    if (tuned_hz >= 1711000UL && tuned_hz <= 30000000UL) {
+      static const struct { uint32_t low, high; const char* label; } ham_bands[] = {
+        {1800000UL, 2000000UL, "160m"}, {3500000UL, 4000000UL, "80m"},
+        {5250000UL, 5450000UL, "60m"}, {7000000UL, 7300000UL, "40m"},
+        {10100000UL, 10150000UL, "30m"}, {14000000UL, 14350000UL, "20m"},
+        {18068000UL, 18168000UL, "17m"}, {21000000UL, 21450000UL, "15m"},
+        {24890000UL, 24990000UL, "12m"}, {28000000UL, 29700000UL, "10m"}
+      };
+      const int cell_width = 30;
+      for (int i = 0; i < 10; ++i) {
+        const bool active = tuned_hz >= ham_bands[i].low && tuned_hz <= ham_bands[i].high;
+        const int x0 = 8 + i * cell_width;
+        g.drawFastVLine(x0, 132, 8, active ? theme.active : theme.border_subtle);
+        g.setTextColor(active ? theme.active : theme.text_muted, theme.background);
+        g.setTextDatum(lgfx::textdatum_t::top_center);
+        g.drawString(ham_bands[i].label, x0 + cell_width / 2, 133);
+      }
+      g.drawFastVLine(308, 132, 8, theme.border_subtle);
+      g.setTextDatum(lgfx::textdatum_t::top_left);
+    }
   } else {
     g.setFont(&fonts::Font0); g.setTextSize(1);
     g.setTextColor(theme.accent, theme.background);
@@ -332,6 +354,17 @@ if meter_old in u:
 elif "const int longBars = sLevel * 3;" not in u:
     raise SystemExit("Cannot locate original compact S-meter")
 
+# Reduce the frequency numerals slightly and reserve a clean strip for the HF band divisions.
+old_frequency_size = "constexpr int textTop = 22, textHeight = 46, regionWidth = 304;"
+if old_frequency_size not in u:
+    raise SystemExit("Cannot locate frequency sizing")
+u = u.replace(old_frequency_size, "constexpr int textTop = 24, textHeight = 40, regionWidth = 304;", 1)
+
+# Reduce the frequency numerals slightly and reserve a clean strip for the HF band divisions.
+old_frequency_size = "constexpr int textTop = 22, textHeight = 46, regionWidth = 304;"
+if old_frequency_size not in u:
+    raise SystemExit("Cannot locate frequency sizing")
+u = u.replace(old_frequency_size, "constexpr int textTop = 24, textHeight = 40, regionWidth = 304;", 1)
 
 # Keep frequency visible when RDS is active. The old large-text RDS branch is
 # retained as dead compatibility code; the FM-specific compact PS/RT rows are
