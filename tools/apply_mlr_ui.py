@@ -249,7 +249,7 @@ elif "ui_draw_main_menu(theme, digital_menu_selected, values);" not in r:
 
 # Preserve the original compact S-meter scale; RF sensitivity work must not alter its calibration or range.
 meter_old = """  constexpr int signalLeft = 6, signalRight = rightControlX - 6, signalBarsWidth = 29;
-  const int bars = stable ? constrain((signal.rssi + 5) / 6, 0, 10) : 0;
+  const int bars = stable ? constrain((static_cast<int>(signal.rssi) * 10 + 63) / 127, 0, 10) : 0;
   for (int i = 0; i < 10; ++i)
     g.fillRect(signalLeft + i * 3, 95, 2, 8, i < bars ? theme.status_positive : theme.border_subtle);
   char rssi[16], snr[16];
@@ -413,10 +413,10 @@ meter_new = """  if (!band->fm) {
   }"""
 
 u = u.replace(meter_old, meter_new, 1)
-if "signalBarsWidth = 29" not in u or "for (int i = 0; i < 10; ++i)" not in u:
-    raise SystemExit("Original S-meter scale missing after enlargement")
+if "segmentWidth = 25" not in u or "for (int i = 0; i < 10; ++i)" not in u:
+    raise SystemExit("Wide 10-segment S-meter missing after enlargement")
 if "for (int i = 0; i < 30; ++i)" in u or "filteredRssi" in u:
-    raise SystemExit("Unexpected S-meter rescaling detected")
+    raise SystemExit("Unexpected S-meter implementation detected")
 
 
 # FM station name replaces the large frequency field, at the same font size.
@@ -476,22 +476,26 @@ test_path = upstream / "test" / "native" / "ui_theme_test.cpp"
 test_text = test_path.read_text()
 old_signal_helpers = """static const Draw* signalText(const char* text) {
   for (const auto& draw : draws)
-    if (draw.surface == PANEL && draw.operation == "text" && draw.y == 95 && draw.text == text) return &draw;
+    if (draw.surface == PANEL && draw.operation == "text" && draw.y == 120 && draw.text == text) return &draw;
   return nullptr;
 }
 static void checkSignalRow(Surface surface, bool fm) {
-  const auto& sm = find(surface, "rect", 258, 70);
-  const auto& step = find(surface, "rect", 258, 91);
-  assert(step.width == sm.width && step.height == sm.height);
-  int previousRight = 35, count = 0;
+  int meter_segments = 0;
   for (const auto& draw : draws) {
-    if (draw.surface != surface || draw.operation != "text" || draw.y != 95) continue;
-    assert(draw.x > previousRight); // Readings must also be separated from the bars.
-    previousRight = draw.x + board_display_device().textWidth(draw.text.c_str());
-    assert(previousRight <= 252); // Clear the Step control and its six-pixel gap.
-    ++count;
+    if (draw.surface == surface && draw.operation == "rect" && draw.y == 95 &&
+        draw.width == 25 && draw.height == 12) ++meter_segments;
   }
-  assert(count == (fm ? 5 : 4) && previousRight == 252);
+  assert(meter_segments == (fm ? 0 : 10));
+  if (!fm) {
+    bool s1 = false, s5 = false, s9 = false;
+    for (const auto& draw : draws) {
+      if (draw.surface != surface || draw.operation != "text" || draw.y != 108) continue;
+      if (draw.text == "S1") s1 = true;
+      if (draw.text == "S5") s5 = true;
+      if (draw.text == "S9+") s9 = true;
+    }
+    assert(s1 && s5 && s9);
+  }
 }"""
 new_signal_helpers = old_signal_helpers
 if old_signal_helpers not in test_text:
