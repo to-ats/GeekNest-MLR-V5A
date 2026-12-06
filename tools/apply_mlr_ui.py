@@ -23,8 +23,7 @@ if start < 0 or end < 0:
     raise SystemExit("Cannot locate long_press()/short_press() for menu gesture patch")
 r = r[:start] + """static void long_press(void) {
   if (digital_menu_open) {
-    if (digital_menu_page) { digital_menu_page = false; digital_menu_selected = 0; }
-    else digital_menu_open = false;
+    digital_menu_open = false; digital_menu_page = false; digital_menu_selected = 0;
   } else {
     digital_menu_open = true; digital_menu_page = false; digital_menu_selected = 0;
   }
@@ -250,7 +249,7 @@ meter_old = """  constexpr int signalLeft = 6, signalRight = rightControlX - 6, 
     g.setTextColor(readings[i].color, theme.background); g.setCursor(x, 95); g.print(readings[i].text);
     x += g.textWidth(readings[i].text);
   }"""
-meter_new = """  constexpr int signalLeft = 6, signalRight = rightControlX - 6, signalBarsWidth = 120;
+meter_new = """  constexpr int signalLeft = 6, signalBarsWidth = 120;
   const int sLevel = stable ? constrain((signal.rssi + 5) / 6, 0, 10) : 0;
   const int longBars = sLevel * 3;
   for (int i = 0; i < 30; ++i) {
