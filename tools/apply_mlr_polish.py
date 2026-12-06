@@ -110,7 +110,7 @@ new_begin = """bool ui_begin(ui_theme_id_t theme_id) {
   g.setTextColor(theme.text_secondary, theme.background);
   g.drawString("GEEKNEST  /  V5A", 160, 139);
   if (buffered) frame.pushSprite(0, 0);
-  delay(750);
+  delay(5000); // User-requested five-second TO-ATS startup screen.
   return buffered;
 }"""
 if old_begin in u:
