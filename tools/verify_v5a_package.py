@@ -54,8 +54,21 @@ with zipfile.ZipFile(INSTALL) as archive:
         sys.exit("ERROR: FLASHING.txt still contains obsolete OTA/0xE000 instructions")
     if "all three files" not in flashing:
         sys.exit("ERROR: FLASHING.txt does not describe the three-file V5A layout")
-    multi_line = next((line for line in flashing.splitlines() if line.strip().startswith("python -m esptool") and "write_flash" in line and "0x1000" in line), "")
-    if "0x1000" not in multi_line or "0x8000" not in multi_line or "0x10000" not in multi_line or "0xe000" in multi_line.lower():
+    lines = flashing.splitlines()
+    heading = next((i for i, line in enumerate(lines) if line.strip().startswith("Multi-file installation")), None)
+    if heading is None:
+        sys.exit("ERROR: FLASHING.txt is missing the multi-file installation section")
+    command_lines = []
+    for line in lines[heading + 1:]:
+        if not line.strip():
+            if command_lines:
+                break
+            continue
+        command_lines.append(line.strip())
+    multi_command = " ".join(command_lines).lower()
+    if ("python -m esptool" not in multi_command or "write_flash" not in multi_command
+            or not all(offset in multi_command for offset in ("0x1000", "0x8000", "0x10000"))
+            or "0xe000" in multi_command or "boot_app0" in multi_command):
         sys.exit("ERROR: FLASHING.txt multi-file command does not match the V5A flash offsets")
     installer_source = archive.read("install_v5a.py").decode("utf-8")
     compile(installer_source, "install_v5a.py", "exec")
