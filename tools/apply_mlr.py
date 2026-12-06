@@ -663,7 +663,7 @@ if "MLR modulation and HF bank labels" not in ui_source:
     const auto style = controlStyle(theme, {radio_mode_allowed(band, mode), selected, selected && view->field == UI_FIELD_MODE, false});
     if (selected) g.fillRect(x + 1, 71, 24, 15, theme.active);
     g.drawRect(x, 70, 26, 17, style.border);
-    g.setTextColor(selected ? theme.background : style.text, theme.background);
+    g.setTextColor(style.text, theme.background);
     g.drawString(si473x_mode_name(mode), x + 13, 78);
   }"""
     if mode_anchor not in ui_source:
