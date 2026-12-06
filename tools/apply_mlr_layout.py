@@ -8,6 +8,15 @@ ui = upstream / "src" / "ui" / "ui.cpp"
 test = upstream / "test" / "native" / "ui_theme_test.cpp"
 source = ui.read_text()
 
+# The ruler is intentionally not drawn in the lower-bank layout, but keep the
+# helper compiled without triggering -Werror=unused-function.
+old_decl = "void drawRuler("
+new_decl = "[[maybe_unused]] void drawRuler("
+if old_decl in source:
+    source = source.replace(old_decl, new_decl, 1)
+elif new_decl not in source:
+    raise SystemExit("Cannot find drawRuler declaration")
+
 old_rect = "g.drawRect(x, 2, 26, 17, style.border);"
 new_rect = "g.drawRect(x, 145, 26, 17, style.border);"
 old_text = "g.drawString(radio_bands[i].name, x + 13, 10);"
