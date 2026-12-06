@@ -231,25 +231,50 @@ class V5AInstaller:
             raise RuntimeError("Il firmware non ha una firma ESP32 valida.")
 
     def find_verified_backup(self) -> Path | None:
+        """Find the newest 4 MiB backup with a matching SHA-256 sidecar.
+
+        Accept both common sidecar names (file.bin.sha256 and file.sha256)
+        and common checksum text formats (GNU, bare digest, and OpenSSL).
+        A sidecar is only considered for the BIN whose basename it belongs to.
+        """
         folder = Path.home() / "Documents" / "GeekNest V5A" / "backup_originale"
         if not folder.is_dir():
             return None
-        for backup in sorted(folder.glob("*.bin"), key=lambda p: p.stat().st_mtime, reverse=True):
-            if backup.stat().st_size != FLASH_SIZE:
-                continue
-            sidecar = backup.with_suffix(".bin.sha256")
-            if not sidecar.is_file():
-                continue
+
+        backups = sorted(
+            (p for p in folder.glob("*.bin") if p.is_file()),
+            key=lambda p: p.stat().st_mtime,
+            reverse=True,
+        )
+        for backup in backups:
             try:
-                fields = sidecar.read_text(encoding="ascii").strip().split()
-                if len(fields) < 2 or fields[1].lstrip("*") != backup.name:
+                if backup.stat().st_size != FLASH_SIZE:
                     continue
-                expected = fields[0].lower()
-                if not re.fullmatch(r"[0-9a-f]{64}", expected):
-                    continue
-                if sha256_file(backup) == expected:
-                    return backup
-            except (OSError, UnicodeError):
+                sidecars = (backup.with_suffix(".bin.sha256"), backup.with_suffix(".sha256"))
+                for sidecar in sidecars:
+                    if not sidecar.is_file():
+                        continue
+                    try:
+                        content = sidecar.read_text(encoding="utf-8-sig").strip()
+                    except (OSError, UnicodeError):
+                        continue
+
+                    # Recognize: HASH  filename, *filename HASH,
+                    # SHA256 (filename) = HASH, or a digest-only sidecar.
+                    digest_match = re.search(r"(?i)(?<![0-9a-f])[0-9a-f]{64}(?![0-9a-f])", content)
+                    if not digest_match:
+                        continue
+                    expected = digest_match.group(0).lower()
+
+                    referenced_bins = re.findall(
+                        r"(?i)(?:^|[\\s(*])([A-Za-z0-9_.-]+\\.bin)(?=$|[\\s)])",
+                        content,
+                    )
+                    if referenced_bins and any(name != backup.name for name in referenced_bins):
+                        continue
+                    if sha256_file(backup) == expected:
+                        return backup
+            except OSError:
                 continue
         return None
 
