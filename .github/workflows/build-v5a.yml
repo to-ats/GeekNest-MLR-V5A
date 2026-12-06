@@ -45,6 +45,12 @@ jobs:
       - name: Apply V5A side-key bank selection
         run: python tools/apply_mlr_side_keys.py
 
+      - name: Apply weak-signal AM defaults and side-key verification
+        run: python tools/apply_mlr_rf_keys.py
+
+      - name: Move frequency banks to the lower display row
+        run: python tools/apply_mlr_layout.py
+
       - name: Run source tests
         run: make -C upstream test
 
