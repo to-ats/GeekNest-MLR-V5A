@@ -1148,7 +1148,7 @@ if old_air_mode in test_text:
 elif new_air_mode not in test_text:
     raise SystemExit("Cannot locate AIR mode regression test")
 anchor = '''  radio_model_turn_step(&model, 1); assert(radio_model_step(&model) == 5000);
-  radio_model_set_band(&model, 3);'''
+  radio_model_set_band(&model, 3); radio_model_set_frequency(&model, 108000000);'''
 insert = '''  radio_model_turn_step(&model, 1); assert(radio_model_step(&model) == 5000);
   assert(radio_model_set_mode(&model, SI473X_USB));
   assert(radio_model_set_frequency(&model, 144000010));
@@ -1170,7 +1170,7 @@ insert = '''  radio_model_turn_step(&model, 1); assert(radio_model_step(&model) 
          !strcmp(radio_model_band_name(&vhf_restored), "2M"));
   assert(radio_model_set_mode(&model, SI473X_AM) &&
          radio_model_frequency(&model) == 125000000);
-  radio_model_set_band(&model, 3);'''
+  radio_model_set_band(&model, 3); radio_model_set_frequency(&model, 108000000);'''
 if anchor in test_text:
     test_text = test_text.replace(anchor, insert, 1)
 elif "radio_model_frequency(&vhf_restored) == 144000000" not in test_text:
