@@ -850,3 +850,122 @@ vhf_test_command = "run vhf_converter test/native/vhf_converter_test.c src/app/m
 if vhf_test_command not in vhf_tests:
     vhf_tests += chr(10) + vhf_test_command + chr(10)
     native_tests.write_text(vhf_tests)
+
+
+# Extend the existing Si5351 CLK0 driver with a validated VHF divider plan.
+# Keep the original AIR frequencies on MS0 /6; use MS0 /12 only for the
+# 70-80 MHz conversion LO range. Both keep PLLA inside its 600-900 MHz spec.
+clock_driver = upstream / "src" / "drivers" / "si5351" / "si5351.c"
+clock_text = clock_driver.read_text()
+clock_start = clock_text.find("bool si5351_set_clk0(")
+clock_end = clock_text.find("\\nbool si5351_disable_clk0", clock_start)
+if clock_start < 0 or clock_end < 0:
+    raise SystemExit("Cannot locate Si5351 CLK0 driver; refusing partial VHF clock patch")
+clock_function = r'''bool si5351_set_clk0(const si5351_t* chip, uint32_t hz) {
+  uint32_t divider;
+  if (hz >= 59300000UL && hz <= 69300000UL) divider = 12; // 70-80 MHz RF -> 10.7 MHz IF.
+  else if (hz >= 107300000UL && hz <= 135300000UL) divider = 6; // Original AIR plus 144-146 MHz.
+  else return false;
+
+  const uint64_t pll = (uint64_t)hz * divider;
+  if (pll < 600000000ULL || pll > 900000000ULL) return false;
+  uint32_t a = (uint32_t)(pll / CRYSTAL_HZ), c = 1000000;
+  uint32_t b = (uint32_t)(((pll % CRYSTAL_HZ) * c + CRYSTAL_HZ / 2) / CRYSTAL_HZ);
+  if (b >= c) { ++a; b = 0; }
+  if (a < 24 || a > 36) return false; // 25 MHz crystal; PLLA must be 600-900 MHz.
+  const uint32_t f = (uint32_t)((uint64_t)128 * b / c);
+  const uint32_t p1 = 128 * a + f - 512, p2 = 128 * b - c * f;
+  const uint8_t pll_registers[] = {(uint8_t)(c >> 8), (uint8_t)c, (uint8_t)(p1 >> 16), (uint8_t)(p1 >> 8), (uint8_t)p1,
+                                   (uint8_t)(((c >> 12) & 0xF0) | ((p2 >> 16) & 0x0F)), (uint8_t)(p2 >> 8), (uint8_t)p2};
+  const uint32_t ms_p1 = 128 * divider - 512;
+  const uint8_t ms[] = {0, 1, (uint8_t)(ms_p1 >> 16), (uint8_t)(ms_p1 >> 8), (uint8_t)ms_p1, 0, 0, 0};
+  uint8_t enable, status;
+  if (!si5351_read(chip, REG_OUTPUT_ENABLE, &enable, 1)) return false;
+  // Disable CLK0 while reprogramming; 10 pF load; MS0 integer mode from PLLA, 8 mA.
+  if (!write_byte(chip, REG_OUTPUT_ENABLE, enable | 1) || !write_byte(chip, REG_CRYSTAL_LOAD, 0x92) ||
+      !si5351_write(chip, REG_PLLA, pll_registers, sizeof pll_registers) || !si5351_write(chip, REG_MS0, ms, sizeof ms) ||
+      !write_byte(chip, REG_CLK0_CONTROL, 0x4F)) return false;
+  const uint8_t reset_plla = 0x20;
+  if (!write_raw(chip, REG_PLL_RESET, &reset_plla, 1)) return false;
+  const uint32_t started = millis();
+  do {
+    delay(1);
+    if (!si5351_read(chip, REG_STATUS, &status, 1)) return false;
+    if (!(status & (STATUS_SYS_INIT | STATUS_LOL_A))) return write_byte(chip, REG_OUTPUT_ENABLE, enable & ~1);
+  } while (millis() - started < 300);
+  return false;
+}'''
+clock_text = clock_text[:clock_start] + clock_function + clock_text[clock_end:]
+clock_driver.write_text(clock_text)
+
+clock_header = upstream / "src" / "drivers" / "si5351" / "si5351.h"
+header_text = clock_header.read_text()
+header_text = header_text.replace(
+    '// Drives CLK0 at hz (about 100-150 MHz) from PLLA with an integer MS0 = 6,\n// waiting up to 300 ms for PLLA to lock. CLK1/PLLB are left running.',
+    '// Drives CLK0 for the V5A converter: 59.3-69.3 MHz uses MS0 = 12;\n// 107.3-135.3 MHz uses MS0 = 6. PLLA is kept at 600-900 MHz; waits up to\n// 300 ms for lock. CLK1/PLLB are left running.'
+)
+clock_header.write_text(header_text)
+
+# Strengthen the native fake-clock test: PLLA and PLLB lock bits are independent,
+# and both supported divider ratios plus invalid requests are checked.
+clock_test = upstream / "test" / "native" / "si5351_test.c"
+clock_test_text = clock_test.read_text()
+clock_test_text = clock_test_text.replace(
+    'bool reset_pllb; bool locked;',
+    'bool reset_pllb; bool locked_a, locked_b;'
+)
+clock_test_text = clock_test_text.replace(
+    'data[i] = reg == 0 ? (chip->locked ? 0 : 0x40) : chip->registers[reg];',
+    'data[i] = reg == 0 ? (uint8_t)((chip->locked_a ? 0 : 0x20) | (chip->locked_b ? 0 : 0x40)) : chip->registers[reg];'
+)
+clock_test_text = clock_test_text.replace(
+    'fake.registers[3] = 0xff; fake.registers[15] = 0x0c; fake.registers[149] = 0x80; fake.locked = true;',
+    'fake.registers[3] = 0xff; fake.registers[15] = 0x0c; fake.registers[149] = 0x80; fake.locked_a = true; fake.locked_b = true;'
+)
+clock_test_text = clock_test_text.replace(
+    '  assert(!si5351_start_clk1_32768(&chip) && fake.registers[3] == 0xff);\n  puts("Si5351 32.768 kHz reference: PLLB, MS1, output enable and lock check passed");',
+    '''  fake.locked_a = true;
+  assert(!si5351_start_clk1_32768(&chip) && fake.registers[3] == 0xff);
+
+  // Low VHF LO uses PLLA 711.6 MHz and integer MS0 /12.
+  memset(&fake, 0, sizeof fake); fake.registers[3] = 0xff;
+  fake.locked_a = true; fake.locked_b = true;
+  assert(si5351_set_clk0(&chip, 59300000UL));
+  const uint8_t ms12[] = {0, 1, 0, 4, 0, 0, 0, 0};
+  const uint8_t pll_7116[] = {0x42, 0x40, 0, 0x0c, 0x03, 0xf1, 0x19, 0x40};
+  assert(!memcmp(fake.registers + 42, ms12, sizeof ms12));
+  assert(!memcmp(fake.registers + 26, pll_7116, sizeof pll_7116));
+  assert(fake.registers[16] == 0x4f && fake.registers[3] == 0xfe);
+
+  // Upper VHF and the original AIR LO both retain integer MS0 /6.
+  memset(&fake, 0, sizeof fake); fake.registers[3] = 0xff;
+  fake.locked_a = true; fake.locked_b = true;
+  assert(si5351_set_clk0(&chip, 135300000UL));
+  const uint8_t ms6[] = {0, 1, 0, 1, 0, 0, 0, 0};
+  const uint8_t pll_8118[] = {0x42, 0x40, 0, 0x0e, 0x3c, 0xf6, 0x58, 0x00};
+  assert(!memcmp(fake.registers + 42, ms6, sizeof ms6));
+  assert(!memcmp(fake.registers + 26, pll_8118, sizeof pll_8118));
+  memset(&fake, 0, sizeof fake); fake.registers[3] = 0xff;
+  fake.locked_a = true; fake.locked_b = true;
+  assert(si5351_set_clk0(&chip, 107300000UL));
+  assert(!memcmp(fake.registers + 42, ms6, sizeof ms6));
+
+  // Reject out-of-plan LO values before touching the I2C register file.
+  uint8_t before[256]; memcpy(before, fake.registers, sizeof before);
+  assert(!si5351_set_clk0(&chip, 59300000UL - 1));
+  assert(!si5351_set_clk0(&chip, 69300000UL + 1));
+  assert(!si5351_set_clk0(&chip, 107299999UL));
+  assert(!si5351_set_clk0(&chip, 135300001UL));
+  assert(!memcmp(before, fake.registers, sizeof before));
+
+  // A PLLA unlock must not enable CLK0.
+  memset(&fake, 0, sizeof fake); fake.registers[3] = 0xff;
+  fake.locked_b = true;
+  assert(!si5351_set_clk0(&chip, 59300000UL) && fake.registers[3] == 0xff);
+  puts("Si5351: 32.768 kHz reference, PLLA lock, VHF /12, AIR/VHF /6 and range guards passed");'''
+)
+if "const uint8_t ms12[]" not in clock_test_text or "locked_a" not in clock_test_text:
+    raise SystemExit("Si5351 native regression test patch did not apply")
+clock_test.write_text(clock_test_text)
+
+print("MLR VHF clock patch applied: tested Si5351 CLK0 /12 and /6 plans; original AIR divider remains /6.")
