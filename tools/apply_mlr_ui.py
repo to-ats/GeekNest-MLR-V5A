@@ -80,7 +80,7 @@ extern "C" void ui_draw_main_menu(ui_theme_id_t theme_id, uint8_t selected,
   static char previous_values[9][24]{};
   lgfx::LGFXBase& g = buffered ? static_cast<lgfx::LGFXBase&>(frame)
                               : static_cast<lgfx::LGFXBase&>(board_display_device());
-  const char* labels[] = {"Banda", "Modulazione", "Passo frequenza", "Larghezza filtro",
+  const char* labels[] = {"Banda", "Modulazione", "Passo frequenza", "Filtro HF / FM",
     "AGC / attenuazione", "Soft mute", "Banco HF", "Digitali / Wi-Fi", "Esci"};
   const bool full = !mlr_menu_cache_valid || previous_theme != theme_id;
   if (full) {
@@ -213,7 +213,26 @@ new_draw = """      if (digital_menu_open) {
           const si473x_mode_t current_mode = radio_model_mode(&model);
           const si473x_reception_t* current_reception = settings();
           snprintf(step_value, sizeof step_value, "%lu Hz", (unsigned long)radio_model_step(&model));
-          snprintf(bw_value, sizeof bw_value, "%lu Hz", (unsigned long)chip.bandwidth_hz);
+          const uint32_t bw_hz = chip.bandwidth_hz;
+          if (current_mode == SI473X_FM) {
+            if (!bw_hz) snprintf(bw_value, sizeof bw_value, "FM AUTO");
+            else snprintf(bw_value, sizeof bw_value, "FM %luk", (unsigned long)(bw_hz / 1000));
+          } else if (si473x_is_ssb(current_mode)) {
+            if (bw_hz <= 500) snprintf(bw_value, sizeof bw_value, "CW 500 Hz");
+            else if (bw_hz <= 1000) snprintf(bw_value, sizeof bw_value, "CW 1k");
+            else if (bw_hz <= 1200) snprintf(bw_value, sizeof bw_value, "DIGI 1.2k");
+            else if (bw_hz <= 2200) snprintf(bw_value, sizeof bw_value, "VOCE 2.2k");
+            else if (bw_hz <= 3000) snprintf(bw_value, sizeof bw_value, "LARGO 3k");
+            else snprintf(bw_value, sizeof bw_value, "LARGO 4k");
+          } else {
+            if (bw_hz <= 1000) snprintf(bw_value, sizeof bw_value, "DX 1k");
+            else if (bw_hz <= 1800) snprintf(bw_value, sizeof bw_value, "DX 1.8k");
+            else if (bw_hz <= 2000) snprintf(bw_value, sizeof bw_value, "DX 2k");
+            else if (bw_hz <= 2500) snprintf(bw_value, sizeof bw_value, "DX 2.5k");
+            else if (bw_hz <= 3000) snprintf(bw_value, sizeof bw_value, "VOCE 3k");
+            else if (bw_hz <= 4000) snprintf(bw_value, sizeof bw_value, "LARGO 4k");
+            else snprintf(bw_value, sizeof bw_value, "WIDE 6k");
+          }
           if (current_reception->gain < 0) snprintf(gain_value, sizeof gain_value, "AUTO");
           else snprintf(gain_value, sizeof gain_value, "ATT %d", current_reception->gain);
           snprintf(mute_value, sizeof mute_value, "%s", current_reception->soft_mute_db ? "ON" : "OFF");
