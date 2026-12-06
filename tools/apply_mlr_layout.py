@@ -55,7 +55,7 @@ old_find = """static const Draw& find(Surface surface, const char* operation, in
 new_find = """static const Draw& find(Surface surface, const char* operation, int x, int y) {
   for (const auto& draw : draws)
     if (draw.surface == surface && draw.operation == operation && draw.x == x && draw.y == y) return draw;
-  fprintf(stderr, "Missing draw: surface=%d operation=%s x=%d y=%d\\n", (int)surface, operation, x, y);
+  fprintf(stderr, "Missing draw: surface=%d operation=%s x=%d y=%d\n", (int)surface, operation, x, y);
   assert(false && "Missing draw operation");
   return draws.front();
 }"""
@@ -65,7 +65,7 @@ elif new_find not in t:
     raise SystemExit("Cannot instrument native UI test find() helper")
 # The old locked-VHF ruler label at (100,10) is intentionally absent in the
 # cleaner lower-bank layout; do not keep asserting that obsolete draw call.
-t = t.replace('      assert(find(main, "text", 100, 10).color == theme.active); // Locked VHF.\\n', '')
+t = t.replace('      assert(find(main, "text", 100, 10).color == theme.active); // Locked VHF.\n', '')
 replacements = {
   'find(main, "rect", 3, 2)': 'find(main, "rect", 3, 145)',
   'find(main, "text", 16, 10)': 'find(main, "text", 16, 153)',
