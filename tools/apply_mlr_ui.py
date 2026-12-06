@@ -249,26 +249,42 @@ meter_old = """  constexpr int signalLeft = 6, signalRight = rightControlX - 6, 
     g.setTextColor(readings[i].color, theme.background); g.setCursor(x, 95); g.print(readings[i].text);
     x += g.textWidth(readings[i].text);
   }"""
-meter_new = """  constexpr int signalLeft = 6, signalBarsWidth = 120;
-  const int sLevel = stable ? constrain((signal.rssi + 5) / 6, 0, 10) : 0;
-  const int longBars = sLevel * 3;
-  for (int i = 0; i < 30; ++i) {
-    const uint16_t segment = i < longBars ? (i >= 27 ? theme.active : theme.status_positive) : theme.border_subtle;
+meter_new = """  constexpr int signalLeft = 6, signalRight = rightControlX - 6, signalBarsWidth = 80;
+  const int bars = stable ? constrain((signal.rssi + 5) / 6, 0, 10) : 0;
+  for (int i = 0; i < 20; ++i) {
+    const uint16_t segment = i < bars * 2 ? (i >= 18 ? theme.active : theme.status_positive) : theme.border_subtle;
     g.fillRect(signalLeft + i * 4, 95, 3, 8, segment);
   }
   g.setTextColor(theme.text_muted, theme.background);
   g.setTextDatum(lgfx::textdatum_t::top_left); g.setCursor(signalLeft, 104); g.print("S1");
-  g.setCursor(signalLeft + 52, 104); g.print("S5");
-  g.setCursor(signalLeft + 108, 104); g.print("S9+");
+  g.setCursor(signalLeft + 34, 104); g.print("S5");
+  g.setCursor(signalLeft + 70, 104); g.print("S9+");
   char rssi[16], snr[16];
   if (stable) {
     snprintf(rssi, sizeof rssi, "%udBuV", signal.rssi); snprintf(snr, sizeof snr, "SNR%udB", signal.snr);
   } else {
     snprintf(rssi, sizeof rssi, "--dBuV"); snprintf(snr, sizeof snr, "SNR--dB");
   }
-  g.setTextColor(theme.text_secondary, theme.background);
-  g.setCursor(signalLeft + signalBarsWidth + 7, 95); g.print(rssi);
-  g.setCursor(signalLeft + signalBarsWidth + 65, 95); g.print(snr);"""
+  const char* status = failed ? "ERROR" : pending ? (view->seeking ? "SEEK" : "TUNING") :
+                       stable ? (signal.valid ? "VALID" : "INVALID") : "--";
+  const struct { const char* text; uint16_t color; } readings[] = {
+    {rssi, theme.text_secondary}, {snr, theme.text_secondary},
+    {status, failed ? theme.status_danger : stable && signal.valid ? theme.status_positive : theme.text_muted},
+    {!stable ? "AFC --" : signal.afc_rail ? "AFC!" : "AFC OK", stable && signal.afc_rail ? theme.status_danger : theme.text_secondary},
+    {"RDS", !rdsVisible || !view->rds_synchronized ? theme.text_muted :
+            view->rds_receiving ? theme.status_positive : theme.active},
+  };
+  const int readingCount = band->fm ? 5 : 4;
+  int textWidth = 0;
+  for (int i = 0; i < readingCount; ++i) textWidth += g.textWidth(readings[i].text);
+  const int freeSpace = signalRight - signalLeft - signalBarsWidth - textWidth;
+  const int gap = freeSpace / readingCount, remainder = freeSpace % readingCount;
+  int x = signalLeft + signalBarsWidth;
+  for (int i = 0; i < readingCount; ++i) {
+    x += gap + (i < remainder ? 1 : 0);
+    g.setTextColor(readings[i].color, theme.background); g.setCursor(x, 95); g.print(readings[i].text);
+    x += g.textWidth(readings[i].text);
+  }"""
 if meter_old in u:
     u = u.replace(meter_old, meter_new, 1)
 elif "const int longBars = sLevel * 3;" not in u:
