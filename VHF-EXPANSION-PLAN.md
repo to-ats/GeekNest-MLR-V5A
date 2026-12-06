@@ -64,3 +64,8 @@ Questi risultati restringono l'ordine di lavoro: prima prototipo software e veri
 I test nativi ora verificano i registri PLLA/MS0 per ÷12 e ÷6, il mantenimento della configurazione AIR, il rifiuto delle frequenze fuori intervallo e il mancato enable dell'uscita in caso di mancato lock PLLA.
 
 Questa è una verifica software del driver e dei registri attesi, non una misura dell'onda CLK0 reale. Il livello, la forma d'onda, le spurie e il funzionamento del SA602 vanno ancora misurati sulla scheda. La commutazione RF e le nuove bande UI restano intenzionalmente non attive.
+
+
+### Nota correttiva sul MultiSynth
+
+Il rapporto 12,0 non può essere programmato con il bit **MSx_INT** attivo: la modalità integer del Si5351 ammette soltanto i divisori 4, 6 e 8. Per la banda 70–80 MHz il driver usa quindi il rapporto 12,0 con **MSx_INT=0** (codifica fractional-mode, numeratore zero e denominatore 1). Il rapporto resta matematicamente esatto; il rapporto 6 della banda AIR e dei 144–146 MHz resta invece in modalità integer. Il test dei registri controlla anche questo bit di modalità. Riferimento tecnico: Silicon Labs AN619 / datasheet Si5351.
