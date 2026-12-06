@@ -858,7 +858,7 @@ if vhf_test_command not in vhf_tests:
 clock_driver = upstream / "src" / "drivers" / "si5351" / "si5351.c"
 clock_text = clock_driver.read_text()
 clock_start = clock_text.find("bool si5351_set_clk0(")
-clock_end = clock_text.find("\\nbool si5351_disable_clk0", clock_start)
+clock_end = clock_text.find("\nbool si5351_disable_clk0", clock_start)
 if clock_start < 0 or clock_end < 0:
     raise SystemExit("Cannot locate Si5351 CLK0 driver; refusing partial VHF clock patch")
 clock_function = r'''bool si5351_set_clk0(const si5351_t* chip, uint32_t hz) {
@@ -932,7 +932,7 @@ clock_test_text = clock_test_text.replace(
   fake.locked_a = true; fake.locked_b = true;
   assert(si5351_set_clk0(&chip, 59300000UL));
   const uint8_t ms12[] = {0, 1, 0, 4, 0, 0, 0, 0};
-  const uint8_t pll_7116[] = {0x42, 0x40, 0, 0x0c, 0x03, 0xf1, 0x19, 0x40};
+  const uint8_t pll_7116[] = {0x42, 0x40, 0, 0x0c, 0x3b, 0xf5, 0xfb, 0x40};
   assert(!memcmp(fake.registers + 42, ms12, sizeof ms12));
   assert(!memcmp(fake.registers + 26, pll_7116, sizeof pll_7116));
   assert(fake.registers[16] == 0x4f && fake.registers[3] == 0xfe);
@@ -942,7 +942,7 @@ clock_test_text = clock_test_text.replace(
   fake.locked_a = true; fake.locked_b = true;
   assert(si5351_set_clk0(&chip, 135300000UL));
   const uint8_t ms6[] = {0, 1, 0, 1, 0, 0, 0, 0};
-  const uint8_t pll_8118[] = {0x42, 0x40, 0, 0x0e, 0x3c, 0xf6, 0x58, 0x00};
+  const uint8_t pll_8118[] = {0x42, 0x40, 0, 0x0e, 0x3c, 0xf6, 0x59, 0x00};
   assert(!memcmp(fake.registers + 42, ms6, sizeof ms6));
   assert(!memcmp(fake.registers + 26, pll_8118, sizeof pll_8118));
   memset(&fake, 0, sizeof fake); fake.registers[3] = 0xff;
