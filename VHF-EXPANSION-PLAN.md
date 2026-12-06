@@ -69,3 +69,6 @@ Questa è una verifica software del driver e dei registri attesi, non una misura
 ### Nota correttiva sul MultiSynth
 
 Il rapporto 12,0 non può essere programmato con il bit **MSx_INT** attivo: la modalità integer del Si5351 ammette soltanto i divisori 4, 6 e 8. Per la banda 70–80 MHz il driver usa quindi il rapporto 12,0 con **MSx_INT=0** (codifica fractional-mode, numeratore zero e denominatore 1). Il rapporto resta matematicamente esatto; il rapporto 6 della banda AIR e dei 144–146 MHz resta invece in modalità integer. Il test dei registri controlla anche questo bit di modalità. Riferimento tecnico: Silicon Labs AN619 / datasheet Si5351.
+
+
+Il test VHF nativo verifica anche che il driver SI4732 riesca a codificare 10,7 MHz come frequenza AM/SSB (USB e LSB) nel suo intervallo di sintonia. Questo dimostra la compatibilità della parola di sintonia software con la IF scelta, non il corretto caricamento del patch SSB o la demodulazione RF sulla scheda.
