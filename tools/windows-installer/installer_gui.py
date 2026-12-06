@@ -584,6 +584,10 @@ class V5AInstaller:
                     self.status.set("Installazione terminata. Attendi il riavvio della radio.")
                     messagebox.showinfo("Scrittura terminata", value + "\n\nPROCEDURA CONCLUSA: ORA PUOI RILASCIARE L’ENCODER. Lascia riavviare la radio senza scollegare il cavo.")
                 elif kind == "backup_failed":
+                    self.progress.stop()
+                    self.progress.configure(mode="determinate")
+                    self.activity_started = None
+                    self.activity_label = ""
                     self.busy = False
                     self.check_button.configure(state="normal")
                     self.backup_button.configure(state="normal" if self.checked_port else "disabled")
@@ -592,6 +596,10 @@ class V5AInstaller:
                     self.progress_text.set("Backup non completato")
                     messagebox.showwarning("Backup non completato", value)
                 elif kind == "flash_failed":
+                    self.progress.stop()
+                    self.progress.configure(mode="determinate")
+                    self.activity_started = None
+                    self.activity_label = ""
                     self.busy = False
                     self.check_button.configure(state="disabled")
                     self.backup_button.configure(state="disabled")
