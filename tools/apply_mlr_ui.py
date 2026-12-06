@@ -350,6 +350,90 @@ if "if (showPs || showRt) {" in u or "signalBarsWidth = 60" in u:
 if "if (false)" not in u or "for (int i = 0; i < 30; ++i)" not in u or 'g.drawString("PS:", 8, 96);' not in u:
     raise SystemExit("Wide meter or FM RDS layout missing")
 
+
+# Update the renderer regression test for the new HF/FM split.
+test_path = upstream / "test" / "native" / "ui_theme_test.cpp"
+test_text = test_path.read_text()
+old_signal_helpers = """static const Draw* signalText(const char* text) {
+  for (const auto& draw : draws)
+    if (draw.surface == PANEL && draw.operation == "text" && draw.y == 95 && draw.text == text) return &draw;
+  return nullptr;
+}
+static void checkSignalRow(Surface surface, bool fm) {
+  const auto& sm = find(surface, "rect", 258, 70);
+  const auto& step = find(surface, "rect", 258, 91);
+  assert(step.width == sm.width && step.height == sm.height);
+  int previousRight = 35, count = 0;
+  for (const auto& draw : draws) {
+    if (draw.surface != surface || draw.operation != "text" || draw.y != 95) continue;
+    assert(draw.x > previousRight); // Readings must also be separated from the bars.
+    previousRight = draw.x + board_display_device().textWidth(draw.text.c_str());
+    assert(previousRight <= 252); // Clear the Step control and its six-pixel gap.
+    ++count;
+  }
+  assert(count == (fm ? 5 : 4) && previousRight == 252);
+}"""
+new_signal_helpers = """static const Draw* signalText(const char* text) {
+  for (const auto& draw : draws)
+    if (draw.surface == PANEL && draw.operation == "text" && draw.text == text) return &draw;
+  return nullptr;
+}
+static void checkSignalRow(Surface surface, bool fm) {
+  const auto& sm = find(surface, "rect", 258, 70);
+  const auto& step = find(surface, "rect", 258, 91);
+  assert(step.width == sm.width && step.height == sm.height);
+  int meter_segments = 0, readings = 0, previousRight = 0;
+  for (const auto& draw : draws) {
+    if (draw.surface != surface) continue;
+    if (draw.operation == "fill" && draw.y == 95 && draw.x >= 8 && draw.x < 248) ++meter_segments;
+    if (draw.operation == "text" && draw.y == 118) {
+      assert(draw.x > previousRight);
+      previousRight = draw.x + board_display_device().textWidth(draw.text.c_str());
+      ++readings;
+    }
+  }
+  if (fm) {
+    assert(meter_segments == 0 && readings == 0);
+    assert(find(surface, "text", 8, 96).text == "PS:");
+    assert(find(surface, "text", 8, 111).text == "RT:");
+  } else {
+    assert(meter_segments == 30);
+    assert(readings == 4 && previousRight <= 304);
+  }
+}"""
+if old_signal_helpers not in test_text:
+    raise SystemExit("Cannot locate original UI signal-row regression helpers")
+test_text = test_text.replace(old_signal_helpers, new_signal_helpers, 1)
+rds_start = test_text.find("  // RDS reflects live synchronization,")
+rds_end = test_text.find("  // Configuration, runtime emphasis and focus", rds_start)
+if rds_start < 0 or rds_end < 0:
+    raise SystemExit("Cannot locate original RDS UI regression block")
+new_rds_test = """  // FM keeps frequency visible and reserves the lower information area for RDS PS/RT.
+  for (int index = 0; index < UI_THEME_COUNT; ++index) {
+    view.theme = (ui_theme_id_t)index;
+    assert(radio_model_set_band(&model, 3));
+    view.failed = view.pending = false;
+    view.ps = "RADIO TEST";
+    view.message = "TESTO RDS IN SCORRIMENTO";
+    draws.clear(); ui_draw(&view);
+    assert(signalText("PS:") && signalText("RADIO TEST"));
+    assert(signalText("RT:") && signalText("TESTO RDS IN SCORRIMENTO"));
+    assert(!signalText("RDS") && !signalText("SNR--dB"));
+    checkSignalRow(PANEL, true);
+    view.pending = true;
+    draws.clear(); ui_draw(&view);
+    assert(signalText("PS:") && signalText("RT:"));
+    view.pending = false; view.failed = true;
+    draws.clear(); ui_draw(&view);
+    assert(signalText("PS:") && signalText("RT:"));
+    view.failed = false;
+  }
+  assert(radio_model_set_band(&model, 1));
+  view.ps = ""; view.message = "";
+"""
+test_text = test_text[:rds_start] + new_rds_test + test_text[rds_end:]
+test_path.write_text(test_text)
+
 # C is compiled as C11: never emit C++ auto deduction in receiver.c.
 r = r.replace("const auto* current_band = radio_model_band(&model);",
               "const radio_band_t* current_band = radio_model_band(&model);")
