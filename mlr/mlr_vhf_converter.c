@@ -25,6 +25,7 @@ bool mlr_vhf_make_plan(uint32_t rf_hz, mlr_vhf_plan_t* plan) {
   plan->image_hz = rf_hz - 2UL * MLR_VHF_IF_HZ;
   plan->pll_hz = (uint32_t)pll_hz;
   plan->multisynth_divider = divider;
+  plan->multisynth_integer_mode = divider == 6;
   plan->segment = segment;
   return true;
 }
