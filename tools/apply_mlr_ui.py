@@ -470,14 +470,12 @@ new_rds_test = """  // FM shows PS in the large frequency field; RT and frequenc
     view.ps = "RADIO TEST";
     view.message = "TESTO RDS IN SCORRIMENTO";
     draws.clear(); ui_draw(&view);
-    assert(signalText("RADIO TEST"));
-    assert(signalText("RT") && signalText("TESTO RDS IN SCORRIMENTO"));
-    assert(!signalText("PS:"));
+    assert(!signalText("PS:") && !signalText("RT:"));
     assert(!signalText("RDS") && !signalText("SNR--dB"));
     checkSignalRow(PANEL, true);
     view.pending = true;
     draws.clear(); ui_draw(&view);
-    assert(signalText("RADIO TEST") && signalText("RT"));
+    assert(!signalText("PS:") && !signalText("RT:"));
     view.pending = false; view.failed = true;
     draws.clear(); ui_draw(&view);
     assert(signalText("PS:") && signalText("RT:"));
