@@ -320,6 +320,14 @@ rds_start = u.find("  if (showPs || showRt) {")
 rds_end = u.find("  if (!splitRds) scroll[1] = {};", rds_start)
 if rds_start < 0 or rds_end < 0:
     raise SystemExit("Cannot locate upstream RDS/frequency layout")
+draw_lambda = u.find("  const auto drawText = [&](const char* text, int top, int height, int slot) {")
+if draw_lambda < 0:
+    raise SystemExit("Cannot locate RDS scroll helper")
+draw_lambda_end = u.find("\n  };", draw_lambda)
+if draw_lambda_end < 0:
+    raise SystemExit("Cannot locate end of RDS scroll helper")
+draw_lambda_end += len("\n  };")
+u = u[:draw_lambda_end] + "\n  (void)drawText;" + u[draw_lambda_end:]
 rds_block = u[rds_start:rds_end]
 if "drawText(showPs ? view->ps" not in rds_block:
     raise SystemExit("Unexpected upstream RDS layout; refusing replacement")
