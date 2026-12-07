@@ -160,9 +160,8 @@ extern "C" void ui_draw_main_menu(ui_theme_id_t theme_id, uint8_t selected,
     const uint16_t bg = focused ? theme.border_subtle : theme.background;
     const uint16_t fg = focused ? theme.control_focus : theme.text_primary;
     g.fillRect(7, y, 306, 13, bg);
-    mlr_draw_radio_menu_icon(g, i, 16, y + 6, focused ? theme.active : theme.accent);
     g.setTextColor(fg, bg);
-    g.setTextDatum(lgfx::textdatum_t::middle_left); g.drawString(labels[i], 29, y + 6);
+    g.setTextDatum(lgfx::textdatum_t::middle_left); g.drawString(labels[i], 14, y + 6);
     g.setTextDatum(lgfx::textdatum_t::top_right); g.drawString(value, 306, y + 2);
     snprintf(previous_values[i], sizeof previous_values[i], "%s", value);
   }
