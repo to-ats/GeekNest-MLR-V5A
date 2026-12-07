@@ -1,0 +1,69 @@
+#!/usr/bin/env python3
+"""Add serial diagnostics for GeekNest V5A AIR/FM/HF transitions.
+
+This is instrumentation only: it does not change RF switching, SI4732
+configuration, power-latch behavior, or tuning. The log markers distinguish
+an ESP32 boot/reset, an SI4732 mode-engine power cycle, and an AIR front-end
+route/LO transition.
+"""
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+UPSTREAM = ROOT / "upstream"
+
+
+def replace_once(path: Path, old: str, new: str, label: str) -> None:
+    source = path.read_text(encoding="utf-8")
+    count = source.count(old)
+    if count != 1:
+        raise SystemExit(f"{label}: expected exactly one insertion point, found {count}")
+    path.write_text(source.replace(old, new, 1), encoding="utf-8")
+
+
+def main() -> None:
+    board = UPSTREAM / "src/boards/v5a/board.c"
+    receiver = UPSTREAM / "src/app/receiver.c"
+    if not board.is_file() or not receiver.is_file():
+        raise SystemExit("Pinned TinyRadio V5A sources are missing")
+
+    replace_once(
+        board,
+        "void board_radio_reset(void) {\n  if (!reference_ready) board_radio_begin();",
+        "void board_radio_reset(void) {\n  Serial.printf(\"AIR-DIAG RADIO_RESET: XL9555 SI4732 reset pulse\\n\");\n  if (!reference_ready) board_radio_begin();",
+        "SI4732 reset marker",
+    )
+    replace_once(
+        board,
+        "  if (next != route) {\n    const bool air = next == ROUTE_AIR, lna = next != ROUTE_DIRECT;\n    route = ROUTE_UNKNOWN;",
+        "  if (next != route) {\n    const enum route previous = route;\n    const bool air = next == ROUTE_AIR, lna = next != ROUTE_DIRECT;\n    route = ROUTE_UNKNOWN;",
+        "RF route transition capture",
+    )
+    replace_once(
+        board,
+        "    if (air) delay(10); // Let the SA602 supply settle before locking the LO.\n    route = next;",
+        "    if (air) delay(10); // Let the SA602 supply settle before locking the LO.\n    route = next;\n    Serial.printf(\"AIR-DIAG RF_ROUTE: %d->%d rf=%luHz mixer=%d lna=%d\\n\", (int)previous, (int)next, (unsigned long)rf_hz, air, lna);",
+        "RF route marker",
+    )
+    replace_once(
+        board,
+        "  if (!si5351_set_clk0(&clock_generator, rf_hz - AIR_IF_HZ)) return false;\n  lo_hz = rf_hz - AIR_IF_HZ;",
+        "  if (!si5351_set_clk0(&clock_generator, rf_hz - AIR_IF_HZ)) { Serial.printf(\"AIR-DIAG LO_FAIL: rf=%luHz lo=%luHz\\n\", (unsigned long)rf_hz, (unsigned long)(rf_hz - AIR_IF_HZ)); return false; }\n  lo_hz = rf_hz - AIR_IF_HZ;\n  Serial.printf(\"AIR-DIAG LO_LOCK_REQUEST: rf=%luHz lo=%luHz if=%uHz\\n\", (unsigned long)rf_hz, (unsigned long)lo_hz, AIR_IF_HZ);",
+        "AIR LO marker",
+    )
+    replace_once(
+        board,
+        "  digitalWrite(PIN_POWER_HOLD, LOW);",
+        "  Serial.printf(\"AIR-DIAG BOARD_POWER_OFF: releasing GPIO4 latch\\n\");\n  digitalWrite(PIN_POWER_HOLD, LOW);",
+        "power-off marker",
+    )
+    replace_once(
+        receiver,
+        "  if (!failed && reconfigure && now - edited_at >= 180) {\n    board_audio_set_muted(true); audio_ready = false;\n    if (!si473x_configure(&chip, radio_model_mode(&model), volume)) fail();",
+        "  if (!failed && reconfigure && now - edited_at >= 180) {\n    board_audio_set_muted(true); audio_ready = false;\n    serial_printf(\"AIR-DIAG MODE_CONFIG: from=%s to=%s si4732_powered=%d\\n\", si473x_mode_name(chip.mode), si473x_mode_name(radio_model_mode(&model)), chip.powered);\n    if (!si473x_configure(&chip, radio_model_mode(&model), volume)) fail();\n    else serial_printf(\"AIR-DIAG MODE_CONFIG_DONE: mode=%s si4732_powered=%d\\n\", si473x_mode_name(chip.mode), chip.powered);",
+        "SI4732 mode transition markers",
+    )
+    print("V5A AIR diagnostics applied: reset, power latch, RF route, LO and SI4732 mode changes.")
+
+
+if __name__ == "__main__":
+    main()
