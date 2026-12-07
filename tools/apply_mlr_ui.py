@@ -421,7 +421,11 @@ if "segmentWidth = 25" in u or "filteredRssi" in u:
 # Update the renderer regression test for the new HF/FM split.
 test_path = upstream / "test" / "native" / "ui_theme_test.cpp"
 test_text = test_path.read_text()
-old_signal_helpers = """static const Draw* signalText(const char* text) {
+helper_start = test_text.find("static const Draw* signalText")
+helper_end = test_text.find("static double luminance", helper_start)
+if helper_start < 0 or helper_end < 0:
+    raise SystemExit("Cannot locate upstream UI signal regression helpers")
+new_signal_helpers = """static const Draw* signalText(const char* text) {
   for (const auto& draw : draws)
     if (draw.surface == PANEL && draw.operation == "text" && draw.text == text) return &draw;
   return nullptr;
@@ -444,10 +448,7 @@ static void checkSignalRow(Surface surface, bool fm) {
     assert(s1 && s5 && s9);
   }
 }"""
-new_signal_helpers = old_signal_helpers
-if old_signal_helpers not in test_text:
-    raise SystemExit("Cannot locate original UI signal-row regression helpers")
-test_text = test_text.replace(old_signal_helpers, new_signal_helpers, 1)
+test_text = test_text[:helper_start] + new_signal_helpers + "\\n" + test_text[helper_end:]
 rds_start = test_text.find("  // RDS reflects live synchronization,")
 rds_end = test_text.find("  // Configuration, runtime emphasis and focus", rds_start)
 if rds_start < 0 or rds_end < 0:
