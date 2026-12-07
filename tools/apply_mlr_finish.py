@@ -115,8 +115,8 @@ ui.write_text(source, encoding="utf-8")
 installer = ROOT / "tools/windows-installer/installer_gui.py"
 replace_once(
     installer,
-    '"Se non coincidono, si ferma senza scrivere. Bootloader e partizioni non vengono modificati.\\n\\n"\n            "Vuoi procedere?',
-    '"Se non coincidono, si ferma senza scrivere. Bootloader e partizioni non vengono modificati.\\n\\n"\n            "PROMEMORIA ENCODER: quando inizia il collegamento alla radio, tieni premuto l\\'encoder; rilascialo appena il programma conferma la connessione e avvia la scrittura. Non tenerlo premuto durante la verifica finale.\\n\\n"\n            "Vuoi procedere?',
+    '"Vuoi procedere? Premi NO per fermarti senza modificare la radio."',
+    '"PROMEMORIA ENCODER: durante il collegamento iniziale tienilo premuto; rilascialo appena il programma rileva l’ESP32 e avvia la scrittura. Durante la verifica finale lascialo rilasciato.\\n\\n"\n            "Vuoi procedere? Premi NO per fermarti senza modificare la radio."',
     "installer encoder confirmation",
 )
 replace_once(
