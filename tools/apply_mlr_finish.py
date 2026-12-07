@@ -28,6 +28,14 @@ replace_once(
 # The frequency display changes accent when the active control is the tuning
 # step, not only when the frequency itself has focus.
 ui = UP / "src/ui/ui.cpp"
+header = UP / "src/ui/ui.h"
+header_source = header.read_text(encoding="utf-8")
+header_anchor = "void ui_reset_main_menu(void);"
+if header_anchor not in header_source:
+    raise SystemExit("Main menu reset declaration missing from ui.h")
+if "void ui_reset_digital_menu(void);" not in header_source:
+    header_source = header_source.replace(header_anchor, header_anchor + "\\nvoid ui_reset_digital_menu(void);", 1)
+    header.write_text(header_source, encoding="utf-8")
 replace_once(
     ui,
     "view->field == UI_FIELD_FREQUENCY ? theme.control_focus : theme.accent",
@@ -57,39 +65,46 @@ if end < 0:
     raise SystemExit("Digital menu renderer braces are unbalanced")
 renderer = r'''
 static void mlr_draw_menu_icon(lgfx::LGFXBase& g, uint8_t icon, int x, int y, uint16_t color) {
-  // Small vector pictograms: no font-glyph dependency, readable at 320x240.
   switch (icon) {
-    case 0: // Wi-Fi
+    case 0:
       g.drawLine(x-7,y-2,x,y+5,color); g.drawLine(x,y+5,x+7,y-2,color);
       g.drawLine(x-4,y+1,x,y+5,color); g.drawLine(x,y+5,x+4,y+1,color);
       g.fillCircle(x,y+6,1,color); break;
-    case 1: // Clock / NTP
+    case 1:
       g.drawCircle(x,y,6,color); g.drawLine(x,y,x,y-4,color); g.drawLine(x,y,x+4,y+2,color); break;
-    case 2: // Settings
+    case 2:
       g.drawCircle(x,y,4,color); g.drawCircle(x,y,1,color);
       g.drawLine(x,y-7,x,y-5,color); g.drawLine(x,y+5,x,y+7,color);
       g.drawLine(x-7,y,x-5,y,color); g.drawLine(x+5,y,x+7,y,color);
       g.drawLine(x-5,y-5,x-4,y-4,color); g.drawLine(x+4,y+4,x+5,y+5,color);
       g.drawLine(x+4,y-4,x+5,y-5,color); g.drawLine(x-5,y+5,x-4,y+4,color); break;
-    case 3: // RTTY
+    case 3:
       g.drawFastHLine(x-7,y-4,14,color); g.drawFastHLine(x-7,y+4,14,color);
       g.fillRect(x-5,y-2,3,3,color); g.fillRect(x+2,y-2,3,3,color); break;
-    case 4: // CW
+    case 4:
       g.fillCircle(x-5,y,2,color); g.fillRect(x-1,y-2,7,4,color); g.fillCircle(x+8,y,2,color); break;
-    case 5: // PSK waveform
+    case 5:
       g.drawLine(x-8,y,x-5,y-4,color); g.drawLine(x-5,y-4,x-2,y+4,color);
       g.drawLine(x-2,y+4,x+1,y-4,color); g.drawLine(x+1,y-4,x+4,y+4,color);
       g.drawLine(x+4,y+4,x+8,y,color); break;
-    case 6: // FT8 signal bars
+    case 6:
       g.fillRect(x-7,y+1,3,5,color); g.fillRect(x-2,y-3,3,9,color);
       g.fillRect(x+3,y-6,3,12,color); break;
-    case 7: // NAVTEX beacon
+    case 7:
       g.drawFastHLine(x-7,y+5,14,color); g.drawLine(x,y-7,x-4,y+5,color);
       g.drawLine(x,y-7,x+4,y+5,color); g.drawLine(x-5,y-3,x+5,y-3,color); break;
-    default: // Exit
+    default:
       g.drawFastHLine(x-7,y,12,color); g.drawLine(x+1,y-5,x+6,y,color);
       g.drawLine(x+6,y,x+1,y+5,color); break;
   }
+}
+static bool mlr_digital_menu_cache_valid = false;
+static ui_theme_id_t mlr_digital_previous_theme = UI_THEME_COUNT;
+static int mlr_digital_previous_selected = -1;
+static char mlr_digital_previous_values[9][48]{};
+extern "C" void ui_reset_digital_menu(void) {
+  mlr_digital_menu_cache_valid = false;
+  mlr_digital_previous_selected = -1;
 }
 extern "C" void ui_draw_digital_menu(ui_theme_id_t theme_id, uint8_t selected,
                                       bool wifi_enabled, bool wifi_connected,
@@ -97,20 +112,41 @@ extern "C" void ui_draw_digital_menu(ui_theme_id_t theme_id, uint8_t selected,
   const auto& theme = *ui_theme_get(theme_id);
   lgfx::LGFXBase& g = buffered ? static_cast<lgfx::LGFXBase&>(frame)
                               : static_cast<lgfx::LGFXBase&>(board_display_device());
-  g.fillScreen(theme.background);
-  g.setFont(&fonts::Font0); g.setTextSize(1);
-  g.setTextDatum(lgfx::textdatum_t::top_left);
-  g.setTextColor(theme.accent, theme.background);
-  g.drawString("STRUMENTI DIGITALI", 14, 9);
-  g.drawFastHLine(12, 27, 296, theme.border_subtle);
   const char* labels[] = {
     "Wi-Fi", "Sincronizzazione NTP", "Configura rete / ora",
     "RTTY 45.45 baud", "CW", "PSK31", "FT8 / FT4", "NAVTEX", "Esci"
   };
-  char value[48];
+  char values[9][48];
+  snprintf(values[0], sizeof values[0], "%s  %s", wifi_enabled ? "ON" : "OFF",
+           wifi_connected ? "CONNESSO" : wifi_enabled ? "IN ATTESA" : "SPENTO");
+  snprintf(values[1], sizeof values[1], "%s", ntp_enabled ? "AUTO" : "OFF");
+  snprintf(values[2], sizeof values[2], "SERIALE");
+  snprintf(values[3], sizeof values[3], "%s", rtty_enabled ? "ON" : "OFF");
+  snprintf(values[4], sizeof values[4], "%s", cw_enabled ? "ON" : "OFF");
+  snprintf(values[5], sizeof values[5], "IN SVILUPPO");
+  snprintf(values[6], sizeof values[6], "IN SVILUPPO");
+  snprintf(values[7], sizeof values[7], "IN SVILUPPO");
+  values[8][0] = 0;
+
+  const bool full = !mlr_digital_menu_cache_valid || mlr_digital_previous_theme != theme_id;
+  if (full) {
+    g.fillScreen(theme.background);
+    g.setFont(&fonts::Font0); g.setTextSize(1);
+    g.setTextDatum(lgfx::textdatum_t::top_left);
+    g.setTextColor(theme.accent, theme.background);
+    g.drawString("STRUMENTI DIGITALI", 14, 9);
+    g.drawFastHLine(12, 27, 296, theme.border_subtle);
+    g.drawFastHLine(12, 207, 296, theme.border_subtle);
+    g.setTextColor(theme.text_secondary, theme.background);
+    g.drawString("Ruota: seleziona   Premi: conferma   Tieni: esci", 14, 218);
+  }
   for (uint8_t i = 0; i < 9; ++i) {
-    const int y = 33 + i * 19;
     const bool focused = i == selected;
+    const bool changed = full || mlr_digital_previous_selected == i ||
+                         mlr_digital_previous_selected == selected ||
+                         strcmp(mlr_digital_previous_values[i], values[i]) != 0;
+    if (!changed) continue;
+    const int y = 33 + i * 19;
     const uint16_t bg = focused ? theme.border_subtle : theme.background;
     const uint16_t fg = focused ? theme.control_focus : theme.text_primary;
     g.fillRect(10, y - 2, 300, 18, bg);
@@ -119,24 +155,14 @@ extern "C" void ui_draw_digital_menu(ui_theme_id_t theme_id, uint8_t selected,
     g.setTextDatum(lgfx::textdatum_t::middle_left);
     g.setTextColor(fg, bg);
     g.drawString(labels[i], 45, y + 6);
-    switch (i) {
-      case 0: snprintf(value, sizeof value, "%s  %s", wifi_enabled ? "ON" : "OFF",
-                       wifi_connected ? "CONNESSO" : wifi_enabled ? "IN ATTESA" : "SPENTO"); break;
-      case 1: snprintf(value, sizeof value, "%s", ntp_enabled ? "AUTO" : "OFF"); break;
-      case 2: snprintf(value, sizeof value, "SERIALE"); break;
-      case 3: snprintf(value, sizeof value, "%s", rtty_enabled ? "ON" : "OFF"); break;
-      case 4: snprintf(value, sizeof value, "%s", cw_enabled ? "ON" : "OFF"); break;
-      case 5: case 6: case 7: snprintf(value, sizeof value, "IN SVILUPPO"); break;
-      default: value[0] = 0; break;
-    }
     g.setTextDatum(lgfx::textdatum_t::middle_right);
     g.setTextColor((i >= 5 && i <= 7) ? theme.text_muted : fg, bg);
-    g.drawString(value, 303, y + 6);
+    g.drawString(values[i], 303, y + 6);
+    snprintf(mlr_digital_previous_values[i], sizeof mlr_digital_previous_values[i], "%s", values[i]);
   }
-  g.drawFastHLine(12, 207, 296, theme.border_subtle);
-  g.setTextDatum(lgfx::textdatum_t::top_left);
-  g.setTextColor(theme.text_secondary, theme.background);
-  g.drawString("Ruota: seleziona   Premi: conferma   Tieni: esci", 14, 218);
+  mlr_digital_previous_selected = selected;
+  mlr_digital_previous_theme = theme_id;
+  mlr_digital_menu_cache_valid = true;
   if (buffered) frame.pushSprite(0, 0);
 }
 '''
