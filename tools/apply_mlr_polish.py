@@ -9,56 +9,13 @@ ui_cpp = upstream / "src" / "ui" / "ui.cpp"
 model = upstream / "src" / "radio" / "model.c"
 
 r = receiver.read_text()
-old_press = """static void short_press(void) {
-  if (digital_menu_open) {
-    if (digital_menu_page) digital_menu_activate();
-    else mlr_menu_activate();
-    return;
-  }
-  if (failed) retry();
-  else if (seek_mode || chip.seeking || pending_seek) stop_seek(true);
-  else { field = (ui_field_t)((field + 1) % UI_FIELD_COUNT); dirty = true; }
-}"""
-new_press = """static void short_press(void) {
-  if (digital_menu_open) {
-    if (digital_menu_page) digital_menu_activate();
-    else mlr_menu_activate();
-    return;
-  }
-  if (failed) retry();
-  else if (seek_mode || chip.seeking || pending_seek) stop_seek(true);
-  else if (field == UI_FIELD_FREQUENCY) {
-    // During normal tuning a short click cycles the stored per-band step.
-    radio_model_turn_step(&model, 1);
-    dirty = true;
-  } else { field = (ui_field_t)((field + 1) % UI_FIELD_COUNT); dirty = true; }
-}"""
-if old_press in r:
-    r = r.replace(old_press, new_press, 1)
-elif new_press not in r:
-    raise SystemExit("Cannot find expected short_press() from the current MLR menu patch")
-receiver.write_text(r)
+# Encoder short-click behavior is owned by apply_mlr_ui.py: outside menus it
+# advances the tuning step; inside menus it activates the selected item.
+if "radio_model_turn_step(&model, 1);" not in r or "static void short_press(void)" not in r:
+    raise SystemExit("Encoder step-selection patch is missing")
 
-m = model.read_text()
-m = m.replace(
-    "static const uint32_t sw_am_steps[] = {1000, 5000, 9000, 10000, 100000};",
-    "static const uint32_t sw_am_steps[] = {1000, 5000, 9000, 10000, 100000, 1000000};"
-)
-m = m.replace(
-    "static const uint32_t sw_ssb_steps[] = {10, 50, 100, 500, 1000, 10000, 100000};",
-    "static const uint32_t sw_ssb_steps[] = {10, 50, 100, 500, 1000, 10000, 100000, 1000000};"
-)
-m = m.replace("if (band == 2 && si473x_is_ssb(mode)) return index >= 0 && index < 7 ? sw_ssb_steps[index] : 0;",
-              "if (band == 2 && si473x_is_ssb(mode)) return index >= 0 && index < 8 ? sw_ssb_steps[index] : 0;")
-m = m.replace("if (band == 2) return index >= 0 && index < 5 ? sw_am_steps[index] : 0;",
-              "if (band == 2) return index >= 0 && index < 6 ? sw_am_steps[index] : 0;")
-m = m.replace("if (band == 2 && si473x_is_ssb(mode)) return 7;",
-              "if (band == 2 && si473x_is_ssb(mode)) return 8;")
-m = m.replace("if (band == 2) return 5;",
-              "if (band == 2) return 6;")
-if "1000000" not in m or "return index >= 0 && index < 8 ? sw_ssb_steps[index]" not in m:
-    raise SystemExit("Could not extend SW step options to 1 MHz")
-model.write_text(m)
+# HF step tables (including 500 kHz and 1 MHz) are owned by apply_mlr_ui.py.
+# Do not rewrite them here: a second, narrower replacement would undo that work.
 
 u = ui_cpp.read_text()
 old_scale = "const float scale = float(textHeight - 4) / metrics.height;"
