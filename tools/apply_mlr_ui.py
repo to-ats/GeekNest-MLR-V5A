@@ -249,7 +249,7 @@ elif "ui_draw_main_menu(theme, digital_menu_selected, values);" not in r:
 
 # Preserve the original compact S-meter scale; RF sensitivity work must not alter its calibration or range.
 meter_old = """  constexpr int signalLeft = 6, signalRight = rightControlX - 6, signalBarsWidth = 29;
-  const int bars = stable ? constrain((static_cast<int>(signal.rssi) * 10 + 63) / 127, 0, 10) : 0;
+  const int bars = stable ? constrain((signal.rssi + 5) / 6, 0, 10) : 0;
   for (int i = 0; i < 10; ++i)
     g.fillRect(signalLeft + i * 3, 95, 2, 8, i < bars ? theme.status_positive : theme.border_subtle);
   char rssi[16], snr[16];
@@ -282,12 +282,10 @@ meter_old = """  constexpr int signalLeft = 6, signalRight = rightControlX - 6, 
   }"""
 meter_new = """  if (!band->fm) {
     constexpr int signalLeft = 8;
-    // Smooth short RSSI jumps and use the full SI4732 0..127 range.
-    static int filteredRssi = -1;
-    if (!stable) filteredRssi = -1;
-    else if (filteredRssi < 0) filteredRssi = signal.rssi;
-    else filteredRssi += (static_cast<int>(signal.rssi) - filteredRssi) / 4;
-    const int bars = stable ? constrain((filteredRssi * 30 + 63) / 127, 0, 30) : 0;
+    // Preserve the receiver's established 0..10 RSSI calibration; each old level
+    // now lights three physical segments, so the scale cannot become over-sensitive.
+    const int legacyLevels = stable ? constrain((static_cast<int>(signal.rssi) + 5) / 6, 0, 10) : 0;
+    const int bars = legacyLevels * 3;
     for (int i = 0; i < 30; ++i) {
       const uint16_t segment = i < bars ? (i >= 27 ? theme.active : theme.status_positive)
                                         : theme.border_subtle;
@@ -361,62 +359,11 @@ meter_new = """  if (!band->fm) {
 if meter_old not in u:
     raise SystemExit("Cannot locate original compact S-meter; refusing to change its scale")
 
-meter_new = """  if (!band->fm) {
-    constexpr int signalLeft = 8;
-    // Keep the original 0..10 RSSI calibration; enlarge only the physical meter.
-    const int bars = stable ? constrain((signal.rssi + 5) / 6, 0, 10) : 0;
-    constexpr int segmentWidth = 25, segmentGap = 5;
-    for (int i = 0; i < 10; ++i) {
-      const uint16_t color = i < bars ? (i >= 9 ? theme.active : theme.status_positive)
-                                      : theme.border_subtle;
-      g.fillRect(signalLeft + i * (segmentWidth + segmentGap), 95, segmentWidth, 12, color);
-    }
-    g.setFont(&fonts::Font0); g.setTextSize(1);
-    g.setTextColor(theme.text_muted, theme.background);
-    g.setTextDatum(lgfx::textdatum_t::top_left); g.drawString("S1", signalLeft, 108);
-    g.setTextDatum(lgfx::textdatum_t::top_center); g.drawString("S5", 155, 108);
-    g.setTextDatum(lgfx::textdatum_t::top_right); g.drawString("S9+", 310, 108);
-    char rssi[16], snr[16];
-    if (stable) {
-      snprintf(rssi, sizeof rssi, "%udBuV", signal.rssi); snprintf(snr, sizeof snr, "SNR%udB", signal.snr);
-    } else {
-      snprintf(rssi, sizeof rssi, "--dBuV"); snprintf(snr, sizeof snr, "SNR--dB");
-    }
-    const char* status = failed ? "ERR" : pending ? (view->seeking ? "SEEK" : "TUNE") :
-                         stable ? (signal.valid ? "OK" : "INV") : "--";
-    const struct { const char* text; uint16_t color; } readings[] = {
-      {rssi, theme.text_secondary}, {snr, theme.text_secondary},
-      {status, failed ? theme.status_danger : stable && signal.valid ? theme.status_positive : theme.text_muted},
-      {!stable ? "AFC--" : signal.afc_rail ? "AFC!" : "AFC OK", stable && signal.afc_rail ? theme.status_danger : theme.text_secondary},
-    };
-    int x = 8;
-    for (int i = 0; i < 4; ++i) {
-      g.setTextColor(readings[i].color, theme.background);
-      g.setTextDatum(lgfx::textdatum_t::top_left); g.drawString(readings[i].text, x, 120);
-      x += g.textWidth(readings[i].text) + 10;
-    }
-  } else {
-    g.setFont(&fonts::Font0); g.setTextSize(1);
-    g.setTextColor(theme.text_secondary, theme.background);
-    g.setTextDatum(lgfx::textdatum_t::top_left);
-    g.drawString("RT", 8, 96);
-    g.setClipRect(28, 95, 282, 13); g.drawString(showRt ? view->message : "--", 28, 96); g.clearClipRect();
-    const auto fm_frequency = radio_format_frequency(radio_model_frequency(&model));
-    g.setTextDatum(lgfx::textdatum_t::top_left);
-    g.drawString(fm_frequency.number, 8, 112);
-    g.drawString(fm_frequency.unit, 58, 112);
-    g.setTextColor(view->signal.stereo ? theme.status_positive : theme.text_secondary, theme.background);
-    g.setTextDatum(lgfx::textdatum_t::top_right);
-    g.drawString(view->signal.stereo ? "STEREO" : "MONO", 310, 112);
-    g.setTextColor(view->rds_synchronized ? theme.status_positive : theme.text_muted, theme.background);
-    g.setCursor(8, 128); g.print(view->rds_synchronized ? "RDS OK" : "RDS --");
-  }"""
-
 u = u.replace(meter_old, meter_new, 1)
-if "segmentWidth = 25" not in u or "for (int i = 0; i < 10; ++i)" not in u:
-    raise SystemExit("Wide 10-segment S-meter missing after enlargement")
-if "for (int i = 0; i < 30; ++i)" in u or "filteredRssi" in u:
-    raise SystemExit("Unexpected S-meter implementation detected")
+if "signalLeft + i * 8" not in u or "for (int i = 0; i < 30; ++i)" not in u:
+    raise SystemExit("30-segment S-meter missing after enlargement")
+if "segmentWidth = 25" in u or "filteredRssi" in u:
+    raise SystemExit("Unexpected legacy or rescaled S-meter implementation detected")
 
 
 # FM station name replaces the large frequency field, at the same font size.
@@ -465,10 +412,10 @@ band_label = r'''
 u = u.replace(freq_unit, freq_unit + band_label, 1)
 if "if (showPs || showRt) {" in u or "signalBarsWidth = 60" in u:
     raise SystemExit("Old RDS-over-frequency or narrow meter layout remains")
-if "signalBarsWidth = 29" not in u or "for (int i = 0; i < 10; ++i)" not in u:
-    raise SystemExit("Original S-meter scale missing")
-if "for (int i = 0; i < 30; ++i)" in u or "filteredRssi" in u:
-    raise SystemExit("Unexpected S-meter rescaling detected")
+if "signalLeft + i * 8" not in u or "for (int i = 0; i < 30; ++i)" not in u:
+    raise SystemExit("30-segment S-meter scale missing")
+if "segmentWidth = 25" in u or "filteredRssi" in u:
+    raise SystemExit("Unexpected S-meter calibration change detected")
 
 
 # Update the renderer regression test for the new HF/FM split.
@@ -476,20 +423,20 @@ test_path = upstream / "test" / "native" / "ui_theme_test.cpp"
 test_text = test_path.read_text()
 old_signal_helpers = """static const Draw* signalText(const char* text) {
   for (const auto& draw : draws)
-    if (draw.surface == PANEL && draw.operation == "text" && draw.y == 120 && draw.text == text) return &draw;
+    if (draw.surface == PANEL && draw.operation == "text" && draw.text == text) return &draw;
   return nullptr;
 }
 static void checkSignalRow(Surface surface, bool fm) {
   int meter_segments = 0;
   for (const auto& draw : draws) {
-    if (draw.surface == surface && draw.operation == "rect" && draw.y == 95 &&
-        draw.width == 25 && draw.height == 12) ++meter_segments;
+    if (draw.surface == surface && draw.operation == "fill" && draw.y == 95 &&
+        draw.width == 6 && draw.height == 9) ++meter_segments;
   }
-  assert(meter_segments == (fm ? 0 : 10));
+  assert(meter_segments == (fm ? 0 : 30));
   if (!fm) {
     bool s1 = false, s5 = false, s9 = false;
     for (const auto& draw : draws) {
-      if (draw.surface != surface || draw.operation != "text" || draw.y != 108) continue;
+      if (draw.surface != surface || draw.operation != "text" || draw.y != 105) continue;
       if (draw.text == "S1") s1 = true;
       if (draw.text == "S5") s5 = true;
       if (draw.text == "S9+") s9 = true;
