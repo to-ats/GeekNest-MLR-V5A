@@ -39,18 +39,12 @@ if "void ui_reset_digital_menu(void);" not in header_source:
 replace_once(
     ui,
     "view->field == UI_FIELD_FREQUENCY ? theme.control_focus : theme.accent",
-    "(view->field == UI_FIELD_FREQUENCY || view->field == UI_FIELD_STEP) ? theme.control_focus : theme.accent",
+    "view->field == UI_FIELD_FREQUENCY ? theme.control_focus : theme.text_primary",
     "step highlight color",
 )
 
 # Highlight the exact decimal digit selected by the tuning step in the main frequency.
 # The step's decade determines the digit position: 1 kHz -> kHz units, 10 kHz -> tens of kHz, etc.
-replace_once(
-    ui,
-    "view->field == UI_FIELD_FREQUENCY ? theme.control_focus : theme.text_primary",
-    "view->field == UI_FIELD_FREQUENCY ? theme.control_focus : theme.text_primary",
-    "preserve frequency base color",
-)
 source = ui.read_text(encoding="utf-8")
 if '#include <string.h>' not in source:
     source = source.replace('#include <stdlib.h>\\n', '#include <stdlib.h>\\n#include <string.h>\\n', 1)
