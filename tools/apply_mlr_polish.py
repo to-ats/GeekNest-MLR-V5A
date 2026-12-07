@@ -62,14 +62,13 @@ new_begin = """bool ui_begin(ui_theme_id_t theme_id) {
   g.setTextSize(3);
   g.setTextDatum(lgfx::textdatum_t::middle_center);
   g.setTextColor(theme.accent, theme.background);
-  g.drawString("GEEKNEST", 160, 112);
+  g.drawString("TO-ATS", 160, 112);
   g.setTextSize(1);
   g.setTextColor(theme.text_secondary, theme.background);
-  g.drawString("V5A  /  MLR", 160, 145);
+  g.drawString("mi-mino", 160, 145);
   g.setTextColor(theme.text_muted, theme.background);
-  g.drawString("AVVIO IN CORSO", 160, 160);
+  g.drawString("vers. 1.0.0", 160, 160);
   if (buffered) frame.pushSprite(0, 0);
-  delay(10000); // Keep the GeekNest V5A startup screen visible for at least ten seconds.
   return buffered;
 }"""
 if old_begin in u:
