@@ -1,12 +1,13 @@
 #pragma once
 #include <stdint.h>
 
-/* V5A RF path selection. The model's SW lower edge is 1.711 MHz, so the
- * LNA route must be selected from that same boundary. MW/LW remain direct;
- * AIR is a separate mixer path. */
+/* External-antenna policy for V5A:
+ * - LW, MW, SW, HF and FM use the external LNA antenna path.
+ * - AIR uses the dedicated SA602 mixer path and its antenna/LNA route.
+ * The internal ferrite/direct path is intentionally not selected.
+ * The board layer controls RF switch selection and LNA/mixer power together. */
 enum route { ROUTE_UNKNOWN, ROUTE_DIRECT, ROUTE_LNA, ROUTE_AIR };
 
 static inline enum route route_for(uint32_t rf_hz) {
-  return rf_hz >= 110000000UL ? ROUTE_AIR :
-         rf_hz >= 1711000UL ? ROUTE_LNA : ROUTE_DIRECT;
+  return rf_hz >= 110000000UL ? ROUTE_AIR : ROUTE_LNA;
 }
