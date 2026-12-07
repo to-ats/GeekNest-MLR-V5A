@@ -418,6 +418,16 @@ if "segmentWidth = 25" in u or "filteredRssi" in u:
     raise SystemExit("Unexpected S-meter calibration change detected")
 
 
+# Preserve fillRect geometry in the native renderer stub so the 30-segment
+# meter regression can verify actual segment dimensions.
+stub_path = upstream / "test" / "native" / "ui_stubs" / "boards" / "display.hpp"
+stub_text = stub_path.read_text()
+old_fill = '  void fillRect(int x, int y, int, int, uint16_t c) { record("fill", x, y, c); }'
+new_fill = '  void fillRect(int x, int y, int width, int height, uint16_t c) { record("fill", x, y, c, "", width, height); }'
+if old_fill not in stub_text:
+    raise SystemExit("Cannot locate native fillRect recorder")
+stub_path.write_text(stub_text.replace(old_fill, new_fill, 1))
+
 # Update the renderer regression test for the new HF/FM split.
 test_path = upstream / "test" / "native" / "ui_theme_test.cpp"
 test_text = test_path.read_text()
