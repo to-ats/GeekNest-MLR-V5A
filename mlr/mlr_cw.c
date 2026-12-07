@@ -93,6 +93,7 @@ size_t mlr_cw_process(mlr_cw_t* d, const uint16_t* samples, size_t count,
         }
         d->mark_active = 0;
         d->mark_frames = 0;
+        d->gap_frames = 1; /* Count the first silent frame at the transition. */
       } else if (d->gap_frames < 1000) {
         ++d->gap_frames;
         if (d->gap_frames == (uint16_t)(d->dit_frames * 3u))
