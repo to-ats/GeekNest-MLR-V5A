@@ -34,7 +34,7 @@ header_anchor = "void ui_reset_main_menu(void);"
 if header_anchor not in header_source:
     raise SystemExit("Main menu reset declaration missing from ui.h")
 if "void ui_reset_digital_menu(void);" not in header_source:
-    header_source = header_source.replace(header_anchor, header_anchor + "\nvoid ui_reset_digital_menu(void);", 1)
+    header_source = header_source.replace(header_anchor, header_anchor + chr(10) + "void ui_reset_digital_menu(void);", 1)
     header.write_text(header_source, encoding="utf-8")
 replace_once(
     ui,
