@@ -293,7 +293,7 @@ meter_new = """  if (!band->fm) {
     g.setTextColor(theme.text_muted, theme.background);
     g.setTextDatum(lgfx::textdatum_t::top_left); g.drawString("0", signalLeft, 105);
     g.setTextDatum(lgfx::textdatum_t::top_center); g.drawString("64", signalLeft + 119, 105);
-    g.drawString("127 dBµV", signalLeft + 231, 105);
+    g.drawString("127", signalLeft + 231, 105);
     char rssi[16], snr[16];
     if (stable) {
       snprintf(rssi, sizeof rssi, "%udBuV", signal.rssi); snprintf(snr, sizeof snr, "SNR%udB", signal.snr);
@@ -452,7 +452,7 @@ static void checkSignalRow(Surface surface, bool fm) {
       if (draw.surface != surface || draw.operation != "text" || draw.y != 105) continue;
       if (draw.text == "0") low = true;
       if (draw.text == "64") mid = true;
-      if (draw.text == "127 dBµV") high = true;
+      if (draw.text == "127") high = true;
     }
     assert(low && mid && high);
   }
