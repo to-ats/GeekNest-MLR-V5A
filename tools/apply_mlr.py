@@ -1077,7 +1077,7 @@ clock_header = upstream / "src" / "drivers" / "si5351" / "si5351.h"
 header_text = clock_header.read_text()
 header_text = header_text.replace(
     '// Drives CLK0 at hz (about 100-150 MHz) from PLLA with an integer MS0 = 6,\n// waiting up to 300 ms for PLLA to lock. CLK1/PLLB are left running.',
-    '// Drives CLK0 for the V5A converter: 59.3-69.3 MHz uses MS0 = 12.0 in fractional mode;\n// 107.3-135.3 MHz uses MS0 = 6. PLLA is kept at 600-900 MHz; waits up to\n// 300 ms for lock. CLK1/PLLB are left running.'
+    '// Drives CLK0 for the V5A converter: 59.3-69.3 MHz uses MS0 = 12.0 in fractional mode;\n// 107.3-147.7 MHz supports AIR low/high-side LO and 144-146 MHz. PLLA is kept at 600-900 MHz; waits up to\n// 300 ms for lock. CLK1/PLLB are left running.'
 )
 clock_header.write_text(header_text)
 
@@ -1130,7 +1130,7 @@ clock_test_text = clock_test_text.replace(
   assert(!si5351_set_clk0(&chip, 59300000UL - 1));
   assert(!si5351_set_clk0(&chip, 69300000UL + 1));
   assert(!si5351_set_clk0(&chip, 107299999UL));
-  assert(!si5351_set_clk0(&chip, 135300001UL));
+  assert(!si5351_set_clk0(&chip, 147700001UL));
   assert(!memcmp(before, fake.registers, sizeof before));
 
   // A PLLA unlock must not enable CLK0.
