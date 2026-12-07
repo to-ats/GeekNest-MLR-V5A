@@ -464,6 +464,24 @@ receiver_text = receiver_text.replace(
     '    rtty_stream_active = true;\n  }\n  if (rtty_enabled && rtty_stream_active && audio_ready && !reconfigure && !chip.tuning && !chip.seeking) {',
     '    rtty_stream_active = rtty_enabled; cw_stream_active = cw_enabled;\n  }\n  if ((rtty_enabled || cw_enabled) && (rtty_stream_active || cw_stream_active) && audio_ready && !reconfigure && !chip.tuning && !chip.seeking) {', 1)
 receiver_text = receiver_text.replace(
+    '      const size_t decoded_count = mlr_rtty_process(&rtty_decoder, audio_samples, audio_count, decoded, sizeof decoded);',
+    '      const size_t decoded_count = rtty_enabled ? mlr_rtty_process(&rtty_decoder, audio_samples, audio_count, decoded, sizeof decoded) : mlr_cw_process(&cw_decoder, audio_samples, audio_count, decoded, sizeof decoded);', 1)
+receiver_text = receiver_text.replace(
+    '        append_rtty_text(decoded, decoded_count);',
+    '        if (rtty_enabled) append_rtty_text(decoded, decoded_count); else append_cw_text(decoded, decoded_count);', 1)
+receiver_text = receiver_text.replace(
+    'if (rtty_enabled && (reconfigure || chip.tuning || chip.seeking || !audio_ready))',
+    'if ((rtty_enabled || cw_enabled) && (reconfigure || chip.tuning || chip.seeking || !audio_ready))', 1)
+receiver_text = receiver_text.replace(
+    '  } else if (rtty_enabled && audio_ready && !rtty_stream_active) {',
+    '    cw_stream_active = false;\n  } else if ((rtty_enabled || cw_enabled) && audio_ready && !rtty_stream_active && !cw_stream_active) {', 1)
+receiver_text = receiver_text.replace(
+    '  if (rtty_enabled && rtty_stream_active && audio_ready && !reconfigure && !chip.tuning && !chip.seeking) {',
+    '  if ((rtty_enabled || cw_enabled) && (rtty_stream_active || cw_stream_active) && audio_ready && !reconfigure && !chip.tuning && !chip.seeking) {', 1)
+receiver_text = receiver_text.replace(
+    '    rtty_stream_active = true;',
+    '    rtty_stream_active = rtty_enabled; cw_stream_active = cw_enabled;', 1)
+receiver_text = receiver_text.replace(
     '      const size_t decoded_count = mlr_rtty_process(&rtty_decoder, audio_samples, audio_count, decoded, sizeof decoded);\n      if (decoded_count) {\n        append_rtty_text(decoded, decoded_count);',
     '      const size_t decoded_count = rtty_enabled ? mlr_rtty_process(&rtty_decoder, audio_samples, audio_count, decoded, sizeof decoded) : mlr_cw_process(&cw_decoder, audio_samples, audio_count, decoded, sizeof decoded);\n      if (decoded_count) {\n        if (rtty_enabled) append_rtty_text(decoded, decoded_count); else append_cw_text(decoded, decoded_count);', 1)
 # Extend the generated digital menu to expose the CW decoder.
