@@ -127,7 +127,7 @@ static void mlr_draw_radio_menu_icon(lgfx::LGFXBase& g, uint8_t icon, int x, int
   }
 }
 static bool mlr_menu_cache_valid = false;
-extern "C" void ui_reset_main_menu(void) { mlr_menu_cache_valid = false; }
+extern "C" void ui_reset_main_menu(void) { mlr_menu_cache_valid = false; ui_reset_digital_menu(); }
 extern "C" void ui_draw_main_menu(ui_theme_id_t theme_id, uint8_t selected,
                                    const char* const values[9]) {
   const auto& theme = *ui_theme_get(theme_id);
