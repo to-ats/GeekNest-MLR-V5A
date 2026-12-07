@@ -19,15 +19,15 @@ si_settings.write_text(si_source)
 # AM defaults to AUTO, AGC AUTO and soft mute OFF; preserve the FM soft-mute default.
 settings = upstream / "src" / "radio" / "saved_settings.c"
 source = settings.read_text()
-old_default = "static const si473x_reception_t reception[4] = {{0, -1, 16}, {0, -1, 0}, {3, -1, 0}, {3, -1, 0}};"
-new_default = "static const si473x_reception_t reception[4] = {{0, -1, 0}, {4, -1, 0}, {3, -1, 0}, {3, -1, 0}};"
+old_default = "static const si473x_reception_t reception[4] = {{0, -1, 16}, {4, -1, 0}, {3, -1, 0}, {3, -1, 0}};"
+new_default = "static const si473x_reception_t reception[4] = {{0, -1, 16}, {0, -1, 0}, {3, -1, 0}, {3, -1, 0}};"
 if old_default in source:
     source = source.replace(old_default, new_default, 1)
 elif new_default not in source:
     raise SystemExit("Cannot find expected AM default reception preset")
 
 # Version 4 inserts AM AUTO at index 0. Migrate old settings without
-# renumbering manually selected filters; the former default 1 kHz becomes AUTO.
+# shifting old manual indices by one and preserving their selected filter values.
 if "bytes[4] = 3;" in source:
     source = source.replace("bytes[4] = 3;", "bytes[4] = 4;", 1)
 elif "bytes[4] = 4;" not in source:
@@ -54,8 +54,8 @@ settings.write_text(source)
 # Update the in-memory defaults used before NVS restoration.
 receiver = upstream / "src" / "app" / "receiver.c"
 r = receiver.read_text()
-old_rx_default = "static si473x_reception_t reception[4] = {{0, -1, 16}, {0, -1, 0}, {3, -1, 0}, {3, -1, 0}};"
-new_rx_default = "static si473x_reception_t reception[4] = {{0, -1, 0}, {4, -1, 0}, {3, -1, 0}, {3, -1, 0}};"
+old_rx_default = "static si473x_reception_t reception[4] = {{0, -1, 16}, {4, -1, 0}, {3, -1, 0}, {3, -1, 0}};"
+new_rx_default = "static si473x_reception_t reception[4] = {{0, -1, 16}, {0, -1, 0}, {3, -1, 0}, {3, -1, 0}};"
 if old_rx_default in r:
     r = r.replace(old_rx_default, new_rx_default, 1)
 elif new_rx_default not in r:
@@ -108,7 +108,7 @@ if default_anchor in test_source:
 elif "am_filters[5].hz == 3000" not in test_source:
     raise SystemExit("Cannot find persistence-test default assertion point")
 legacy_anchor = "  // Version 1 used this byte as reserved space: preserve tuning and default dark."
-legacy_check = """  // Version 3 used AM bandwidth index 0 for 1 kHz; migrate that default to AUTO.
+legacy_check = """  // Version 3 AM bandwidth indices shift by one after inserting AUTO at index 0.
   uint8_t legacy_v3[RADIO_SETTINGS_SIZE]; memcpy(legacy_v3, encoded, sizeof legacy_v3);
   legacy_v3[4] = 3;
   const size_t am_bandwidth_offset = 16 + RADIO_BAND_COUNT * 12 + SI473X_AM * 4;
