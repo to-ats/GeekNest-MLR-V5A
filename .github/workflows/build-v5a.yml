@@ -35,7 +35,10 @@ jobs:
 
       - name: Apply MLR V5A customization
         run: python tools/apply_mlr.py
-\n      - name: Move AIR mixer image outside FM broadcast band\n        run: python tools/apply_mlr_air_image_fix.py\n
+
+      - name: Move AIR mixer image outside FM broadcast band
+        run: python tools/apply_mlr_air_image_fix.py
+
       - name: Apply MLR V5A menu and display refinement
         run: python tools/apply_mlr_ui.py
 
