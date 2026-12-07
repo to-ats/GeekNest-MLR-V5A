@@ -193,12 +193,12 @@ extern "C" void ui_draw_startup_splash(ui_theme_id_t theme_id) {
   g.fillCircle(160, 73, 5, theme.active);
   g.setTextColor(theme.accent, theme.background);
   g.setTextSize(2);
-  g.drawString("GEEKNEST", 160, 108);
+  g.drawString("TO-ATS", 160, 108);
   g.setTextSize(1);
   g.setTextColor(theme.text_primary, theme.background);
-  g.drawString("V5A  /  MLR", 160, 151);
+  g.drawString("mi-mino", 160, 151);
   g.setTextColor(theme.text_secondary, theme.background);
-  g.drawString("RECEIVER SYSTEM", 160, 169);
+  g.drawString("vers. 1.0.0", 160, 169);
   g.drawFastHLine(48, 190, 224, theme.border_subtle);
   g.setTextColor(theme.text_muted, theme.background);
   g.drawString("AVVIO IN CORSO", 160, 204);
