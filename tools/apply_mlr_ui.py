@@ -139,6 +139,49 @@ extern "C" void ui_draw_main_menu(ui_theme_id_t theme_id, uint8_t selected,
 if "extern \"C\" void ui_draw_main_menu" not in u:
     u += "\n" + main_renderer
 # Preserve the existing digital submenu renderer.
+# Add a high-contrast V5A startup identity before the slower radio initialization.
+# It is a drawn vector splash (no bitmap asset or extra flash dependency).
+splash_decl = "void ui_draw_startup_splash(ui_theme_id_t theme);"
+if splash_decl not in h:
+    h = h.replace("void ui_capture(void);", "void ui_capture(void);\n" + splash_decl)
+splash_renderer = r'''
+extern "C" void ui_draw_startup_splash(ui_theme_id_t theme_id) {
+  const auto& theme = *ui_theme_get(theme_id);
+  auto& g = board_display_device();
+  g.fillScreen(theme.background);
+  g.setFont(&fonts::Font0);
+  g.setTextSize(1);
+  g.setTextDatum(lgfx::textdatum_t::middle_center);
+  // A clear, recognizable radio mark remains legible even at reduced brightness.
+  g.drawRoundRect(91, 48, 138, 82, 12, theme.accent);
+  g.drawRoundRect(96, 53, 128, 72, 9, theme.border_subtle);
+  g.drawFastHLine(113, 91, 94, theme.accent);
+  g.fillCircle(160, 73, 5, theme.active);
+  g.setTextColor(theme.accent, theme.background);
+  g.setTextSize(2);
+  g.drawString("GEEKNEST", 160, 108);
+  g.setTextSize(1);
+  g.setTextColor(theme.text_primary, theme.background);
+  g.drawString("V5A  /  MLR", 160, 151);
+  g.setTextColor(theme.text_secondary, theme.background);
+  g.drawString("RECEIVER SYSTEM", 160, 169);
+  g.drawFastHLine(48, 190, 224, theme.border_subtle);
+  g.setTextColor(theme.text_muted, theme.background);
+  g.drawString("AVVIO IN CORSO", 160, 204);
+  g.setTextDatum(lgfx::textdatum_t::top_left);
+  g.setTextSize(1);
+}
+'''
+if 'extern "C" void ui_draw_startup_splash' not in u:
+    u += "\n" + splash_renderer
+
+old_start = "lcd = board_display_begin();\n  if (lcd) { buffered = ui_begin(theme); board_display_set_brightness(brightness); }"
+new_start = "lcd = board_display_begin();\n  if (lcd) { buffered = ui_begin(theme); board_display_set_brightness(brightness); ui_draw_startup_splash(theme); }"
+if old_start in r:
+    r = r.replace(old_start, new_start, 1)
+elif new_start not in r:
+    raise SystemExit("Cannot locate receiver startup display sequence safely")
+
 ui_h.write_text(h)
 ui_cpp.write_text(u)
 
