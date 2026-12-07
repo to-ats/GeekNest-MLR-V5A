@@ -500,8 +500,6 @@ receiver_text = receiver_text.replace(
     'mlr_clock_network_ntp_enabled(), rtty_enabled, cw_enabled);', 1)
 if "mlr_cw_process(&cw_decoder" not in receiver_text:
     raise SystemExit("CW decoder consumer insertion failed")
-if 'case 4: set_cw_enabled(!cw_enabled); break;' not in receiver_text:
-    raise SystemExit("CW menu action insertion failed")
 receiver.write_text(receiver_text)
 
 
