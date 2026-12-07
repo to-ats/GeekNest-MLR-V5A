@@ -54,7 +54,7 @@ def main() -> None:
     )
     replace_once(
         board,
-        "  if (!si5351_set_clk0(&clock_generator, rf_hz - AIR_IF_HZ)) return false;\n  lo_hz = rf_hz - AIR_IF_HZ;",
+        "  if (!si5351_set_clk0(&clock_generator, rf_hz + AIR_IF_HZ)) return false;\n  lo_hz = rf_hz + AIR_IF_HZ;",
         "  if (!si5351_set_clk0(&clock_generator, rf_hz - AIR_IF_HZ)) { printf(\"AIR-DIAG LO_FAIL: rf=%luHz lo=%luHz\\n\", (unsigned long)rf_hz, (unsigned long)(rf_hz - AIR_IF_HZ)); return false; }\n  lo_hz = rf_hz - AIR_IF_HZ;\n  printf(\"AIR-DIAG LO_LOCK_REQUEST: rf=%luHz lo=%luHz if=%uHz\\n\", (unsigned long)rf_hz, (unsigned long)lo_hz, AIR_IF_HZ);",
         "AIR LO marker",
     )
