@@ -93,6 +93,39 @@ if "ui_draw_main_menu" not in h:
     h = h.replace("void ui_capture(void);", "void ui_capture(void);\n" + menu_decl)
 
 main_renderer = r'''
+static void mlr_draw_radio_menu_icon(lgfx::LGFXBase& g, uint8_t icon, int x, int y, uint16_t color) {
+  switch (icon) {
+    case 0: // Band / antenna
+      g.drawFastHLine(x-7,y+6,14,color); g.drawLine(x,y-7,x-5,y+6,color);
+      g.drawLine(x,y-7,x+5,y+6,color); g.drawFastHLine(x-5,y-2,10,color); break;
+    case 1: // Modulation / waveform
+      g.drawLine(x-8,y,x-5,y-4,color); g.drawLine(x-5,y-4,x-2,y+4,color);
+      g.drawLine(x-2,y+4,x+1,y-4,color); g.drawLine(x+1,y-4,x+4,y+4,color);
+      g.drawLine(x+4,y+4,x+8,y,color); break;
+    case 2: // Tuning step
+      g.drawFastHLine(x-7,y,14,color); g.drawLine(x+2,y-5,x+7,y,color);
+      g.drawLine(x+7,y,x+2,y+5,color); break;
+    case 3: // Filter
+      g.drawFastHLine(x-7,y-5,14,color); g.drawLine(x-6,y-5,x-2,y,color);
+      g.drawLine(x+6,y-5,x+2,y,color); g.drawFastVLine(x,y,7,color); break;
+    case 4: // AGC / meter
+      g.drawCircle(x,y+3,6,color); g.drawLine(x,y+3,x+4,y-2,color);
+      g.drawFastHLine(x-7,y+3,14,color); break;
+    case 5: // Soft mute / speaker
+      g.drawRect(x-7,y-3,4,7,color); g.fillTriangle(x-3,y-5,x+3,y,x-3,y+5,color);
+      g.drawLine(x+5,y-4,x+8,y+4,color); break;
+    case 6: // Memory bank
+      g.drawRoundRect(x-7,y-6,14,12,2,color); g.drawFastHLine(x-4,y-2,8,color);
+      g.drawFastHLine(x-4,y+2,8,color); break;
+    case 7: // Digital / network
+      g.drawCircle(x,y,2,color); g.drawLine(x,y-7,x,y-3,color);
+      g.drawLine(x-7,y,x-3,y,color); g.drawLine(x+3,y,x+7,y,color);
+      g.drawLine(x,y+3,x,y+7,color); break;
+    default: // Exit
+      g.drawFastHLine(x-7,y,12,color); g.drawLine(x+1,y-5,x+6,y,color);
+      g.drawLine(x+6,y,x+1,y+5,color); break;
+  }
+}
 static bool mlr_menu_cache_valid = false;
 extern "C" void ui_reset_main_menu(void) { mlr_menu_cache_valid = false; }
 extern "C" void ui_draw_main_menu(ui_theme_id_t theme_id, uint8_t selected,
@@ -127,8 +160,9 @@ extern "C" void ui_draw_main_menu(ui_theme_id_t theme_id, uint8_t selected,
     const uint16_t bg = focused ? theme.border_subtle : theme.background;
     const uint16_t fg = focused ? theme.control_focus : theme.text_primary;
     g.fillRect(7, y, 306, 13, bg);
+    mlr_draw_radio_menu_icon(g, i, 16, y + 6, focused ? theme.active : theme.accent);
     g.setTextColor(fg, bg);
-    g.setTextDatum(lgfx::textdatum_t::middle_left); g.drawString(labels[i], 13, y + 6);
+    g.setTextDatum(lgfx::textdatum_t::middle_left); g.drawString(labels[i], 29, y + 6);
     g.setTextDatum(lgfx::textdatum_t::top_right); g.drawString(value, 306, y + 2);
     snprintf(previous_values[i], sizeof previous_values[i], "%s", value);
   }
