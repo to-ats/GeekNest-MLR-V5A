@@ -49,7 +49,7 @@ migration_anchor = "  if (!valid(&candidate)) return false;"
 migration = """  if (bytes[4] < 4) {
     uint8_t old_am_bandwidth = candidate.reception[SI473X_AM].bandwidth;
     if (old_am_bandwidth >= 7) return false;
-    candidate.reception[SI473X_AM].bandwidth = old_am_bandwidth + 1;
+    candidate.reception[SI473X_AM].bandwidth = old_am_bandwidth == 4 ? 0 : old_am_bandwidth + 1;
   }
   if (!valid(&candidate)) return false;"""
 if migration_anchor in source:
@@ -115,7 +115,7 @@ if default_anchor in test_source:
 elif "am_filters[5].hz == 3000" not in test_source:
     raise SystemExit("Cannot find persistence-test default assertion point")
 legacy_anchor = "  // Version 1 used this byte as reserved space: preserve tuning and default dark."
-legacy_check = """  // Version 3 AM bandwidth indices shift by one after inserting AUTO at index 0.
+legacy_check = """  // Version 3 AM default 3 kHz (index 4) becomes AUTO; other manual choices shift by one.
   uint8_t legacy_v3[RADIO_SETTINGS_SIZE]; memcpy(legacy_v3, encoded, sizeof legacy_v3);
   legacy_v3[4] = 3;
   const size_t am_bandwidth_offset = 16 + RADIO_BAND_COUNT * 12 + SI473X_AM * 4;
@@ -125,6 +125,9 @@ legacy_check = """  // Version 3 AM bandwidth indices shift by one after inserti
   legacy_v3[am_bandwidth_offset] = 2; checksum(legacy_v3);
   assert(radio_settings_decode(legacy_v3, &loaded));
   assert(loaded.reception[SI473X_AM].bandwidth == 3);
+  legacy_v3[am_bandwidth_offset] = 4; checksum(legacy_v3);
+  assert(radio_settings_decode(legacy_v3, &loaded));
+  assert(loaded.reception[SI473X_AM].bandwidth == 0);
 
   // Version 1 used this byte as reserved space: preserve tuning and default dark."""
 if legacy_anchor in test_source:
