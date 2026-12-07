@@ -12,20 +12,20 @@ r = receiver.read_text()
 h = ui_h.read_text()
 u = ui_cpp.read_text()
 
-# Extend only the HF shortwave step table with coarse 500 kHz / 1 MHz options.
+# Use practical HF tuning steps only: AM 5/9/10/100 kHz; SSB 1/10/100 kHz.
 # AIR keeps its 25 kHz channel grid; FM and MW retain their dedicated steps.
 model_c = upstream / "src" / "radio" / "model.c"
 m = model_c.read_text()
 step_replacements = [
-    ("static const uint32_t sw_am_steps[] = {1000, 5000, 9000, 10000, 100000};",
-     "static const uint32_t sw_am_steps[] = {1000, 5000, 9000, 10000, 100000, 500000, 1000000};"),
-    ("static const uint32_t sw_ssb_steps[] = {10, 50, 100, 500, 1000, 10000, 100000};",
-     "static const uint32_t sw_ssb_steps[] = {10, 50, 100, 500, 1000, 10000, 100000, 500000, 1000000};"),
-    ("index < 7 ? sw_ssb_steps[index]", "index < 9 ? sw_ssb_steps[index]"),
-    ("index < 5 ? sw_am_steps[index]", "index < 7 ? sw_am_steps[index]"),
-    ("if (band == 2 && si473x_is_ssb(mode)) return 7;",
+    ("static const uint32_t sw_am_steps[] = {5000, 9000, 10000, 100000};",
+     "static const uint32_t sw_am_steps[] = {5000, 9000, 10000, 100000};"),
+    ("static const uint32_t sw_ssb_steps[] = {1000, 10000, 100000};",
+     "static const uint32_t sw_ssb_steps[] = {1000, 10000, 100000};"),
+    ("index < 3 ? sw_ssb_steps[index]", "index < 9 ? sw_ssb_steps[index]"),
+    ("index < 4 ? sw_am_steps[index]", "index < 7 ? sw_am_steps[index]"),
+    ("if (band == 2 && si473x_is_ssb(mode)) return 3;",
      "if (band == 2 && si473x_is_ssb(mode)) return 9;"),
-    ("if (band == 2) return 5;", "if (band == 2) return 7;"),
+    ("if (band == 2) return 4;", "if (band == 2) return 7;"),
 ]
 for old, new in step_replacements:
     if old not in m:
