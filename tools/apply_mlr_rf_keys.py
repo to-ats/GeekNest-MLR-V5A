@@ -15,6 +15,13 @@ if old_am in si_source:
 elif new_am not in si_source:
     raise SystemExit("Cannot find expected AM bandwidth table; refusing to guess filter codes")
 si_settings.write_text(si_source)
+old_count = "*count = mode == SI473X_FM ? 5 : si473x_is_ssb(mode) ? 6 : 7;"
+new_count = "*count = mode == SI473X_FM ? 5 : si473x_is_ssb(mode) ? 6 : 8;"
+if old_count in si_source:
+    si_source = si_source.replace(old_count, new_count, 1)
+elif new_count not in si_source:
+    raise SystemExit("Cannot find AM bandwidth count; refusing to leave AUTO unreachable")
+si_settings.write_text(si_source)
 
 # AM defaults to AUTO, AGC AUTO and soft mute OFF; preserve the FM soft-mute default.
 settings = upstream / "src" / "radio" / "saved_settings.c"
