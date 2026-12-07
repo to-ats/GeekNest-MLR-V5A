@@ -39,6 +39,7 @@ jobs:
       - name: Move AIR mixer image outside FM broadcast band
         run: python tools/apply_mlr_air_image_fix.py
 
+      # Rebuild after vector icon and radio-menu rendering changes.
       - name: Apply MLR V5A menu and display refinement
         run: python tools/apply_mlr_ui.py
 
