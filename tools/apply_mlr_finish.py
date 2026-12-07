@@ -56,6 +56,41 @@ for pos in range(brace, len(source)):
 if end < 0:
     raise SystemExit("Digital menu renderer braces are unbalanced")
 renderer = r'''
+static void mlr_draw_menu_icon(lgfx::LGFXBase& g, uint8_t icon, int x, int y, uint16_t color) {
+  // Small vector pictograms: no font-glyph dependency, readable at 320x240.
+  switch (icon) {
+    case 0: // Wi-Fi
+      g.drawLine(x-7,y-2,x,y+5,color); g.drawLine(x,y+5,x+7,y-2,color);
+      g.drawLine(x-4,y+1,x,y+5,color); g.drawLine(x,y+5,x+4,y+1,color);
+      g.fillCircle(x,y+6,1,color); break;
+    case 1: // Clock / NTP
+      g.drawCircle(x,y,6,color); g.drawLine(x,y,x,y-4,color); g.drawLine(x,y,x+4,y+2,color); break;
+    case 2: // Settings
+      g.drawCircle(x,y,4,color); g.drawCircle(x,y,1,color);
+      g.drawLine(x,y-7,x,y-5,color); g.drawLine(x,y+5,x,y+7,color);
+      g.drawLine(x-7,y,x-5,y,color); g.drawLine(x+5,y,x+7,y,color);
+      g.drawLine(x-5,y-5,x-4,y-4,color); g.drawLine(x+4,y+4,x+5,y+5,color);
+      g.drawLine(x+4,y-4,x+5,y-5,color); g.drawLine(x-5,y+5,x-4,y+4,color); break;
+    case 3: // RTTY
+      g.drawFastHLine(x-7,y-4,14,color); g.drawFastHLine(x-7,y+4,14,color);
+      g.fillRect(x-5,y-2,3,3,color); g.fillRect(x+2,y-2,3,3,color); break;
+    case 4: // CW
+      g.fillCircle(x-5,y,2,color); g.fillRect(x-1,y-2,7,4,color); g.fillCircle(x+8,y,2,color); break;
+    case 5: // PSK waveform
+      g.drawLine(x-8,y,x-5,y-4,color); g.drawLine(x-5,y-4,x-2,y+4,color);
+      g.drawLine(x-2,y+4,x+1,y-4,color); g.drawLine(x+1,y-4,x+4,y+4,color);
+      g.drawLine(x+4,y+4,x+8,y,color); break;
+    case 6: // FT8 signal bars
+      g.fillRect(x-7,y+1,3,5,color); g.fillRect(x-2,y-3,3,9,color);
+      g.fillRect(x+3,y-6,3,12,color); break;
+    case 7: // NAVTEX beacon
+      g.drawFastHLine(x-7,y+5,14,color); g.drawLine(x,y-7,x-4,y+5,color);
+      g.drawLine(x,y-7,x+4,y+5,color); g.drawLine(x-5,y-3,x+5,y-3,color); break;
+    default: // Exit
+      g.drawFastHLine(x-7,y,12,color); g.drawLine(x+1,y-5,x+6,y,color);
+      g.drawLine(x+6,y,x+1,y+5,color); break;
+  }
+}
 extern "C" void ui_draw_digital_menu(ui_theme_id_t theme_id, uint8_t selected,
                                       bool wifi_enabled, bool wifi_connected,
                                       bool ntp_enabled, bool rtty_enabled, bool cw_enabled) {
@@ -72,7 +107,6 @@ extern "C" void ui_draw_digital_menu(ui_theme_id_t theme_id, uint8_t selected,
     "Wi-Fi", "Sincronizzazione NTP", "Configura rete / ora",
     "RTTY 45.45 baud", "CW", "PSK31", "FT8 / FT4", "NAVTEX", "Esci"
   };
-  const char* icons[] = {"W", "T", "SET", "R", "CW", "P31", "FT8", "NAV", "<"};
   char value[48];
   for (uint8_t i = 0; i < 9; ++i) {
     const int y = 33 + i * 19;
@@ -81,9 +115,7 @@ extern "C" void ui_draw_digital_menu(ui_theme_id_t theme_id, uint8_t selected,
     const uint16_t fg = focused ? theme.control_focus : theme.text_primary;
     g.fillRect(10, y - 2, 300, 18, bg);
     g.drawRoundRect(13, y, 25, 13, 3, focused ? theme.active : theme.border_subtle);
-    g.setTextDatum(lgfx::textdatum_t::middle_center);
-    g.setTextColor(focused ? theme.active : theme.accent, bg);
-    g.drawString(icons[i], 25, y + 6);
+    mlr_draw_menu_icon(g, i, 25, y + 6, focused ? theme.active : theme.accent);
     g.setTextDatum(lgfx::textdatum_t::middle_left);
     g.setTextColor(fg, bg);
     g.drawString(labels[i], 45, y + 6);
