@@ -34,7 +34,7 @@ header_anchor = "void ui_reset_main_menu(void);"
 if header_anchor not in header_source:
     raise SystemExit("Main menu reset declaration missing from ui.h")
 if "void ui_reset_digital_menu(void);" not in header_source:
-    header_source = header_source.replace(header_anchor, header_anchor + "\\nvoid ui_reset_digital_menu(void);", 1)
+    header_source = header_source.replace(header_anchor, header_anchor + "\nvoid ui_reset_digital_menu(void);", 1)
     header.write_text(header_source, encoding="utf-8")
 replace_once(
     ui,
@@ -142,9 +142,9 @@ extern "C" void ui_draw_digital_menu(ui_theme_id_t theme_id, uint8_t selected,
   }
   for (uint8_t i = 0; i < 9; ++i) {
     const bool focused = i == selected;
-    const bool changed = full || mlr_digital_previous_selected == i ||
-                         mlr_digital_previous_selected == selected ||
-                         strcmp(mlr_digital_previous_values[i], values[i]) != 0;
+    const bool selection_changed = mlr_digital_previous_selected != selected;
+    const bool changed = full || strcmp(mlr_digital_previous_values[i], values[i]) != 0 ||
+                         (selection_changed && (mlr_digital_previous_selected == i || selected == i));
     if (!changed) continue;
     const int y = 33 + i * 19;
     const uint16_t bg = focused ? theme.border_subtle : theme.background;
