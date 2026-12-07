@@ -115,7 +115,7 @@ static void mlr_draw_radio_menu_icon(lgfx::LGFXBase& g, uint8_t icon, int x, int
       g.drawRect(x-7,y-3,4,7,color); g.fillTriangle(x-3,y-5,x+3,y,x-3,y+5,color);
       g.drawLine(x+5,y-4,x+8,y+4,color); break;
     case 6: // Memory bank
-      g.drawRect(x-7,y-6,14,12,2,color); g.drawFastHLine(x-4,y-2,8,color);
+      g.drawRect(x-7,y-6,14,12,color); g.drawFastHLine(x-4,y-2,8,color);
       g.drawFastHLine(x-4,y+2,8,color); break;
     case 7: // Digital / network
       g.drawCircle(x,y,2,color); g.drawLine(x,y-7,x,y-3,color);
@@ -187,8 +187,8 @@ extern "C" void ui_draw_startup_splash(ui_theme_id_t theme_id) {
   g.setTextSize(1);
   g.setTextDatum(lgfx::textdatum_t::middle_center);
   // A clear, recognizable radio mark remains legible even at reduced brightness.
-  g.drawRect(91, 48, 138, 82, 12, theme.accent);
-  g.drawRect(96, 53, 128, 72, 9, theme.border_subtle);
+  g.drawRect(91, 48, 138, 82, theme.accent);
+  g.drawRect(96, 53, 128, 72, theme.border_subtle);
   g.drawFastHLine(113, 91, 94, theme.accent);
   g.fillCircle(160, 73, 5, theme.active);
   g.setTextColor(theme.accent, theme.background);
