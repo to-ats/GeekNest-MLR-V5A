@@ -69,7 +69,7 @@ jobs:
           fi
           grep -q '#include <stdio.h>' upstream/src/boards/v5a/board.c
 
-      # Validate the refreshed V5A UI overlays against the pinned LovyanGFX API.
+      # Run native source tests before building the ESP32 image and Windows installer.
       - name: Run source tests
         run: make -C upstream test
 
