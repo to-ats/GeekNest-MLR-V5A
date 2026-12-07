@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
 """Add serial diagnostics for GeekNest V5A AIR/FM/HF transitions.
 
-This is instrumentation only: it does not change RF switching, SI4732
-configuration, power-latch behavior, or tuning. The log markers distinguish
-an ESP32 boot/reset, an SI4732 mode-engine power cycle, and an AIR front-end
-route/LO transition.
+Instrumentation only: no RF switching, SI4732 setup, power-latch, or tuning
+behavior is changed. Markers distinguish MCU boot/reset, SI4732 engine
+reconfiguration, and AIR RF-route / local-oscillator transitions.
 """
 from pathlib import Path
 
@@ -58,8 +57,8 @@ def main() -> None:
     )
     replace_once(
         receiver,
-        "  if (!failed && reconfigure && now - edited_at >= 180) {\n    board_audio_set_muted(true); audio_ready = false;\n    if (!si473x_configure(&chip, radio_model_mode(&model), volume)) fail();",
-        "  if (!failed && reconfigure && now - edited_at >= 180) {\n    board_audio_set_muted(true); audio_ready = false;\n    serial_printf(\"AIR-DIAG MODE_CONFIG: from=%s to=%s si4732_powered=%d\\n\", si473x_mode_name(chip.mode), si473x_mode_name(radio_model_mode(&model)), chip.powered);\n    if (!si473x_configure(&chip, radio_model_mode(&model), volume)) fail();\n    else serial_printf(\"AIR-DIAG MODE_CONFIG_DONE: mode=%s si4732_powered=%d\\n\", si473x_mode_name(chip.mode), chip.powered);",
+        "    if (!si473x_configure(&chip, radio_model_mode(&model), volume)) fail();\n    else {",
+        "    serial_printf(\"AIR-DIAG MODE_CONFIG: from=%s to=%s si4732_powered=%d\\n\", si473x_mode_name(chip.mode), si473x_mode_name(radio_model_mode(&model)), chip.powered);\n    if (!si473x_configure(&chip, radio_model_mode(&model), volume)) fail();\n    else {\n      serial_printf(\"AIR-DIAG MODE_CONFIG_DONE: mode=%s si4732_powered=%d\\n\", si473x_mode_name(chip.mode), chip.powered);",
         "SI4732 mode transition markers",
     )
     print("V5A AIR diagnostics applied: reset, power latch, RF route, LO and SI4732 mode changes.")
