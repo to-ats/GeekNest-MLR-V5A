@@ -47,7 +47,7 @@ new_begin = """bool ui_begin(ui_theme_id_t theme_id) {
     extras_buffered = extras.createSprite(frameWidth, extrasHeight) != nullptr;
   }
 
-  // TO-ATS startup mark: drawn from vector primitives, so no extra bitmap or RAM.
+  // GeekNest V5A startup mark: vector-only, with no extra bitmap or RAM.
   lgfx::LGFXBase& g = buffered ? static_cast<lgfx::LGFXBase&>(frame)
                               : static_cast<lgfx::LGFXBase&>(board_display_device());
   g.fillScreen(theme.background);
@@ -66,8 +66,10 @@ new_begin = """bool ui_begin(ui_theme_id_t theme_id) {
   g.setTextSize(1);
   g.setTextColor(theme.text_secondary, theme.background);
   g.drawString("V5A  /  MLR", 160, 145);
+  g.setTextColor(theme.text_muted, theme.background);
+  g.drawString("AVVIO IN CORSO", 160, 160);
   if (buffered) frame.pushSprite(0, 0);
-  delay(10000); // Keep the TO-ATS startup screen visible for at least ten seconds.
+  delay(10000); // Keep the GeekNest V5A startup screen visible for at least ten seconds.
   return buffered;
 }"""
 if old_begin in u:
@@ -76,4 +78,4 @@ elif 'g.drawString("TO-ATS", 160, 112);' not in u:
     raise SystemExit("Cannot find ui_begin() for startup logo insertion")
 ui_cpp.write_text(u)
 
-print("V5A polish applied: short-click step selection, 1 MHz HF steps, larger frequency digits, TO-ATS splash.")
+print("V5A polish applied: short-click step selection, 1 MHz HF steps, larger frequency digits, GeekNest startup screen.")
