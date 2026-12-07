@@ -402,16 +402,16 @@ if "board_audio_stream_enable(true)" not in receiver_text:
 # Add a second, lightweight CW decoder to the same opt-in audio stream.
 if '#include "app/mlr_cw.h"' not in receiver_text:
     receiver_text = receiver_text.replace('#include "app/mlr_rtty.h"',
-        '#include "app/mlr_rtty.h"\\n#include "app/mlr_cw.h"', 1)
+        '#include "app/mlr_rtty.h"\n#include "app/mlr_cw.h"', 1)
 if "static mlr_cw_t cw_decoder;" not in receiver_text:
     receiver_text = receiver_text.replace(
         "static mlr_rtty_t rtty_decoder;",
-        "static mlr_rtty_t rtty_decoder;\\nstatic mlr_cw_t cw_decoder;\\n"
-        "static bool cw_enabled = false;\\nstatic bool cw_stream_active = false;\\n"
+        "static mlr_rtty_t rtty_decoder;\nstatic mlr_cw_t cw_decoder;\n"
+        "static bool cw_enabled = false;\nstatic bool cw_stream_active = false;\n"
         "static char cw_text[128];", 1)
 receiver_text = receiver_text.replace(
     "  if (rtty_enabled) return rtty_text;",
-    "  if (cw_enabled) return cw_text;\\n  if (rtty_enabled) return rtty_text;", 1)
+    "  if (cw_enabled) return cw_text;\n  if (rtty_enabled) return rtty_text;", 1)
 if "static void set_cw_enabled(bool enabled)" not in receiver_text:
     cw_helper = """static void set_cw_enabled(bool enabled) {
   if (enabled && !si473x_is_ssb(radio_model_mode(&model))) {
@@ -441,41 +441,41 @@ static void append_cw_text(const char* text, size_t count) {
 """
     receiver_text = receiver_text.replace("static void long_press(void) {", cw_helper + "static void long_press(void) {", 1)
 receiver_text = receiver_text.replace(
-    "if (rtty_stream_active) board_audio_stream_enable(false);\\n  rtty_stream_active = false;",
-    "if (rtty_stream_active || cw_stream_active) board_audio_stream_enable(false);\\n  rtty_stream_active = false; cw_stream_active = false;", 1)
+    "if (rtty_stream_active) board_audio_stream_enable(false);\n  rtty_stream_active = false;",
+    "if (rtty_stream_active || cw_stream_active) board_audio_stream_enable(false);\n  rtty_stream_active = false; cw_stream_active = false;", 1)
 receiver_text = receiver_text.replace(
     'view.ps = rtty_enabled ? "RTTY 45.45" : rds_ps(&chip.rds);',
     'view.ps = cw_enabled ? "CW MORSE" : rtty_enabled ? "RTTY 45.45" : rds_ps(&chip.rds);', 1)
 # Keep CW independently selectable from the digital tools menu over the same FIFO.
 receiver_text = receiver_text.replace(
     '    else if (c == \'d\') set_rtty_enabled(!rtty_enabled);',
-    '    else if (c == \'d\') set_rtty_enabled(!rtty_enabled);\\n    else if (c == \'c\') set_cw_enabled(!cw_enabled);', 1)
+    '    else if (c == \'d\') set_rtty_enabled(!rtty_enabled);\n    else if (c == \'c\') set_cw_enabled(!cw_enabled);', 1)
 # Extend the existing bounded audio consumer; the receiver still owns all tuning/audio controls.
 receiver_text = receiver_text.replace(
     'if (rtty_enabled && (reconfigure || chip.tuning || chip.seeking || !audio_ready)) {',
     'if ((rtty_enabled || cw_enabled) && (reconfigure || chip.tuning || chip.seeking || !audio_ready)) {', 1)
 receiver_text = receiver_text.replace(
-    '    rtty_stream_active = false;\\n  } else if (rtty_enabled && audio_ready && !rtty_stream_active) {',
-    '    rtty_stream_active = false; cw_stream_active = false;\\n  } else if ((rtty_enabled || cw_enabled) && audio_ready && !rtty_stream_active && !cw_stream_active) {', 1)
+    '    rtty_stream_active = false;\n  } else if (rtty_enabled && audio_ready && !rtty_stream_active) {',
+    '    rtty_stream_active = false; cw_stream_active = false;\n  } else if ((rtty_enabled || cw_enabled) && audio_ready && !rtty_stream_active && !cw_stream_active) {', 1)
 receiver_text = receiver_text.replace(
-    '    mlr_rtty_init(&rtty_decoder);\\n    mlr_rtty_set_reverse(&rtty_decoder, radio_model_mode(&model) == SI473X_LSB);',
-    '    if (rtty_enabled) { mlr_rtty_init(&rtty_decoder); mlr_rtty_set_reverse(&rtty_decoder, radio_model_mode(&model) == SI473X_LSB); }\\n    if (cw_enabled) mlr_cw_init(&cw_decoder);', 1)
+    '    mlr_rtty_init(&rtty_decoder);\n    mlr_rtty_set_reverse(&rtty_decoder, radio_model_mode(&model) == SI473X_LSB);',
+    '    if (rtty_enabled) { mlr_rtty_init(&rtty_decoder); mlr_rtty_set_reverse(&rtty_decoder, radio_model_mode(&model) == SI473X_LSB); }\n    if (cw_enabled) mlr_cw_init(&cw_decoder);', 1)
 receiver_text = receiver_text.replace(
-    '    rtty_stream_active = true;\\n  }\\n  if (rtty_enabled && rtty_stream_active && audio_ready && !reconfigure && !chip.tuning && !chip.seeking) {',
-    '    rtty_stream_active = rtty_enabled; cw_stream_active = cw_enabled;\\n  }\\n  if ((rtty_enabled || cw_enabled) && (rtty_stream_active || cw_stream_active) && audio_ready && !reconfigure && !chip.tuning && !chip.seeking) {', 1)
+    '    rtty_stream_active = true;\n  }\n  if (rtty_enabled && rtty_stream_active && audio_ready && !reconfigure && !chip.tuning && !chip.seeking) {',
+    '    rtty_stream_active = rtty_enabled; cw_stream_active = cw_enabled;\n  }\n  if ((rtty_enabled || cw_enabled) && (rtty_stream_active || cw_stream_active) && audio_ready && !reconfigure && !chip.tuning && !chip.seeking) {', 1)
 receiver_text = receiver_text.replace(
-    '      const size_t decoded_count = mlr_rtty_process(&rtty_decoder, audio_samples, audio_count, decoded, sizeof decoded);\\n      if (decoded_count) {\\n        append_rtty_text(decoded, decoded_count);',
-    '      const size_t decoded_count = rtty_enabled ? mlr_rtty_process(&rtty_decoder, audio_samples, audio_count, decoded, sizeof decoded) : mlr_cw_process(&cw_decoder, audio_samples, audio_count, decoded, sizeof decoded);\\n      if (decoded_count) {\\n        if (rtty_enabled) append_rtty_text(decoded, decoded_count); else append_cw_text(decoded, decoded_count);', 1)
+    '      const size_t decoded_count = mlr_rtty_process(&rtty_decoder, audio_samples, audio_count, decoded, sizeof decoded);\n      if (decoded_count) {\n        append_rtty_text(decoded, decoded_count);',
+    '      const size_t decoded_count = rtty_enabled ? mlr_rtty_process(&rtty_decoder, audio_samples, audio_count, decoded, sizeof decoded) : mlr_cw_process(&cw_decoder, audio_samples, audio_count, decoded, sizeof decoded);\n      if (decoded_count) {\n        if (rtty_enabled) append_rtty_text(decoded, decoded_count); else append_cw_text(decoded, decoded_count);', 1)
 # Extend the generated digital menu to expose the CW decoder.
 receiver_text = receiver_text.replace(
-    'case 4: case 5: case 6: case 7:\\n      serial_println("Decoder non ancora disponibile in questa build.");',
-    'case 4: set_cw_enabled(!cw_enabled); break;\\n    case 5: case 6: case 7:\\n      serial_println("Decoder non ancora disponibile in questa build.");', 1)
+    'case 4: case 5: case 6: case 7:\n      serial_println("Decoder non ancora disponibile in questa build.");',
+    'case 4: set_cw_enabled(!cw_enabled); break;\n    case 5: case 6: case 7:\n      serial_println("Decoder non ancora disponibile in questa build.");', 1)
 receiver_text = receiver_text.replace(
     'wifi_connected, bool ntp_enabled, bool rtty_enabled) {',
     'wifi_connected, bool ntp_enabled, bool rtty_enabled, bool cw_enabled) {', 1)
 receiver_text = receiver_text.replace(
     'case 4: case 5: case 6: case 7: snprintf(value, sizeof value, "NON DISP."); break;',
-    'case 4: snprintf(value, sizeof value, "%s", cw_enabled ? "ON" : "OFF"); break;\\n      case 5: case 6: case 7: snprintf(value, sizeof value, "NON DISP."); break;', 1)
+    'case 4: snprintf(value, sizeof value, "%s", cw_enabled ? "ON" : "OFF"); break;\n      case 5: case 6: case 7: snprintf(value, sizeof value, "NON DISP."); break;', 1)
 receiver_text = receiver_text.replace(
     'mlr_clock_network_ntp_enabled(), rtty_enabled);',
     'mlr_clock_network_ntp_enabled(), rtty_enabled, cw_enabled);', 1)
