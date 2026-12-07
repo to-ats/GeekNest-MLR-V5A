@@ -16,7 +16,7 @@ static size_t emit(uint16_t* out, size_t pos, size_t samples, int tone, float* p
 static size_t mark(uint16_t* b,size_t p,unsigned units,float* phase) { return emit(b,p,units*DIT*FRAME,1,phase); }
 static size_t gap(uint16_t* b,size_t p,unsigned units,float* phase) { return emit(b,p,units*DIT*FRAME,0,phase); }
 int main(void) {
-  uint16_t samples[16000]; float phase=0; size_t n=0;
+  uint16_t samples[64000]; float phase=0; size_t n=0;
   /* SOS: ... --- ... with standard intra-element, letter and trailing gaps. */
   for (int i=0;i<3;++i) { n=mark(samples,n,1,&phase); n=gap(samples,n,1,&phase); }
   n=gap(samples,n,2,&phase);
