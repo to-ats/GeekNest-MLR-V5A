@@ -25,6 +25,15 @@ def main() -> None:
     if not board.is_file() or not receiver.is_file():
         raise SystemExit("Pinned TinyRadio V5A sources are missing")
 
+    # board.c is C, not the Arduino C++ translation unit: use the C stdio
+    # interface explicitly and never reference the C++ Serial object here.
+    board_source = board.read_text(encoding="utf-8")
+    if '#include <stdio.h>' not in board_source:
+        board_source = board_source.replace('#include "board.h"\n',
+                                            '#include "board.h"\n#include <stdio.h>\n', 1)
+    board_source = board_source.replace('Serial.printf(', 'printf(')
+    board.write_text(board_source, encoding="utf-8")
+
     replace_once(
         board,
         "void board_radio_reset(void) {\n  if (!reference_ready) board_radio_begin();",
