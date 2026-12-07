@@ -54,6 +54,9 @@ jobs:
       - name: Move frequency banks to the lower display row
         run: python tools/apply_mlr_layout.py
 
+      - name: Apply V5A encoder, digital-menu and installer finishing pass
+        run: python tools/apply_mlr_finish.py
+
       - name: Add AIR and power-transition diagnostics
         run: python tools/apply_mlr_air_diagnostics.py
 
