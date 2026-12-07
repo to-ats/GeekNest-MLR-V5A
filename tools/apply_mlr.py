@@ -782,6 +782,27 @@ if "MLR modulation and HF bank labels" not in ui_source:
         raise SystemExit("Modulation label insertion failed")
     ui_cpp.write_text(ui_source)
 
+# Replace the upstream 10-step display-only RSSI bar with 30 segments.
+# This normalizes the SI4732's reported 0..127 dBµV range; it is deliberately
+# not presented as calibrated S-units until measured RF levels are available.
+if "MLR 30-segment RSSI meter" not in ui_source:
+    old_meter = """  constexpr int signalLeft = 6, signalRight = rightControlX - 6, signalBarsWidth = 29;
+  const int bars = stable ? constrain((signal.rssi + 5) / 6, 0, 10) : 0;
+  for (int i = 0; i < 10; ++i)
+    g.fillRect(signalLeft + i * 3, 95, 2, 8, i < bars ? theme.status_positive : theme.border_subtle);"""
+    new_meter = """  // MLR 30-segment RSSI meter: full scale is raw SI4732 RSSI 127 dBµV.
+  // This is a readable linear display, not a calibrated amateur S-meter.
+  constexpr int signalLeft = 6, signalRight = rightControlX - 6, signalBarsWidth = 60;
+  const int bars = stable ? constrain((static_cast<int>(signal.rssi) * 30 + 63) / 127, 0, 30) : 0;
+  for (int i = 0; i < 30; ++i)
+    g.fillRect(signalLeft + i * 2, 95, 1, 8, i < bars ? theme.status_positive : theme.border_subtle);"""
+    if old_meter not in ui_source:
+        raise SystemExit("Cannot find upstream RSSI meter; refusing an unsafe UI patch")
+    ui_source = ui_source.replace(old_meter, new_meter, 1)
+    if "MLR 30-segment RSSI meter" not in ui_source:
+        raise SystemExit("30-segment RSSI meter patch did not apply")
+    ui_cpp.write_text(ui_source)
+
 menu_renderer = r'''
 extern "C" void ui_draw_digital_menu(ui_theme_id_t theme_id, uint8_t selected,
                                       bool wifi_enabled, bool wifi_connected,
