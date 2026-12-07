@@ -1,0 +1,145 @@
+#!/usr/bin/env python3
+"""Final V5A usability pass: visible tuning-step feedback, stable digital menu and installer guidance."""
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+UP = ROOT / "upstream"
+
+
+def replace_once(path: Path, old: str, new: str, label: str) -> None:
+    source = path.read_text(encoding="utf-8")
+    if source.count(old) != 1:
+        if new in source:
+            return
+        raise SystemExit(f"{label}: expected one anchor, found {source.count(old)}")
+    path.write_text(source.replace(old, new, 1), encoding="utf-8")
+
+
+# A short encoder click still advances the step immediately, but now leaves
+# the step field highlighted so the operator can see which control was changed.
+receiver = UP / "src/app/receiver.c"
+replace_once(
+    receiver,
+    "    radio_model_turn_step(&model, 1);\n    dirty = true;",
+    "    radio_model_turn_step(&model, 1);\n    field = UI_FIELD_STEP;\n    dirty = true;",
+    "encoder step highlight",
+)
+
+# The frequency display changes accent when the active control is the tuning
+# step, not only when the frequency itself has focus.
+ui = UP / "src/ui/ui.cpp"
+replace_once(
+    ui,
+    "view->field == UI_FIELD_FREQUENCY ? theme.control_focus : theme.accent",
+    "(view->field == UI_FIELD_FREQUENCY || view->field == UI_FIELD_STEP) ? theme.control_focus : theme.accent",
+    "step highlight color",
+)
+
+# Render the digital menu into the existing sprite before presenting it.
+# Add compact letter-glyph icons to each row; keep unavailable modes visibly
+# marked as such and do not imply that they decode yet.
+source = ui.read_text(encoding="utf-8")
+start = source.find('extern "C" void ui_draw_digital_menu(')
+if start < 0:
+    raise SystemExit("Digital menu renderer not found")
+brace = source.find("{", start)
+depth = 0
+end = -1
+for pos in range(brace, len(source)):
+    if source[pos] == "{":
+        depth += 1
+    elif source[pos] == "}":
+        depth -= 1
+        if depth == 0:
+            end = pos + 1
+            break
+if end < 0:
+    raise SystemExit("Digital menu renderer braces are unbalanced")
+renderer = r'''
+extern "C" void ui_draw_digital_menu(ui_theme_id_t theme_id, uint8_t selected,
+                                      bool wifi_enabled, bool wifi_connected,
+                                      bool ntp_enabled, bool rtty_enabled, bool cw_enabled) {
+  const auto& theme = *ui_theme_get(theme_id);
+  lgfx::LGFXBase& g = buffered ? static_cast<lgfx::LGFXBase&>(frame)
+                              : static_cast<lgfx::LGFXBase&>(board_display_device());
+  g.fillScreen(theme.background);
+  g.setFont(&fonts::Font0); g.setTextSize(1);
+  g.setTextDatum(lgfx::textdatum_t::top_left);
+  g.setTextColor(theme.accent, theme.background);
+  g.drawString("STRUMENTI DIGITALI", 14, 9);
+  g.drawFastHLine(12, 27, 296, theme.border_subtle);
+  const char* labels[] = {
+    "Wi-Fi", "Sincronizzazione NTP", "Configura rete / ora",
+    "RTTY 45.45 baud", "CW", "PSK31", "FT8 / FT4", "NAVTEX", "Esci"
+  };
+  const char* icons[] = {"W", "T", "SET", "R", "CW", "P31", "FT8", "NAV", "<"};
+  char value[48];
+  for (uint8_t i = 0; i < 9; ++i) {
+    const int y = 33 + i * 19;
+    const bool focused = i == selected;
+    const uint16_t bg = focused ? theme.border_subtle : theme.background;
+    const uint16_t fg = focused ? theme.control_focus : theme.text_primary;
+    g.fillRect(10, y - 2, 300, 18, bg);
+    g.drawRoundRect(13, y, 25, 13, 3, focused ? theme.active : theme.border_subtle);
+    g.setTextDatum(lgfx::textdatum_t::middle_center);
+    g.setTextColor(focused ? theme.active : theme.accent, bg);
+    g.drawString(icons[i], 25, y + 6);
+    g.setTextDatum(lgfx::textdatum_t::middle_left);
+    g.setTextColor(fg, bg);
+    g.drawString(labels[i], 45, y + 6);
+    switch (i) {
+      case 0: snprintf(value, sizeof value, "%s  %s", wifi_enabled ? "ON" : "OFF",
+                       wifi_connected ? "CONNESSO" : wifi_enabled ? "IN ATTESA" : "SPENTO"); break;
+      case 1: snprintf(value, sizeof value, "%s", ntp_enabled ? "AUTO" : "OFF"); break;
+      case 2: snprintf(value, sizeof value, "SERIALE"); break;
+      case 3: snprintf(value, sizeof value, "%s", rtty_enabled ? "ON" : "OFF"); break;
+      case 4: snprintf(value, sizeof value, "%s", cw_enabled ? "ON" : "OFF"); break;
+      case 5: case 6: case 7: snprintf(value, sizeof value, "IN SVILUPPO"); break;
+      default: value[0] = 0; break;
+    }
+    g.setTextDatum(lgfx::textdatum_t::middle_right);
+    g.setTextColor((i >= 5 && i <= 7) ? theme.text_muted : fg, bg);
+    g.drawString(value, 303, y + 6);
+  }
+  g.drawFastHLine(12, 207, 296, theme.border_subtle);
+  g.setTextDatum(lgfx::textdatum_t::top_left);
+  g.setTextColor(theme.text_secondary, theme.background);
+  g.drawString("Ruota: seleziona   Premi: conferma   Tieni: esci", 14, 218);
+  if (buffered) frame.pushSprite(0, 0);
+}
+'''
+source = source[:start] + renderer + source[end:]
+ui.write_text(source, encoding="utf-8")
+
+# Make the encoder reminder explicit at the exact connection/programming stage.
+installer = ROOT / "tools/windows-installer/installer_gui.py"
+replace_once(
+    installer,
+    '"Se non coincidono, si ferma senza scrivere. Bootloader e partizioni non vengono modificati.\\n\\n"\n            "Vuoi procedere?',
+    '"Se non coincidono, si ferma senza scrivere. Bootloader e partizioni non vengono modificati.\\n\\n"\n            "PROMEMORIA ENCODER: quando inizia il collegamento alla radio, tieni premuto l\\'encoder; rilascialo appena il programma conferma la connessione e avvia la scrittura. Non tenerlo premuto durante la verifica finale.\\n\\n"\n            "Vuoi procedere?',
+    "installer encoder confirmation",
+)
+replace_once(
+    installer,
+    'self.emit("status", "Riconfermo modello e memoria flash prima di qualsiasi scrittura…")',
+    'self.emit("status", "Collegamento iniziale: tieni premuto l’encoder durante l’ingresso in programmazione; rilascialo appena esptool rileva l’ESP32. Poi non toccare i comandi.")',
+    "installer encoder live reminder",
+)
+replace_once(
+    installer,
+    'self.emit("status", "Scrittura del solo firmware applicativo a 0x10000. Non scollegare la radio…")',
+    'self.emit("status", "Encoder rilasciato. Scrittura del solo firmware applicativo a 0x10000: non premere tasti e non scollegare la radio…")',
+    "installer release reminder",
+)
+
+readme = ROOT / "tools/windows-installer/LEGGIMI.txt"
+readme_text = readme.read_text(encoding="utf-8")
+needle = "8. Se scegli di installare, conferma nella finestra. Non scollegare il cavo durante la scrittura."
+replacement = needle + "\n9. Durante il collegamento iniziale alla modalità di programmazione, tieni premuto l'encoder; rilascialo appena il programma rileva l'ESP32 e avvia la scrittura. Durante scrittura e verifica non premere l'encoder e non scollegare il cavo."
+if needle in readme_text:
+    readme_text = readme_text.replace(needle, replacement, 1)
+elif replacement not in readme_text:
+    raise SystemExit("Installer readme anchor not found")
+readme.write_text(readme_text, encoding="utf-8")
+
+print("V5A usability pass applied: visible step focus, buffered digital menu with icon labels, and staged encoder instructions.")
