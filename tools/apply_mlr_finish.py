@@ -43,6 +43,59 @@ replace_once(
     "step highlight color",
 )
 
+# Highlight the exact decimal digit selected by the tuning step in the main frequency.
+# The step's decade determines the digit position: 1 kHz -> kHz units, 10 kHz -> tens of kHz, etc.
+replace_once(
+    ui,
+    "view->field == UI_FIELD_FREQUENCY ? theme.control_focus : theme.text_primary",
+    "view->field == UI_FIELD_FREQUENCY ? theme.control_focus : theme.text_primary",
+    "preserve frequency base color",
+)
+source = ui.read_text(encoding="utf-8")
+if '#include <string.h>' not in source:
+    source = source.replace('#include <stdlib.h>\\n', '#include <stdlib.h>\\n#include <string.h>\\n', 1)
+ui.write_text(source, encoding="utf-8")
+replace_once(
+    ui,
+    "    g.drawString(frequency.number, 8, baseline);",
+    r'''    // Highlight the single digit whose decimal place is controlled by the active step.
+    const uint32_t step_hz = radio_model_step(&model);
+    int step_decade = 0;
+    for (uint32_t value = step_hz; value >= 10; value /= 10) ++step_decade;
+    const int number_length = (int)strlen(frequency.number);
+    int digit_count = 0;
+    for (int i = 0; i < number_length; ++i)
+      if (frequency.number[i] >= '0' && frequency.number[i] <= '9') ++digit_count;
+    const int highlighted_digit = digit_count - 1 - step_decade;
+    int seen_digits = 0, highlight_at = -1;
+    for (int i = 0; i < number_length; ++i) {
+      if (frequency.number[i] < '0' || frequency.number[i] > '9') continue;
+      if (seen_digits == highlighted_digit) { highlight_at = i; break; }
+      ++seen_digits;
+    }
+    if (highlight_at >= 0) {
+      char prefix[24], selected_digit[2] = {frequency.number[highlight_at], 0}, suffix[24];
+      const int prefix_length = highlight_at;
+      const int suffix_length = number_length - highlight_at - 1;
+      if (prefix_length >= (int)sizeof prefix || suffix_length >= (int)sizeof suffix) {
+        g.drawString(frequency.number, 8, baseline);
+      } else {
+        memcpy(prefix, frequency.number, prefix_length); prefix[prefix_length] = 0;
+        memcpy(suffix, frequency.number + highlight_at + 1, suffix_length); suffix[suffix_length] = 0;
+        int draw_x = 8;
+        g.setTextColor(theme.text_primary, theme.background);
+        if (prefix_length) { g.drawString(prefix, draw_x, baseline); draw_x += g.textWidth(prefix); }
+        g.setTextColor(theme.active, theme.background);
+        g.drawString(selected_digit, draw_x, baseline); draw_x += g.textWidth(selected_digit);
+        g.setTextColor(theme.text_primary, theme.background);
+        if (suffix_length) g.drawString(suffix, draw_x, baseline);
+      }
+    } else {
+      g.drawString(frequency.number, 8, baseline);
+    }''',
+    "frequency tuning-step digit color",
+)
+
 # Render the digital menu into the existing sprite before presenting it.
 # Add compact letter-glyph icons to each row; keep unavailable modes visibly
 # marked as such and do not imply that they decode yet.
