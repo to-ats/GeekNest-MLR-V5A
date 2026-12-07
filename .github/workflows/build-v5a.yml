@@ -35,7 +35,10 @@ jobs:
 
       - name: Apply MLR V5A customization
         run: python tools/apply_mlr.py
-\n      - name: Align V5A HF antenna path with the SW tuning range\n        run: python tools/apply_mlr_rf_path.py\n
+
+      - name: Align V5A HF antenna path with the SW tuning range
+        run: python tools/apply_mlr_rf_path.py
+
       - name: Move AIR mixer image outside FM broadcast band
         run: python tools/apply_mlr_air_image_fix.py
 
