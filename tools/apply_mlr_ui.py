@@ -210,7 +210,7 @@ if 'extern "C" void ui_draw_startup_splash' not in u:
     u += "\n" + splash_renderer
 
 old_start = "lcd = board_display_begin();\n  if (lcd) { buffered = ui_begin(theme); board_display_set_brightness(brightness); }"
-new_start = "lcd = board_display_begin();\n  if (lcd) { buffered = ui_begin(theme); board_display_set_brightness(brightness); ui_draw_startup_splash(theme); }"
+new_start = "lcd = board_display_begin();\n  if (lcd) { buffered = ui_begin(theme); board_display_set_brightness(brightness); ui_draw_startup_splash(theme); delay(5000); }"
 if old_start in r:
     r = r.replace(old_start, new_start, 1)
 elif new_start not in r:
