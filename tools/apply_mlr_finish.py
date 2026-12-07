@@ -47,7 +47,7 @@ replace_once(
 # The step's decade determines the digit position: 1 kHz -> kHz units, 10 kHz -> tens of kHz, etc.
 source = ui.read_text(encoding="utf-8")
 if '#include <string.h>' not in source:
-    source = source.replace('#include <stdlib.h>\\n', '#include <stdlib.h>\\n#include <string.h>\\n', 1)
+    source = source.replace('#include <stdlib.h>\n', '#include <stdlib.h>\n#include <string.h>\n', 1)
 ui.write_text(source, encoding="utf-8")
 replace_once(
     ui,
