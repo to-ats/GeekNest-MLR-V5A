@@ -959,7 +959,7 @@ if "case 3: set_rtty_enabled(!rtty_enabled);" not in receiver_text:
     raise SystemExit("RTTY menu action missing")
 if "digital_menu_open = true" not in receiver_text:
     raise SystemExit("Digital menu entry shortcut missing")
-if 'view.ps = rtty_enabled ? "RTTY 45.45" : rds_ps(&chip.rds);' not in receiver_text:
+if 'view.ps = cw_enabled ? "CW MORSE" : rtty_enabled ? "RTTY 45.45" : rds_ps(&chip.rds);' not in receiver_text:
     raise SystemExit("Live RDS PS source missing from display")
 receiver.write_text(receiver_text)
 
