@@ -54,6 +54,14 @@ jobs:
       - name: Add AIR and power-transition diagnostics
         run: python tools/apply_mlr_air_diagnostics.py
 
+      - name: Verify C diagnostics use C stdio
+        run: |
+          if grep -n 'Serial\\.printf' upstream/src/boards/v5a/board.c; then
+            echo "C board source contains an invalid Arduino Serial.printf reference"
+            exit 1
+          fi
+          grep -q '#include <stdio.h>' upstream/src/boards/v5a/board.c
+
       - name: Run source tests
         run: make -C upstream test
 
