@@ -100,6 +100,17 @@ if "radio_model_turn_band(&model, 1);" not in r or "BOARD_KEY_A" not in r:
     raise SystemExit("Red side-key A is not configured for frequency-bank selection")
 receiver.write_text(r)
 
+# The SI4732 driver test selects the manual 1 kHz filter, now index 1 after AUTO was added.
+driver_test = upstream / "test" / "native" / "driver_test.c"
+driver_source = driver_test.read_text()
+old_driver_filter = "reception(chip, 0, 37, 8)"
+new_driver_filter = "reception(chip, 1, 37, 8)"
+if old_driver_filter in driver_source:
+    driver_source = driver_source.replace(old_driver_filter, new_driver_filter, 1)
+elif new_driver_filter not in driver_source:
+    raise SystemExit("Cannot find AM 1 kHz driver test after adding AUTO")
+driver_test.write_text(driver_source)
+
 # Regression checks for AUTO defaults and migration from the old AM filter indices.
 test = upstream / "test" / "native" / "persistence_test.c"
 test_source = test.read_text()
