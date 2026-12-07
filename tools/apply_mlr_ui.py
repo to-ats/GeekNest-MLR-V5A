@@ -291,9 +291,9 @@ meter_new = """  if (!band->fm) {
       g.fillRect(signalLeft + i * 8, 95, 6, 9, segment);
     }
     g.setTextColor(theme.text_muted, theme.background);
-    g.setTextDatum(lgfx::textdatum_t::top_left); g.drawString("S1", signalLeft, 105);
-    g.setTextDatum(lgfx::textdatum_t::top_center); g.drawString("S5", signalLeft + 119, 105);
-    g.drawString("S9+", signalLeft + 231, 105);
+    g.setTextDatum(lgfx::textdatum_t::top_left); g.drawString("0", signalLeft, 105);
+    g.setTextDatum(lgfx::textdatum_t::top_center); g.drawString("64", signalLeft + 119, 105);
+    g.drawString("127 dBµV", signalLeft + 231, 105);
     char rssi[16], snr[16];
     if (stable) {
       snprintf(rssi, sizeof rssi, "%udBuV", signal.rssi); snprintf(snr, sizeof snr, "SNR%udB", signal.snr);
@@ -447,14 +447,14 @@ static void checkSignalRow(Surface surface, bool fm) {
   }
   assert(meter_segments == (fm ? 0 : 30));
   if (!fm) {
-    bool s1 = false, s5 = false, s9 = false;
+    bool low = false, mid = false, high = false;
     for (const auto& draw : draws) {
       if (draw.surface != surface || draw.operation != "text" || draw.y != 105) continue;
-      if (draw.text == "S1") s1 = true;
-      if (draw.text == "S5") s5 = true;
-      if (draw.text == "S9+") s9 = true;
+      if (draw.text == "0") low = true;
+      if (draw.text == "64") mid = true;
+      if (draw.text == "127 dBµV") high = true;
     }
-    assert(s1 && s5 && s9);
+    assert(low && mid && high);
   }
 }"""
 test_text = test_text[:helper_start] + new_signal_helpers + "\n" + test_text[helper_end:]
