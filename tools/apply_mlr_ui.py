@@ -12,6 +12,29 @@ r = receiver.read_text()
 h = ui_h.read_text()
 u = ui_cpp.read_text()
 
+# Extend only the HF shortwave step table with coarse 500 kHz / 1 MHz options.
+# AIR keeps its 25 kHz channel grid; FM and MW retain their dedicated steps.
+model_c = upstream / "src" / "radio" / "model.c"
+m = model_c.read_text()
+step_replacements = [
+    ("static const uint32_t sw_am_steps[] = {1000, 5000, 9000, 10000, 100000};",
+     "static const uint32_t sw_am_steps[] = {1000, 5000, 9000, 10000, 100000, 500000, 1000000};"),
+    ("static const uint32_t sw_ssb_steps[] = {10, 50, 100, 500, 1000, 10000, 100000};",
+     "static const uint32_t sw_ssb_steps[] = {10, 50, 100, 500, 1000, 10000, 100000, 500000, 1000000};"),
+    ("index < 7 ? sw_ssb_steps[index]", "index < 9 ? sw_ssb_steps[index]"),
+    ("index < 5 ? sw_am_steps[index]", "index < 7 ? sw_am_steps[index]"),
+    ("if (band == 2 && si473x_is_ssb(mode)) return 7;",
+     "if (band == 2 && si473x_is_ssb(mode)) return 9;"),
+    ("if (band == 2) return 5;", "if (band == 2) return 7;"),
+]
+for old, new in step_replacements:
+    if old not in m:
+        if new not in m:
+            raise SystemExit("Cannot safely extend HF step table: " + old)
+    else:
+        m = m.replace(old, new, 1)
+model_c.write_text(m)
+
 # The encoder's long press is the global menu gesture, regardless of focus.
 # The menu opens at 2 seconds and software power-off is deliberately disabled:
 # the physical ON/OFF switch remains the only power control.
