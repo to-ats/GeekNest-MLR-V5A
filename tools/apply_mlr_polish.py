@@ -110,7 +110,7 @@ new_begin = """bool ui_begin(ui_theme_id_t theme_id) {
   g.setTextColor(theme.text_secondary, theme.background);
   g.drawString("MI-MINO vers. 1.0.0", 160, 145);
   if (buffered) frame.pushSprite(0, 0);
-  delay(5000); // User-requested five-second TO-ATS startup screen.
+  delay(10000); // Keep the TO-ATS startup screen visible for at least ten seconds.
   return buffered;
 }"""
 if old_begin in u:
