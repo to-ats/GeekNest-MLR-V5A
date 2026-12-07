@@ -948,7 +948,7 @@ receiver_text = receiver_text.replace(
     if (lcd) {
       if (digital_menu_open)
         ui_draw_digital_menu(theme, digital_menu_selected, mlr_clock_network_enabled(),
-                             mlr_clock_network_connected(), mlr_clock_network_ntp_enabled(), rtty_enabled);
+                             mlr_clock_network_connected(), mlr_clock_network_ntp_enabled(), rtty_enabled, cw_enabled);
       else draw(false);
     }
   }"""
