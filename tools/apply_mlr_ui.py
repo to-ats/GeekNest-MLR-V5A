@@ -201,12 +201,12 @@ if "if (digital_menu_open) {\n    const uint8_t count = 9;" not in r:
 # Digital submenu selection is still rendered by the original menu; main page gets live values.
 old_draw = """      if (digital_menu_open)
         ui_draw_digital_menu(theme, digital_menu_selected, mlr_clock_network_enabled(),
-                             mlr_clock_network_connected(), mlr_clock_network_ntp_enabled(), rtty_enabled);
+                             mlr_clock_network_connected(), mlr_clock_network_ntp_enabled(), rtty_enabled, cw_enabled);
       else draw(false);"""
 new_draw = """      if (digital_menu_open) {
         if (digital_menu_page) {
           ui_draw_digital_menu(theme, digital_menu_selected, mlr_clock_network_enabled(),
-                               mlr_clock_network_connected(), mlr_clock_network_ntp_enabled(), rtty_enabled);
+                               mlr_clock_network_connected(), mlr_clock_network_ntp_enabled(), rtty_enabled, cw_enabled);
         } else {
           char step_value[20], bw_value[20], gain_value[20], mute_value[20];
           const radio_band_t* current_band = radio_model_band(&model);
