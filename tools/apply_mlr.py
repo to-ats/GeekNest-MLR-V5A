@@ -283,6 +283,7 @@ if "static void set_rtty_enabled(bool enabled)" not in receiver_text:
     serial_println("RTTY requires LSB or USB; choose a sideband mode first");
     return;
   }
+  if (enabled) { cw_enabled = false; cw_stream_active = false; board_audio_stream_enable(false); }
   rtty_enabled = enabled;
   mlr_rtty_init(&rtty_decoder);
   mlr_rtty_set_reverse(&rtty_decoder, radio_model_mode(&model) == SI473X_LSB);
@@ -418,7 +419,7 @@ if "static void set_cw_enabled(bool enabled)" not in receiver_text:
     serial_println("CW requires USB or LSB; select a sideband mode first");
     return;
   }
-  if (enabled) { rtty_enabled = false; board_audio_stream_enable(false); }
+  if (enabled) { rtty_enabled = false; rtty_stream_active = false; board_audio_stream_enable(false); }
   cw_enabled = enabled;
   mlr_cw_init(&cw_decoder);
   cw_text[0] = 0;
@@ -495,7 +496,7 @@ receiver_text = receiver_text.replace(
     'case 4: case 5: case 6: case 7: snprintf(value, sizeof value, "NON DISP."); break;',
     'case 4: snprintf(value, sizeof value, "%s", cw_enabled ? "ON" : "OFF"); break;\n      case 5: case 6: case 7: snprintf(value, sizeof value, "NON DISP."); break;', 1)
 receiver_text = receiver_text.replace(
-    'mlr_clock_network_ntp_enabled(), rtty_enabled);',
+    'mlr_clock_network_ntp_enabled(), rtty_enabled, cw_enabled);',
     'mlr_clock_network_ntp_enabled(), rtty_enabled, cw_enabled);', 1)
 if "mlr_cw_process(&cw_decoder" not in receiver_text:
     raise SystemExit("CW decoder consumer insertion failed")
@@ -719,7 +720,7 @@ receiver_text = receiver.read_text()
 ui_h = upstream / "src" / "ui" / "ui.h"
 ui_header = ui_h.read_text()
 menu_decl = """void ui_draw_digital_menu(ui_theme_id_t theme, uint8_t selected, bool wifi_enabled,
-                          bool wifi_connected, bool ntp_enabled, bool rtty_enabled);
+                          bool wifi_connected, bool ntp_enabled, bool rtty_enabled, bool cw_enabled);
 """
 if "ui_draw_digital_menu" not in ui_header:
     ui_header = ui_header.replace("void ui_capture(void);", "void ui_capture(void);\n" + menu_decl)
@@ -786,7 +787,7 @@ if "MLR modulation and HF bank labels" not in ui_source:
 menu_renderer = r'''
 extern "C" void ui_draw_digital_menu(ui_theme_id_t theme_id, uint8_t selected,
                                       bool wifi_enabled, bool wifi_connected,
-                                      bool ntp_enabled, bool rtty_enabled) {
+                                      bool ntp_enabled, bool rtty_enabled, bool cw_enabled) {
   const auto& theme = *ui_theme_get(theme_id);
   auto& g = board_display_device();
   g.fillScreen(theme.background);
@@ -815,7 +816,8 @@ extern "C" void ui_draw_digital_menu(ui_theme_id_t theme_id, uint8_t selected,
       case 1: snprintf(value, sizeof value, "%s", ntp_enabled ? "AUTO" : "OFF"); break;
       case 2: snprintf(value, sizeof value, "SERIALE"); break;
       case 3: snprintf(value, sizeof value, "%s", rtty_enabled ? "ON" : "OFF"); break;
-      case 4: case 5: case 6: case 7: snprintf(value, sizeof value, "NON DISP."); break;
+      case 4: snprintf(value, sizeof value, "%s", cw_enabled ? "ON" : "OFF"); break;
+      case 5: case 6: case 7: snprintf(value, sizeof value, "NON DISP."); break;
       default: value[0] = 0; break;
     }
     g.setTextDatum(lgfx::textdatum_t::top_right);
@@ -909,7 +911,8 @@ if "static void digital_menu_activate(void)" not in receiver_text:
       serial_println("Wi-Fi: invia W<SSID>,<PASSWORD> + Enter. Ora manuale UTC: TYYYYMMDDhhmmss + Enter. Non condividere la password.");
       break;
     case 3: set_rtty_enabled(!rtty_enabled); break;
-    case 4: case 5: case 6: case 7:
+    case 4: set_cw_enabled(!cw_enabled); break;
+    case 5: case 6: case 7:
       serial_println("Decoder non ancora disponibile in questa build.");
       break;
     case 8: digital_menu_open = false; break;
