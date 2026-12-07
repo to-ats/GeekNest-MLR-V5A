@@ -51,10 +51,13 @@ shutil.copy2(root / "mlr" / "mlr_audio_metrics.h", app / "mlr_audio_metrics.h")
 shutil.copy2(root / "mlr" / "mlr_audio_metrics.c", app / "mlr_audio_metrics.c")
 shutil.copy2(root / "test" / "native" / "audio_metrics_test.c", upstream / "test" / "native" / "audio_metrics_test.c")
 
-# Add a native-testable ITA2 RTTY decoder for 45.45 baud / 170 Hz shift.
+# Add native-testable ITA2 RTTY and Morse CW audio decoders.
 shutil.copy2(root / "mlr" / "mlr_rtty.h", app / "mlr_rtty.h")
 shutil.copy2(root / "mlr" / "mlr_rtty.c", app / "mlr_rtty.c")
 shutil.copy2(root / "test" / "native" / "rtty_test.c", upstream / "test" / "native" / "rtty_test.c")
+shutil.copy2(root / "mlr" / "mlr_cw.h", app / "mlr_cw.h")
+shutil.copy2(root / "mlr" / "mlr_cw.c", app / "mlr_cw.c")
+shutil.copy2(root / "test" / "native" / "cw_test.c", upstream / "test" / "native" / "cw_test.c")
 
 # Add the portable bounded audio FIFO and native regression test.
 shutil.copy2(root / "mlr" / "mlr_audio_ring.h", app / "mlr_audio_ring.h")
@@ -82,6 +85,10 @@ if metrics_test not in tests_text:
 rtty_test = "run rtty test/native/rtty_test.c src/app/mlr_rtty.c -lm"
 if rtty_test not in tests_text:
     tests_text += chr(10) + rtty_test
+    native_tests.write_text(tests_text)
+cw_test = "run cw test/native/cw_test.c src/app/mlr_cw.c -lm"
+if cw_test not in tests_text:
+    tests_text += chr(10) + cw_test + chr(10)
     native_tests.write_text(tests_text)
 
 # Replace the spectrum-only foreground read with continuous DMA draining.
@@ -391,6 +398,91 @@ if receiver_text.count("mlr_rtty_set_reverse(&rtty_decoder") < 2:
     raise SystemExit("RTTY sideband polarity handling missing")
 if "board_audio_stream_enable(true)" not in receiver_text:
     raise SystemExit("RTTY audio FIFO is not re-enabled after tuning")
+
+# Add a second, lightweight CW decoder to the same opt-in audio stream.
+if '#include "app/mlr_cw.h"' not in receiver_text:
+    receiver_text = receiver_text.replace('#include "app/mlr_rtty.h"',
+        '#include "app/mlr_rtty.h"\\n#include "app/mlr_cw.h"', 1)
+if "static mlr_cw_t cw_decoder;" not in receiver_text:
+    receiver_text = receiver_text.replace(
+        "static mlr_rtty_t rtty_decoder;",
+        "static mlr_rtty_t rtty_decoder;\\nstatic mlr_cw_t cw_decoder;\\n"
+        "static bool cw_enabled = false;\\nstatic bool cw_stream_active = false;\\n"
+        "static char cw_text[128];", 1)
+receiver_text = receiver_text.replace(
+    "  if (rtty_enabled) return rtty_text;",
+    "  if (cw_enabled) return cw_text;\\n  if (rtty_enabled) return rtty_text;", 1)
+if "static void set_cw_enabled(bool enabled)" not in receiver_text:
+    cw_helper = """static void set_cw_enabled(bool enabled) {
+  if (enabled && !si473x_is_ssb(radio_model_mode(&model))) {
+    serial_println("CW requires USB or LSB; select a sideband mode first");
+    return;
+  }
+  if (enabled) { rtty_enabled = false; board_audio_stream_enable(false); }
+  cw_enabled = enabled;
+  mlr_cw_init(&cw_decoder);
+  cw_text[0] = 0;
+  cw_stream_active = enabled && audio_ready && !reconfigure;
+  board_audio_stream_enable(cw_stream_active);
+  serial_println(enabled ? "CW decoder ON (700 Hz audio tone)" : "CW decoder OFF");
+  dirty = true;
+}
+static void append_cw_text(const char* text, size_t count) {
+  for (size_t i = 0; i < count; ++i) {
+    size_t length = strlen(cw_text);
+    if (length >= sizeof cw_text - 2) {
+      memmove(cw_text, cw_text + 1, sizeof cw_text - 2);
+      length = sizeof cw_text - 2;
+    }
+    cw_text[length] = text[i];
+    cw_text[length + 1] = 0;
+  }
+}
+"""
+    receiver_text = receiver_text.replace("static void long_press(void) {", cw_helper + "static void long_press(void) {", 1)
+receiver_text = receiver_text.replace(
+    "if (rtty_stream_active) board_audio_stream_enable(false);\\n  rtty_stream_active = false;",
+    "if (rtty_stream_active || cw_stream_active) board_audio_stream_enable(false);\\n  rtty_stream_active = false; cw_stream_active = false;", 1)
+receiver_text = receiver_text.replace(
+    'view.ps = rtty_enabled ? "RTTY 45.45" : rds_ps(&chip.rds);',
+    'view.ps = cw_enabled ? "CW MORSE" : rtty_enabled ? "RTTY 45.45" : rds_ps(&chip.rds);', 1)
+# Keep CW independently selectable from the digital tools menu over the same FIFO.
+receiver_text = receiver_text.replace(
+    '    else if (c == \'d\') set_rtty_enabled(!rtty_enabled);',
+    '    else if (c == \'d\') set_rtty_enabled(!rtty_enabled);\\n    else if (c == \'c\') set_cw_enabled(!cw_enabled);', 1)
+# Extend the existing bounded audio consumer; the receiver still owns all tuning/audio controls.
+receiver_text = receiver_text.replace(
+    'if (rtty_enabled && (reconfigure || chip.tuning || chip.seeking || !audio_ready)) {',
+    'if ((rtty_enabled || cw_enabled) && (reconfigure || chip.tuning || chip.seeking || !audio_ready)) {', 1)
+receiver_text = receiver_text.replace(
+    '    rtty_stream_active = false;\\n  } else if (rtty_enabled && audio_ready && !rtty_stream_active) {',
+    '    rtty_stream_active = false; cw_stream_active = false;\\n  } else if ((rtty_enabled || cw_enabled) && audio_ready && !rtty_stream_active && !cw_stream_active) {', 1)
+receiver_text = receiver_text.replace(
+    '    mlr_rtty_init(&rtty_decoder);\\n    mlr_rtty_set_reverse(&rtty_decoder, radio_model_mode(&model) == SI473X_LSB);',
+    '    if (rtty_enabled) { mlr_rtty_init(&rtty_decoder); mlr_rtty_set_reverse(&rtty_decoder, radio_model_mode(&model) == SI473X_LSB); }\\n    if (cw_enabled) mlr_cw_init(&cw_decoder);', 1)
+receiver_text = receiver_text.replace(
+    '    rtty_stream_active = true;\\n  }\\n  if (rtty_enabled && rtty_stream_active && audio_ready && !reconfigure && !chip.tuning && !chip.seeking) {',
+    '    rtty_stream_active = rtty_enabled; cw_stream_active = cw_enabled;\\n  }\\n  if ((rtty_enabled || cw_enabled) && (rtty_stream_active || cw_stream_active) && audio_ready && !reconfigure && !chip.tuning && !chip.seeking) {', 1)
+receiver_text = receiver_text.replace(
+    '      const size_t decoded_count = mlr_rtty_process(&rtty_decoder, audio_samples, audio_count, decoded, sizeof decoded);\\n      if (decoded_count) {\\n        append_rtty_text(decoded, decoded_count);',
+    '      const size_t decoded_count = rtty_enabled ? mlr_rtty_process(&rtty_decoder, audio_samples, audio_count, decoded, sizeof decoded) : mlr_cw_process(&cw_decoder, audio_samples, audio_count, decoded, sizeof decoded);\\n      if (decoded_count) {\\n        if (rtty_enabled) append_rtty_text(decoded, decoded_count); else append_cw_text(decoded, decoded_count);', 1)
+# Extend the generated digital menu to expose the CW decoder.
+receiver_text = receiver_text.replace(
+    'case 4: case 5: case 6: case 7:\\n      serial_println("Decoder non ancora disponibile in questa build.");',
+    'case 4: set_cw_enabled(!cw_enabled); break;\\n    case 5: case 6: case 7:\\n      serial_println("Decoder non ancora disponibile in questa build.");', 1)
+receiver_text = receiver_text.replace(
+    'wifi_connected, bool ntp_enabled, bool rtty_enabled) {',
+    'wifi_connected, bool ntp_enabled, bool rtty_enabled, bool cw_enabled) {', 1)
+receiver_text = receiver_text.replace(
+    'case 4: case 5: case 6: case 7: snprintf(value, sizeof value, "NON DISP."); break;',
+    'case 4: snprintf(value, sizeof value, "%s", cw_enabled ? "ON" : "OFF"); break;\\n      case 5: case 6: case 7: snprintf(value, sizeof value, "NON DISP."); break;', 1)
+receiver_text = receiver_text.replace(
+    'mlr_clock_network_ntp_enabled(), rtty_enabled);',
+    'mlr_clock_network_ntp_enabled(), rtty_enabled, cw_enabled);', 1)
+if "mlr_cw_process(&cw_decoder" not in receiver_text:
+    raise SystemExit("CW decoder consumer insertion failed")
+if 'case 4: set_cw_enabled(!cw_enabled); break;' not in receiver_text:
+    raise SystemExit("CW menu action insertion failed")
 receiver.write_text(receiver_text)
 
 
