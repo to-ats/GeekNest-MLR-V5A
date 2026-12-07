@@ -247,7 +247,8 @@ if old_draw in r:
 elif "ui_draw_main_menu(theme, digital_menu_selected, values);" not in r:
     raise SystemExit("Cannot replace menu drawing hook")
 
-# Preserve the original compact S-meter scale; RF sensitivity work must not alter its calibration or range.
+# Expand the V5A S-meter to 30 segments using the SI4732's full raw 0..127 dBµV range.
+# This is a display scale only, not a calibrated amateur S-unit measurement.
 meter_old = """  constexpr int signalLeft = 6, signalRight = rightControlX - 6, signalBarsWidth = 29;
   const int bars = stable ? constrain((signal.rssi + 5) / 6, 0, 10) : 0;
   for (int i = 0; i < 10; ++i)
@@ -282,10 +283,8 @@ meter_old = """  constexpr int signalLeft = 6, signalRight = rightControlX - 6, 
   }"""
 meter_new = """  if (!band->fm) {
     constexpr int signalLeft = 8;
-    // Preserve the receiver's established 0..10 RSSI calibration; each old level
-    // now lights three physical segments, so the scale cannot become over-sensitive.
-    const int legacyLevels = stable ? constrain((static_cast<int>(signal.rssi) + 5) / 6, 0, 10) : 0;
-    const int bars = legacyLevels * 3;
+    // Linear display across the complete 7-bit RSSI range; keep raw dBµV below.
+    const int bars = stable ? constrain((static_cast<int>(signal.rssi) * 30 + 63) / 127, 0, 30) : 0;
     for (int i = 0; i < 30; ++i) {
       const uint16_t segment = i < bars ? (i >= 27 ? theme.active : theme.status_positive)
                                         : theme.border_subtle;
