@@ -150,7 +150,7 @@ extern "C" void ui_draw_digital_menu(ui_theme_id_t theme_id, uint8_t selected,
     const uint16_t bg = focused ? theme.border_subtle : theme.background;
     const uint16_t fg = focused ? theme.control_focus : theme.text_primary;
     g.fillRect(10, y - 2, 300, 18, bg);
-    g.drawRect(13, y, 25, 13, 3, focused ? theme.active : theme.border_subtle);
+    g.drawRect(13, y, 25, 13, focused ? theme.active : theme.border_subtle);
     mlr_draw_menu_icon(g, i, 25, y + 6, focused ? theme.active : theme.accent);
     g.setTextDatum(lgfx::textdatum_t::middle_left);
     g.setTextColor(fg, bg);
