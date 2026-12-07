@@ -28,7 +28,7 @@ def main() -> None:
     replace_once(
         board,
         "void board_radio_reset(void) {\n  if (!reference_ready) board_radio_begin();",
-        "void board_radio_reset(void) {\n  Serial.printf(\"AIR-DIAG RADIO_RESET: XL9555 SI4732 reset pulse\\n\");\n  if (!reference_ready) board_radio_begin();",
+        "void board_radio_reset(void) {\n  printf(\"AIR-DIAG RADIO_RESET: XL9555 SI4732 reset pulse\\n\");\n  if (!reference_ready) board_radio_begin();",
         "SI4732 reset marker",
     )
     replace_once(
@@ -40,19 +40,19 @@ def main() -> None:
     replace_once(
         board,
         "    if (air) delay(10); // Let the SA602 supply settle before locking the LO.\n    route = next;",
-        "    if (air) delay(10); // Let the SA602 supply settle before locking the LO.\n    route = next;\n    Serial.printf(\"AIR-DIAG RF_ROUTE: %d->%d rf=%luHz mixer=%d lna=%d\\n\", (int)previous, (int)next, (unsigned long)rf_hz, air, lna);",
+        "    if (air) delay(10); // Let the SA602 supply settle before locking the LO.\n    route = next;\n    printf(\"AIR-DIAG RF_ROUTE: %d->%d rf=%luHz mixer=%d lna=%d\\n\", (int)previous, (int)next, (unsigned long)rf_hz, air, lna);",
         "RF route marker",
     )
     replace_once(
         board,
         "  if (!si5351_set_clk0(&clock_generator, rf_hz - AIR_IF_HZ)) return false;\n  lo_hz = rf_hz - AIR_IF_HZ;",
-        "  if (!si5351_set_clk0(&clock_generator, rf_hz - AIR_IF_HZ)) { Serial.printf(\"AIR-DIAG LO_FAIL: rf=%luHz lo=%luHz\\n\", (unsigned long)rf_hz, (unsigned long)(rf_hz - AIR_IF_HZ)); return false; }\n  lo_hz = rf_hz - AIR_IF_HZ;\n  Serial.printf(\"AIR-DIAG LO_LOCK_REQUEST: rf=%luHz lo=%luHz if=%uHz\\n\", (unsigned long)rf_hz, (unsigned long)lo_hz, AIR_IF_HZ);",
+        "  if (!si5351_set_clk0(&clock_generator, rf_hz - AIR_IF_HZ)) { printf(\"AIR-DIAG LO_FAIL: rf=%luHz lo=%luHz\\n\", (unsigned long)rf_hz, (unsigned long)(rf_hz - AIR_IF_HZ)); return false; }\n  lo_hz = rf_hz - AIR_IF_HZ;\n  printf(\"AIR-DIAG LO_LOCK_REQUEST: rf=%luHz lo=%luHz if=%uHz\\n\", (unsigned long)rf_hz, (unsigned long)lo_hz, AIR_IF_HZ);",
         "AIR LO marker",
     )
     replace_once(
         board,
         "  digitalWrite(PIN_POWER_HOLD, LOW);",
-        "  Serial.printf(\"AIR-DIAG BOARD_POWER_OFF: releasing GPIO4 latch\\n\");\n  digitalWrite(PIN_POWER_HOLD, LOW);",
+        "  printf(\"AIR-DIAG BOARD_POWER_OFF: releasing GPIO4 latch\\n\");\n  digitalWrite(PIN_POWER_HOLD, LOW);",
         "power-off marker",
     )
     replace_once(
