@@ -448,7 +448,7 @@ static void checkSignalRow(Surface surface, bool fm) {
     assert(s1 && s5 && s9);
   }
 }"""
-test_text = test_text[:helper_start] + new_signal_helpers + "\\n" + test_text[helper_end:]
+test_text = test_text[:helper_start] + new_signal_helpers + "\n" + test_text[helper_end:]
 rds_start = test_text.find("  // RDS reflects live synchronization,")
 rds_end = test_text.find("  // Configuration, runtime emphasis and focus", rds_start)
 if rds_start < 0 or rds_end < 0:
