@@ -338,7 +338,7 @@ receiver_text = receiver_text.replace(
 )
 receiver_text = receiver_text.replace(
     '  view.notice = power_pending ? "Release to power off" : theme_notice ? theme_text : NULL;',
-    '  view.notice = power_pending ? "Release to power off" : theme_notice ? theme_text : (strcmp(mlr_channel_bank_name(), "Radioamatori") == 0 ? "BANCO HF: RADIOAMATORI" : "BANCO HF: BROADCAST");',
+    '  view.notice = power_pending ? "Release to power off" : theme_notice ? theme_text : NULL;',
     1
 )
 receiver_text = receiver_text.replace(
