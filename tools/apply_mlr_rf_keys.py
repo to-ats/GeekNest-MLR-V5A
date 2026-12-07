@@ -16,10 +16,10 @@ elif new_am not in si_source:
     raise SystemExit("Cannot find expected AM bandwidth table; refusing to guess filter codes")
 si_settings.write_text(si_source)
 
-# AM defaults to AUTO, AGC AUTO and soft mute OFF.
+# AM defaults to AUTO, AGC AUTO and soft mute OFF; preserve the FM soft-mute default.
 settings = upstream / "src" / "radio" / "saved_settings.c"
 source = settings.read_text()
-old_default = "static const si473x_reception_t reception[4] = {{0, -1, 16}, {4, -1, 0}, {3, -1, 0}, {3, -1, 0}};"
+old_default = "static const si473x_reception_t reception[4] = {{0, -1, 16}, {0, -1, 0}, {3, -1, 0}, {3, -1, 0}};"
 new_default = "static const si473x_reception_t reception[4] = {{0, -1, 0}, {4, -1, 0}, {3, -1, 0}, {3, -1, 0}};"
 if old_default in source:
     source = source.replace(old_default, new_default, 1)
@@ -42,7 +42,7 @@ migration_anchor = "  if (!valid(&candidate)) return false;"
 migration = """  if (bytes[4] < 4) {
     uint8_t old_am_bandwidth = candidate.reception[SI473X_AM].bandwidth;
     if (old_am_bandwidth >= 7) return false;
-    candidate.reception[SI473X_AM].bandwidth = old_am_bandwidth == 0 ? 0 : old_am_bandwidth + 1;
+    candidate.reception[SI473X_AM].bandwidth = old_am_bandwidth + 1;
   }
   if (!valid(&candidate)) return false;"""
 if migration_anchor in source:
@@ -54,7 +54,7 @@ settings.write_text(source)
 # Update the in-memory defaults used before NVS restoration.
 receiver = upstream / "src" / "app" / "receiver.c"
 r = receiver.read_text()
-old_rx_default = "static si473x_reception_t reception[4] = {{0, -1, 16}, {4, -1, 0}, {3, -1, 0}, {3, -1, 0}};"
+old_rx_default = "static si473x_reception_t reception[4] = {{0, -1, 16}, {0, -1, 0}, {3, -1, 0}, {3, -1, 0}};"
 new_rx_default = "static si473x_reception_t reception[4] = {{0, -1, 0}, {4, -1, 0}, {3, -1, 0}, {3, -1, 0}};"
 if old_rx_default in r:
     r = r.replace(old_rx_default, new_rx_default, 1)
@@ -98,6 +98,7 @@ test = upstream / "test" / "native" / "persistence_test.c"
 test_source = test.read_text()
 default_anchor = "  assert(settings.theme == UI_THEME_DARK);"
 default_check = """  assert(settings.theme == UI_THEME_DARK);
+  assert(settings.reception[SI473X_FM].soft_mute_db == 16);
   assert(settings.reception[SI473X_AM].bandwidth == 0);
   int am_count = 0;
   const si473x_bandwidth_t* am_filters = si473x_bandwidths(SI473X_AM, &am_count);
@@ -113,7 +114,7 @@ legacy_check = """  // Version 3 used AM bandwidth index 0 for 1 kHz; migrate th
   const size_t am_bandwidth_offset = 16 + RADIO_BAND_COUNT * 12 + SI473X_AM * 4;
   legacy_v3[am_bandwidth_offset] = 0; checksum(legacy_v3);
   assert(radio_settings_decode(legacy_v3, &loaded));
-  assert(loaded.reception[SI473X_AM].bandwidth == 0);
+  assert(loaded.reception[SI473X_AM].bandwidth == 1);
   legacy_v3[am_bandwidth_offset] = 2; checksum(legacy_v3);
   assert(radio_settings_decode(legacy_v3, &loaded));
   assert(loaded.reception[SI473X_AM].bandwidth == 3);
