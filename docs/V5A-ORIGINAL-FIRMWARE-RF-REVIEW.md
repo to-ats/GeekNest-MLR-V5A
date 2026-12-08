@@ -109,3 +109,31 @@ The current branch is explicitly TinyRadio-derived. Its current RF routing thres
 ### Evidence still needed for a true 1.10d comparison
 
 A copy of the exact 1.10d firmware file or a full verified flash backup would allow identification and comparison of the installed image. Until then, 1.10d behavior remains a user-observed benchmark; no claim of reverse-engineering or parity is justified.
+
+## Source-level audit of the current MLR build pipeline (2026-12-08)
+
+The GitHub Actions workflow pins the TinyRadio upstream baseline to commit `21f9b52bfa57de85717beb8728c41059d63e1d4c`. This makes the current build reproducible, but it does not make it equivalent to commercial 1.10d.
+
+### Confirmed code observations
+
+- The receiver's existing serial report already exposes SI4732 RSSI, SNR, validity, AGC enabled state, gain index, soft-mute state, bandwidth, selected mode, and battery ADC/voltage. This is useful diagnostic telemetry and should be retained.
+- The V5A board layer selects DIRECT below 2 MHz, LNA from 2 MHz to below 110 MHz, and AIR mixer at/above 110 MHz. Since the model's SW band begins at 1.711 MHz, the 1.711–1.999 MHz portion currently follows DIRECT, not LNA. This is an explicit threshold mismatch with the broad label "SW/HF uses LNA"; it is not proof that changing the threshold improves reception. Compare it against the physical board behavior before altering it.
+- The route change writes the XL9555 output through a read-modify-write helper that verifies the output register. However, the current user-facing/serial report does not expose the selected route or the XL9555 output/configuration readback. Add this to diagnostics before changing route thresholds.
+- The receiver already logs AGC/gain/BW/soft-mute and audio volume separately. Do not increase global volume to compensate for low RF signal.
+- The MLR RF-key patch inserts an AM AUTO option and maps it to 3 kHz on SW and 6 kHz on LW/MW/AIR. This is an MLR-selected default, not a recovered 1.10d profile. Keep the existing manual bandwidth choices available.
+- The AIR high-side patch is isolated in the build pipeline and changes the AIR LO to RF + 10.7 MHz; its image is RF + 21.4 MHz. Do not mix this change into HF/MW experiments.
+
+### Build status and limits
+
+GitHub Actions run 515 for commit `ee35d0d79e8f1d7d029d46fae2b1703a479bbf0a` completed successfully. That confirms the pinned-source patching, native tests, V5A build/package and installer verification in CI. It does **not** validate RF sensitivity, audio quality, AIR reception, or compatibility with the user's commercial V5A on physical hardware.
+
+### Next safe code change
+
+Add a diagnostic-only RF snapshot that reports, on band transitions and on demand:
+- requested RF and SI4732 receiver/IF frequency;
+- selected DIRECT/LNA/AIR route;
+- XL9555 output and configuration register readback for both ports;
+- SI4732 mode, RSSI, SNR, AGC state, gain index, bandwidth and soft mute;
+- audio volume and battery voltage.
+
+No RF threshold, LNA enable, AGC profile, audio gain, or AIR conversion behavior is to be changed in that diagnostic commit. Once the actual register states are visible, investigate the 1.711–1.999 MHz route and HF noise with controlled A/B tests. A route change must be a separate commit and must preserve the existing LNA hardware path.
