@@ -77,3 +77,35 @@ These are software facts about the TinyRadio-derived code only. They must not be
 - There is insufficient public release-note evidence to claim what 0.2.9.14.5 and 0.2.9.14.6 changed.
 - The current TinyRadio-derived MLR branch is not yet the requested original-firmware-based implementation.
 - No firmware has been changed or flashed as part of this review.
+
+
+## User A/B observations and revised direction (2026-12-08)
+
+The following are user-reported listening observations, not laboratory measurements:
+
+- The commercial V5A firmware identified by the user as **1.10d** received across the bands and is the best known working RF baseline on this particular radio. It still needed improvements, but the user reports that reception was present.
+- TinyRadio also received MW stations, but with low audio level; the user wanted better reception and AIR support.
+- The current MLR test firmware has stronger HF hiss and very few audible HF stations. With the antenna removed the hiss decreases but remains. The radio was running from its internal battery, not USB.
+- On MW the current firmware audio level drops and hiss is less noticeable; with the earlier TinyRadio firmware some stations could still be heard, weakly.
+- The user reports that later MLR iterations improved audio in some operating modes and that the AIR conversion work substantially reduced FM-related interference. Preserve those improvements unless A/B tests show a regression.
+
+These observations do not establish whether the HF noise is caused by RF gain, the SI4732 demodulator/AGC, audio gain, front-end switching, or switching-supply coupling. Do not compensate by globally increasing audio volume or disabling/bypassing the external LNA.
+
+### Revised engineering decision
+
+Treat 1.10d as the **user-observed functional reference**, not as a source-code baseline: its exact binary/source and a verified dump have not yet been supplied or matched. The public open-source V5A binaries are a different firmware family and must not be substituted or flashed onto the user's commercial radio.
+
+The current branch is explicitly TinyRadio-derived. Its current RF routing thresholds and AM defaults therefore cannot be assumed to reproduce 1.10d. In particular, the branch's AM AUTO profile resolves to a 3 kHz filter on SW and 6 kHz on LW/MW/AIR; this is a software default, not evidence that the commercial firmware used those settings or that they are optimal for this receiver.
+
+### Next implementation sequence
+
+1. Freeze the current AIR high-side conversion as a separately testable improvement. Keep its 10.7 MHz IF and Si5351 range checks; do not mix AIR changes into HF/MW diagnosis.
+2. Compare the exact current branch against the known TinyRadio revision and inspect all MLR patches that touch SI4732 mode, AM bandwidth, AGC/gain, soft mute, volume/audio routing, XL9555 pins, and band routing.
+3. Re-establish a conservative analog baseline: SI4732 AGC automatic; no unnecessary attenuation; AM soft mute off; no global audio-volume boost; preserve the external LNA and its control path.
+4. Add diagnostics before changing RF behavior: log band/frequency/mode, selected route, XL9555 output/readback where supported, SI4732 AGC/gain/RSSI/SNR, bandwidth, soft mute, and audio level. Verify the actual expander pin states in each band.
+5. A/B test LW/MW/HF/AIR at fixed frequency, antenna, volume and location. Separate receiver noise from audio-amplifier noise and from external interference. Investigate boost-converter coupling only if measurements support it.
+6. Retain the successful MLR audio changes and AIR high-side conversion after isolated regression tests. Do not claim improved sensitivity until the physical V5A is tested.
+
+### Evidence still needed for a true 1.10d comparison
+
+A copy of the exact 1.10d firmware file or a full verified flash backup would allow identification and comparison of the installed image. Until then, 1.10d behavior remains a user-observed benchmark; no claim of reverse-engineering or parity is justified.
