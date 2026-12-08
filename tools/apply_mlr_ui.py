@@ -17,15 +17,15 @@ u = ui_cpp.read_text()
 model_c = upstream / "src" / "radio" / "model.c"
 m = model_c.read_text()
 step_replacements = [
-    ("static const uint32_t sw_am_steps[] = {5000, 9000, 10000, 100000};",
+    ("static const uint32_t sw_am_steps[] = {1000, 5000, 9000, 10000, 100000};",
      "static const uint32_t sw_am_steps[] = {5000, 9000, 10000, 100000};"),
-    ("static const uint32_t sw_ssb_steps[] = {1000, 10000, 100000};",
+    ("static const uint32_t sw_ssb_steps[] = {10, 50, 100, 500, 1000, 10000, 100000};",
      "static const uint32_t sw_ssb_steps[] = {1000, 10000, 100000};"),
-    ("index < 3 ? sw_ssb_steps[index]", "index < 9 ? sw_ssb_steps[index]"),
-    ("index < 4 ? sw_am_steps[index]", "index < 7 ? sw_am_steps[index]"),
-    ("if (band == 2 && si473x_is_ssb(mode)) return 3;",
-     "if (band == 2 && si473x_is_ssb(mode)) return 9;"),
-    ("if (band == 2) return 4;", "if (band == 2) return 7;"),
+    ("index >= 0 && index < 7 ? sw_ssb_steps[index] : 0", "index >= 0 && index < 3 ? sw_ssb_steps[index] : 0"),
+    ("index >= 0 && index < 5 ? sw_am_steps[index] : 0", "index >= 0 && index < 4 ? sw_am_steps[index] : 0"),
+    ("if (band == 2 && si473x_is_ssb(mode)) return 7;",
+     "if (band == 2 && si473x_is_ssb(mode)) return 3;"),
+    ("if (band == 2) return 5;", "if (band == 2) return 4;"),
 ]
 for old, new in step_replacements:
     if old not in m:
