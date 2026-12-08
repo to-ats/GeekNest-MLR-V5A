@@ -2,7 +2,7 @@ name: Build and publish GeekNest V5A firmware
 
 on:
   push:
-    branches: [main, review/digital-tools-foundation, fix/rf-reception-hf-air-high-side]
+    branches: [main, review/digital-tools-foundation, fix/rf-reception-hf-air-high-side, diagnostics/rf-snapshot-air-hf]
   pull_request:
     branches: [main]
   workflow_dispatch:
