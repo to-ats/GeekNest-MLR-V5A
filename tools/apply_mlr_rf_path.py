@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Align the V5A LNA route threshold with the SW band model and test it."""
+"""Restore the original TinyRadio V5A direct/LNA/AIR routing thresholds and test them."""
 from pathlib import Path
 import shutil
 
@@ -53,7 +53,7 @@ def main() -> None:
         replace_once(tests, "run model test/native/model_test.c src/radio/model.c\n",
                      "run model test/native/model_test.c src/radio/model.c\n" + command + "\n",
                      "V5A route regression test insertion")
-    print("V5A RF route threshold aligned to 1.711 MHz; route regression test installed.")
+    print("Original TinyRadio V5A RF route thresholds restored; route regression test installed.")
 
 
 if __name__ == "__main__":
