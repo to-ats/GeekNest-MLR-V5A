@@ -67,7 +67,7 @@ tests = upstream / "tools/test.sh"
 test_source = tests.read_text(encoding="utf-8")
 command = "run air_image test/native/air_image_test.c"
 if command not in test_source:
-    test_source += "\\n" + command + "\\n"
+    test_source += "\n" + command + "\n"
     tests.write_text(test_source, encoding="utf-8")
 
 print("Pinned TinyRadio AIR low-side injection preserved at 10.7 MHz IF; no experimental high-side change.")
