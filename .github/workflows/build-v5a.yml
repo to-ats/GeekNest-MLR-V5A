@@ -39,7 +39,7 @@ jobs:
       - name: Align V5A HF antenna path with the SW tuning range
         run: python tools/apply_mlr_rf_path.py
 
-      - name: Preserve original TinyRadio AIR low-side mixer conversion
+      - name: Use high-side AIR mixer injection to move the image outside FM
         run: python tools/apply_mlr_air_image_fix.py
 
       # Rebuild after vector icon and radio-menu rendering changes.
