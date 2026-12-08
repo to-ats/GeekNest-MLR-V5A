@@ -64,6 +64,9 @@ jobs:
       - name: Add AIR and power-transition diagnostics
         run: python tools/apply_mlr_air_diagnostics.py
 
+      - name: Add on-demand RF front-end snapshot to serial diagnostics
+        run: python tools/apply_mlr_rf_snapshot.py
+
       - name: Verify C diagnostics use C stdio
         run: |
           if grep -n 'Serial\\.printf' upstream/src/boards/v5a/board.c; then
