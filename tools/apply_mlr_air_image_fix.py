@@ -14,7 +14,7 @@ high_side = """  if (next != ROUTE_AIR || lo_hz == rf_hz + AIR_IF_HZ) return tru
   if (!si5351_set_clk0(&clock_generator, rf_hz + AIR_IF_HZ)) return false;
   lo_hz = rf_hz + AIR_IF_HZ;"""
 low_side = """  if (next != ROUTE_AIR || lo_hz == rf_hz - AIR_IF_HZ) return true;
-  // Preserve the pinned TinyRadio V5A low-side injection: LO = RF - IF.
+  // Low-side injection: LO = RF - IF.
   lo_hz = 0;
   if (!si5351_set_clk0(&clock_generator, rf_hz - AIR_IF_HZ)) return false;
   lo_hz = rf_hz - AIR_IF_HZ;"""
