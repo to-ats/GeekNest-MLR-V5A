@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Preserve the pinned TinyRadio V5A AIR low-side conversion baseline."""
+"""Use high-side AIR injection to move the image outside the FM broadcast band."""
 from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
@@ -13,11 +13,11 @@ high_side = """  if (next != ROUTE_AIR || lo_hz == rf_hz + AIR_IF_HZ) return tru
   lo_hz = 0;
   if (!si5351_set_clk0(&clock_generator, rf_hz + AIR_IF_HZ)) return false;
   lo_hz = rf_hz + AIR_IF_HZ;"""
-low_side = """  if (next != ROUTE_AIR || lo_hz == rf_hz - AIR_IF_HZ) return true;
-  // Low-side injection: LO = RF - IF.
+low_side = """  if (next != ROUTE_AIR || lo_hz == rf_hz + AIR_IF_HZ) return true;
+  // High-side injection: LO = RF + IF; image = RF + 2*IF, outside FM broadcast.
   lo_hz = 0;
-  if (!si5351_set_clk0(&clock_generator, rf_hz - AIR_IF_HZ)) return false;
-  lo_hz = rf_hz - AIR_IF_HZ;"""
+  if (!si5351_set_clk0(&clock_generator, rf_hz + AIR_IF_HZ)) return false;
+  lo_hz = rf_hz + AIR_IF_HZ;"""
 if high_side in source:
     source = source.replace(high_side, low_side, 1)
 elif low_side not in source:
@@ -36,15 +36,15 @@ elif base_range not in source:
     raise SystemExit("Cannot identify the pinned Si5351 /6 range; refusing to guess")
 clock.write_text(source, encoding="utf-8")
 
-# Regression test for the original 10.7 MHz IF / low-side plan.
+# Regression test for 10.7 MHz IF / high-side AIR conversion.
 test = upstream / "test/native/air_image_test.c"
 test.write_text(r"""#include <assert.h>
 #include <stdint.h>
 #include <stdio.h>
 
 enum { IF_HZ = 10700000 };
-static uint32_t air_lo(uint32_t rf) { return rf - IF_HZ; }
-static uint32_t air_image(uint32_t rf) { return air_lo(rf) - IF_HZ; }
+static uint32_t air_lo(uint32_t rf) { return rf + IF_HZ; }
+static uint32_t air_image(uint32_t rf) { return air_lo(rf) + IF_HZ; }
 
 int main(void) {
   const uint32_t air[] = {118000000, 127500000, 137000000};
@@ -52,17 +52,19 @@ int main(void) {
     const uint32_t lo = air_lo(air[i]);
     const uint32_t image = air_image(air[i]);
     const uint64_t pll = (uint64_t)lo * 6;
-    assert(lo == air[i] - 10700000U);
-    assert(image == air[i] - 21400000U);
+    assert(lo == air[i] + 10700000U);
+    assert(image == air[i] + 21400000U);
     assert(pll >= 600000000ULL && pll <= 900000000ULL);
+    assert(image < 87500000UL || image > 108000000UL);
   }
-  assert(air_lo(118000000U) == 107300000U);
-  assert(air_image(118000000U) == 96600000U);
-  puts("AIR baseline low-side conversion: IF, image placement and Si5351 PLL range passed");
+  assert(air_lo(118000000U) == 128700000U);
+  assert(air_image(118000000U) == 139400000U);
+  assert(air_lo(137000000U) == 147700000U);
+  assert((uint64_t)air_lo(137000000U) * 6 == 886200000ULL);
+  puts("AIR high-side conversion: IF, image outside FM and Si5351 PLL range passed");
   return 0;
 }
 """, encoding="utf-8")
-
 tests = upstream / "tools/test.sh"
 test_source = tests.read_text(encoding="utf-8")
 command = "run air_image test/native/air_image_test.c"
