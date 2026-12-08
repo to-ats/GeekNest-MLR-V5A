@@ -48,8 +48,7 @@ def main() -> None:
     )
     replace_once(
         board,
-        "    if (air) delay(10); // Let the SA602 supply settle before locking the LO.\n    route = next;",
-        "    if (air) delay(10); // Let the SA602 supply settle before locking the LO.\n    route = next;\n    printf(\"AIR-DIAG RF_ROUTE: %d->%d rf=%luHz mixer=%d lna=%d\\n\", (int)previous, (int)next, (unsigned long)rf_hz, air, lna);",
+        "    if (air) delay(10); // Let the SA602 supply settle before locking the LO.\n    route = next;\n    printf(\"AIR-DIAG RF_ROUTE: %d->%d rf=%luHz mixer=%d lna=%d\\n\", (int)previous, (int)next, (unsigned long)rf_hz, air, lna);\n    uint8_t out0 = 0, out1 = 0, cfg0 = 0, cfg1 = 0;\n    const bool xl_ok = xl9555_read(&expander, XL9555_OUTPUT0, &out0) && xl9555_read(&expander, XL9555_OUTPUT1, &out1) && xl9555_read(&expander, XL9555_CONFIG0, &cfg0) && xl9555_read(&expander, XL9555_CONFIG1, &cfg1);\n    printf(\"AIR-DIAG XL9555: ok=%d out0=%02x out1=%02x cfg0=%02x cfg1=%02x\\n\", xl_ok, out0, out1, cfg0, cfg1);",
         "RF route marker",
     )
     replace_once(
