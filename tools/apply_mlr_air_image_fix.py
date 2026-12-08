@@ -7,32 +7,33 @@ upstream = root / "upstream"
 
 board = upstream / "src/boards/v5a/board.c"
 source = board.read_text(encoding="utf-8")
-high_side = """  if (next != ROUTE_AIR || lo_hz == rf_hz + AIR_IF_HZ) return true;
-  // High-side injection moves the image to RF + 2*IF (21.4 MHz above AIR),
-  // outside the 87.5-108 MHz FM broadcast band.
+low_side = """  if (next != ROUTE_AIR || lo_hz == rf_hz - AIR_IF_HZ) return true;
+  // Low-side injection: LO = RF - IF.
   lo_hz = 0;
-  if (!si5351_set_clk0(&clock_generator, rf_hz + AIR_IF_HZ)) return false;
-  lo_hz = rf_hz + AIR_IF_HZ;"""
-low_side = """  if (next != ROUTE_AIR || lo_hz == rf_hz + AIR_IF_HZ) return true;
+  if (!si5351_set_clk0(&clock_generator, rf_hz - AIR_IF_HZ)) return false;
+  lo_hz = rf_hz - AIR_IF_HZ;"""
+high_side = """  if (next != ROUTE_AIR || lo_hz == rf_hz + AIR_IF_HZ) return true;
   // High-side injection: LO = RF + IF; image = RF + 2*IF, outside FM broadcast.
   lo_hz = 0;
   if (!si5351_set_clk0(&clock_generator, rf_hz + AIR_IF_HZ)) return false;
   lo_hz = rf_hz + AIR_IF_HZ;"""
-if high_side in source:
-    source = source.replace(high_side, low_side, 1)
-elif low_side not in source:
+if low_side in source:
+    source = source.replace(low_side, high_side, 1)
+elif high_side not in source:
     raise SystemExit("Cannot identify the pinned AIR mixer injection block; refusing to guess")
-if "rf_hz + AIR_IF_HZ" in source:
-    raise SystemExit("High-side AIR injection remains in board.c")
+if "rf_hz - AIR_IF_HZ" in source:
+    raise SystemExit("Low-side AIR injection remains in board.c")
 board.write_text(source, encoding="utf-8")
 
+# The V5A Si5351 uses CLK0 divide-by-six with a 600-900 MHz PLL.
+# AIR high-side LO spans 128.7-147.7 MHz; the top end requires 886.2 MHz PLL.
 clock = upstream / "src/drivers/si5351/si5351.c"
 source = clock.read_text(encoding="utf-8")
 high_range = "else if (hz >= 107300000UL && hz <= 147700000UL) divider = 6; // 144-146 MHz plus high-side AIR LO."
 base_range = "else if (hz >= 107300000UL && hz <= 135300000UL) divider = 6; // Original AIR plus 144-146 MHz."
-if high_range in source:
-    source = source.replace(high_range, base_range, 1)
-elif base_range not in source:
+if base_range in source:
+    source = source.replace(base_range, high_range, 1)
+elif high_range not in source:
     raise SystemExit("Cannot identify the pinned Si5351 /6 range; refusing to guess")
 clock.write_text(source, encoding="utf-8")
 
@@ -72,4 +73,4 @@ if command not in test_source:
     test_source += "\n" + command + "\n"
     tests.write_text(test_source, encoding="utf-8")
 
-print("Pinned TinyRadio AIR low-side injection preserved at 10.7 MHz IF; no experimental high-side change.")
+print("AIR high-side injection enabled at 10.7 MHz IF; image moved above the FM broadcast band.")
