@@ -56,6 +56,10 @@ elif new_assert not in test_text:
     raise SystemExit("Cannot locate SSB step regression assertion")
 test_text = test_text.replace("assert(radio_model_frequency(&model) == 29999800);",
                               "assert(radio_model_frequency(&model) == 29998000);", 1)
+test_text = test_text.replace("assert(radio_model_frequency(&model) == 7101100);",
+                              "assert(radio_model_frequency(&model) == 7102900);", 1)
+test_text = test_text.replace("assert(word.carrier == 7101 && word.bfo == -100);",
+                              "assert(word.carrier == 7102 && word.bfo == -900);", 1)
 model_test.write_text(test_text)
 
 # The encoder's long press is the global menu gesture, regardless of focus.
