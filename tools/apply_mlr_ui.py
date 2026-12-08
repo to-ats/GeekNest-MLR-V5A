@@ -35,6 +35,29 @@ for old, new in step_replacements:
         m = m.replace(old, new, 1)
 model_c.write_text(m)
 
+# With the reduced SW SSB table, start at 1 kHz (index 0), not the old
+# index 2 which used to mean 100 Hz and would now jump to 100 kHz.
+default_old = "memory->step = si473x_is_ssb(mode) ? 2 : (radio_model_band(model)->fm || model->band == 1 ? 2 : 0);"
+default_new = "memory->step = si473x_is_ssb(mode) ? 0 : (radio_model_band(model)->fm || model->band == 1 ? 2 : 0);"
+if default_old in m:
+    m = m.replace(default_old, default_new, 1)
+elif default_new not in m:
+    raise SystemExit("Cannot safely set the reduced HF SSB default step")
+model_c.write_text(m)
+
+# Keep the boundary regression aligned with the new 1 kHz normal SSB step.
+model_test = upstream / "test" / "native" / "model_test.c"
+test_text = model_test.read_text()
+old_assert = "assert(model.band == 2 && radio_model_mode(&model) == SI473X_USB && radio_model_step(&model) == 100);"
+new_assert = "assert(model.band == 2 && radio_model_mode(&model) == SI473X_USB && radio_model_step(&model) == 1000);"
+if old_assert in test_text:
+    test_text = test_text.replace(old_assert, new_assert, 1)
+elif new_assert not in test_text:
+    raise SystemExit("Cannot locate SSB step regression assertion")
+test_text = test_text.replace("assert(radio_model_frequency(&model) == 29999800);",
+                              "assert(radio_model_frequency(&model) == 29998000);", 1)
+model_test.write_text(test_text)
+
 # The encoder's long press is the global menu gesture, regardless of focus.
 # The menu opens at 2 seconds and software power-off is deliberately disabled:
 # the physical ON/OFF switch remains the only power control.
