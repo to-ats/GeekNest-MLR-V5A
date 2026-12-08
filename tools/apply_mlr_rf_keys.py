@@ -23,10 +23,10 @@ elif new_count not in si_source:
     raise SystemExit("Cannot find AM bandwidth count; refusing to leave AUTO unreachable")
 si_settings.write_text(si_source)
 
-# AM defaults to AUTO, AGC AUTO and soft mute OFF; preserve the FM soft-mute default.
+# AM defaults to AUTO, AGC AUTO and soft mute OFF; disable FM soft mute for weak-signal testing.
 settings = upstream / "src" / "radio" / "saved_settings.c"
 source = settings.read_text()
-old_default = "static const si473x_reception_t reception[4] = {{0, -1, 0}, {4, -1, 0}, {3, -1, 0}, {3, -1, 0}};"
+old_default = "static const si473x_reception_t reception[4] = {{0, -1, 16}, {4, -1, 0}, {3, -1, 0}, {3, -1, 0}};"
 new_default = "static const si473x_reception_t reception[4] = {{0, -1, 0}, {0, -1, 0}, {3, -1, 0}, {3, -1, 0}};"
 if old_default in source:
     source = source.replace(old_default, new_default, 1)
@@ -39,7 +39,7 @@ if "bytes[4] = 3;" in source:
     source = source.replace("bytes[4] = 3;", "bytes[4] = 5;", 1)
 elif "bytes[4] = 5;" not in source:
     raise SystemExit("Cannot find saved-settings format version")
-old_version_check = "(bytes[4] < 1 || bytes[4] > 5)"
+old_version_check = "(bytes[4] < 1 || bytes[4] > 3)"
 new_version_check = "(bytes[4] < 1 || bytes[4] > 5)"
 if old_version_check in source:
     source = source.replace(old_version_check, new_version_check, 1)
@@ -63,7 +63,7 @@ settings.write_text(source)
 # Update the in-memory defaults used before NVS restoration.
 receiver = upstream / "src" / "app" / "receiver.c"
 r = receiver.read_text()
-old_rx_default = "static si473x_reception_t reception[4] = {{0, -1, 0}, {4, -1, 0}, {3, -1, 0}, {3, -1, 0}};"
+old_rx_default = "static si473x_reception_t reception[4] = {{0, -1, 16}, {4, -1, 0}, {3, -1, 0}, {3, -1, 0}};"
 new_rx_default = "static si473x_reception_t reception[4] = {{0, -1, 0}, {0, -1, 0}, {3, -1, 0}, {3, -1, 0}};"
 if old_rx_default in r:
     r = r.replace(old_rx_default, new_rx_default, 1)
