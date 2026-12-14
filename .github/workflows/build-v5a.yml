@@ -2,7 +2,7 @@ name: Build and publish GeekNest V5A firmware
 
 on:
   push:
-    branches: [main]
+    branches: [main, develop-lw-mw-sw-encoder-digital]
   workflow_dispatch:
 
 permissions:
@@ -34,6 +34,9 @@ jobs:
       - name: Apply MLR V5A customization
         run: python tools/apply_mlr.py
 
+      - name: Apply tuning and ruler refinements
+        run: python tools/apply_mlr_refinements.py
+
       - name: Run source tests
         run: make -C upstream test
 
@@ -52,6 +55,7 @@ jobs:
           retention-days: 90
 
       - name: Publish downloadable GitHub Release
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
