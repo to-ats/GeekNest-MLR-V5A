@@ -22,7 +22,7 @@ NTP via Internet deve fornire UTC preciso quando il Wi-Fi è disponibile. Intern
 
 È presente un primo modulo di banchi fissi Broadcasting e Radioamatori. La gestione dei tasti in receiver.c sostituisce parte del comportamento originale e richiede revisione: non è ancora provato che encoder, sintonia libera e volume restino corretti.
 
-La precedente build MLR run 47310792967 era riuscita, ma non dimostra il funzionamento hardware. La successiva run 47313460872 è fallita nei test sorgente; il packaging è stato saltato. È stata corretta la patch automatica dei test per allineare i limiti a 26,1 MHz e avviata una nuova build.
+La build del branch `develop-lw-mw-sw-encoder-digital`, commit `399c4260e3fe0bea0e635b2737ea9b3480030999`, è stata completata con esito positivo il 14 dicembre 2026 (GitHub Actions run 49415053396). Sono passati patch, test sorgente, compilazione/package e verifica immagine/layout flash. L'artefatto include firmware applicativo da 1.024.736 byte, immagine completa da 4 MiB e pacchetto multi-file. SHA-256 firmware applicativo: `4e8b5fe480235d3d4aa5f37ca9e05e7bb8f03bcb30673d1e34fb11afa0f40b70`. Build automatica riuscita non equivale a prova sulla radio fisica. Il pacchetto riporta `dirty: true`: il binario è quello costruito dalla pipeline con le patch locali; l'archivio sorgente allegato non rappresenta da solo tutte le modifiche locali.
 
 ## Interventi in corso sul branch develop-lw-mw-sw-encoder-digital
 
@@ -45,6 +45,6 @@ Il progetto contiene già il buffer audio circolare e le metriche per verificare
 2. Revisione dei controlli per preservare sintonia libera e comportamento originale.
 3. Verifica documentale delle bande V5A e prova hardware prudente.
 4. Implementazione e test della schermata digitale/UTC/QTH prima di chiamare il progetto completo.
-5. Backup completo e verificato della flash originale da 4 MiB prima di qualsiasi flash.
+5. Prima del flash deve essere disponibile una copia completa e verificata della flash originale da 4 MiB. L'installer Windows può rendere facoltativa la creazione del backup durante ogni aggiornamento, se l'utente dichiara di possederne già uno; il backup resta raccomandato prima della prima installazione e dopo modifiche hardware/firmware significative. Saltare il backup non impedisce la sovrascrittura della memoria.
 
-Non installare ancora alcun BIN: la decodifica FT8/FT4, NTP e mappa QTH non sono attualmente implementati e verificati.
+L'interfaccia Windows “GeekNest V5A - Installazione assistita” non è inclusa in questo repository: qui è disponibile soltanto il firmware e la documentazione di flashing. Per modificare la stessa applicazione esistente occorre il relativo sorgente Python/progetto. Non installare ancora alcun BIN finché non è stata eseguita una prova hardware controllata; la decodifica FT8/FT4, NTP e mappa QTH non sono attualmente implementati e verificati.
