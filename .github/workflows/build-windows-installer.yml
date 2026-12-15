@@ -1,0 +1,62 @@
+name: Build TO-ATS Windows installer
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  build-installer:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - name: Checkout installer sources
+        uses: actions/checkout@v4
+        with:
+          ref: build-windows-installer
+          path: installer-repo
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Restore installer sources
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force installer-src | Out-Null
+          tar -xzf installer-repo/installer/installer-sources.tar.gz -C installer-src
+
+      - name: Install pinned dependencies
+        run: python -m pip install -r installer-src/requirements.txt
+
+      - name: Download latest successful V5A firmware artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $runId = gh run list --repo ${{ github.repository }} --workflow build-v5a.yml --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId'
+          if (-not $runId) { throw "Nessuna build firmware V5A riuscita trovata sul ramo main." }
+          gh run download $runId --repo ${{ github.repository }} --dir firmware-artifact
+          if (-not (Test-Path "firmware-artifact/geeknest-v5a-install.zip")) {
+            throw "Artifact firmware non valido: manca geeknest-v5a-install.zip"
+          }
+
+      - name: Build standalone Windows EXE and package
+        run: |
+          python installer-src/build_windows.py --artifact-dir firmware-artifact --source installer-src/installer_gui.py --output dist
+
+      - name: Upload Windows installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: TO-ATS-mi-mino-V5A-Windows-Installer
+          path: |
+            dist/INSTALLA_V5A.exe
+            dist/TO-ATS-mi-mino-V5A-Installer-Windows.zip
+            dist/TO-ATS-mi-mino-V5A-Installer-Windows-sha256sums.txt
+          if-no-files-found: error
+          retention-days: 90
