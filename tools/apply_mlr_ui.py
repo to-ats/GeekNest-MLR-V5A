@@ -235,8 +235,8 @@ if old_draw not in r:
     raise SystemExit("Cannot locate receiver redraw hook")
 r = r.replace(old_draw, new_draw, 1)
 # FM PS/RT is shown only while synchronization is valid; never display stale station text.
-r = u.find("const bool rdsVisible = !failed && !pending;")
-if r < 0:
+rds_gate_pos = u.find("const bool rdsVisible = !failed && !pending;")
+if rds_gate_pos < 0:
     raise SystemExit("Cannot locate RDS visibility gate")
 u = u.replace("const bool rdsVisible = !failed && !pending;",
               "const bool rdsVisible = !failed && !pending && view->rds_synchronized;", 1)
