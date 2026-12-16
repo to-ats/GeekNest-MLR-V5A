@@ -61,11 +61,13 @@ jobs:
       - name: Checkout MI-MINO project
         uses: actions/checkout@v4
 
-      - name: Checkout Windows installer sources
+      # Reuse the already implemented and previously CI-tested V5A installer.
+      # Pin the source revision so the installer cannot drift unexpectedly.
+      - name: Checkout existing Windows installer implementation
         uses: actions/checkout@v4
         with:
-          ref: build-windows-installer
-          path: installer-repo
+          ref: e1f79e1e1f733afad92822f29a107278ad0a4a7d
+          path: installer-src
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -78,28 +80,66 @@ jobs:
           name: MI-MINO-V5A-firmware
           path: firmware-artifact
 
-      - name: Extract installer sources
+      - name: Prepare existing installer with this MI-MINO firmware
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force installer-src | Out-Null
-          python -c "import tarfile; t=tarfile.open('installer-repo/installer/installer-sources.tar.gz','r:gz'); t.extractall('installer-src', filter='data'); t.close()"
-          $req = Get-ChildItem -Path installer-src -Filter requirements.txt -File -Recurse | Select-Object -First 1
-          if (-not $req) { throw "requirements.txt non trovato nell'archivio sorgenti installer." }
-          $src = $req.Directory.FullName
-          foreach ($name in @("build_windows.py", "installer_gui.py")) {
-            if (-not (Test-Path (Join-Path $src $name))) { throw "File installer mancante: $name" }
-          }
-          "INSTALLER_SRC=$src" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-          Write-Host "Sorgenti installer individuati in: $src"
+          $dist = "installer-src/upstream/dist"
+          New-Item -ItemType Directory -Force $dist | Out-Null
+          Copy-Item "firmware-artifact/*" $dist -Force
+          Push-Location installer-src
+          python tools/package_windows_installer.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Pop-Location
 
-      - name: Install pinned installer dependencies
-        run: python -m pip install -r "$env:INSTALLER_SRC/requirements.txt"
+      - name: Install pinned Windows packaging tools
+        run: python -m pip install pyinstaller==6.17.0 esptool==5.7.0 pyserial==3.5
 
-      - name: Build standalone Windows installer
+      - name: Build standalone Windows application
+        shell: pwsh
         run: |
-          python "$env:INSTALLER_SRC/build_windows.py" --artifact-dir firmware-artifact --source "$env:INSTALLER_SRC/installer_gui.py" --output dist
-          if (-not (Test-Path "dist/INSTALLA_V5A.exe")) { throw "INSTALLA_V5A.exe non generato." }
-          if (-not (Test-Path "dist/TO-ATS-mi-mino-V5A-Installer-Windows.zip")) { throw "Pacchetto ZIP Windows non generato." }
+          $dataFiles = @(
+            "installer-src/upstream/dist/windows-app-data/geeknest-v5a-bootloader.bin",
+            "installer-src/upstream/dist/windows-app-data/geeknest-v5a-partitions.bin",
+            "installer-src/upstream/dist/windows-app-data/geeknest-v5a-firmware.bin",
+            "installer-src/upstream/dist/windows-app-data/geeknest-v5a-full.bin",
+            "installer-src/upstream/dist/windows-app-data/geeknest-v5a-sha256sums.txt"
+          )
+          $pyArgs = @(
+            "--noconfirm", "--clean", "--onefile", "--windowed",
+            "--name", "INSTALLA_V5A",
+            "--distpath", "installer-src/build/exe",
+            "--workpath", "installer-src/build/work",
+            "--specpath", "installer-src/build",
+            "--collect-all", "esptool", "--collect-all", "serial"
+          )
+          foreach ($file in $dataFiles) {
+            $absolutePath = (Resolve-Path $file).Path
+            $pyArgs += @("--add-data", "$absolutePath;.")
+          }
+          $pyArgs += "installer-src/tools/windows-installer/installer_gui.py"
+          & pyinstaller @pyArgs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not (Test-Path "installer-src/build/exe/INSTALLA_V5A.exe")) {
+            throw "INSTALLA_V5A.exe non generato."
+          }
+
+      - name: Smoke test standalone EXE and embedded firmware
+        shell: pwsh
+        run: |
+          & installer-src/build/exe/INSTALLA_V5A.exe --self-test
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Package EXE and verify final installer
+        shell: pwsh
+        run: |
+          python installer-src/tools/package_windows_exe.py --dist installer-src/upstream/dist --exe installer-src/build/exe/INSTALLA_V5A.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python installer-src/tools/verify_windows_installer.py --dist installer-src/upstream/dist
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item "installer-src/upstream/dist/INSTALLA_V5A.exe" dist/
+          Copy-Item "installer-src/upstream/dist/geeknest-v5a-install.zip" dist/MI-MINO-V5A-Windows.zip
+          Copy-Item "installer-src/upstream/dist/geeknest-v5a-sha256sums.txt" dist/
 
       - name: Upload complete MI-MINO Windows package
         uses: actions/upload-artifact@v4
@@ -107,7 +147,7 @@ jobs:
           name: MI-MINO-V5A-Windows-Complete
           path: |
             dist/INSTALLA_V5A.exe
-            dist/TO-ATS-mi-mino-V5A-Installer-Windows.zip
-            dist/TO-ATS-mi-mino-V5A-Installer-Windows-sha256sums.txt
+            dist/MI-MINO-V5A-Windows.zip
+            dist/geeknest-v5a-sha256sums.txt
           if-no-files-found: error
           retention-days: 90
