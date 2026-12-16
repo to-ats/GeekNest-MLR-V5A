@@ -55,26 +55,6 @@ if "static uint8_t frequency_digit = 3;" not in source:
 
 # Add a helper that applies the selected place directly in Hz, without relying
 # on the old configurable STEP field.
-marker = "static void stop_seek(bool manual) {"
-helpers = r'''static bool hf_digit_tuning(void) {
-  const radio_band_t* band = radio_model_band(&model);
-  return band->ssb && !band->fm;
-}
-static void tune_hf_digit(int turns) {
-  const radio_band_t* band = radio_model_band(&model);
-  const uint32_t current = radio_model_frequency(&model);
-  const uint32_t target = mlr_frequency_digit_adjust(current, band->min_hz, band->max_hz,
-                                                      frequency_digit, turns);
-  if (target != current && radio_model_set_frequency(&model, target)) {
-    changed_configuration();
-  }
-  dirty = true;
-}
-'''
-if "static bool hf_digit_tuning(void)" not in source:
-    if marker not in source: raise SystemExit("receiver seek helper insertion point missing")
-    source = source.replace(marker, helpers + marker, 1)
-
 # On HF, each short click advances the highlighted frequency digit. Other bands
 # retain their existing field navigation and behavior.
 start = source.index("static void short_press(void) {")
@@ -99,6 +79,29 @@ short_press = """static void short_press(void) {
 }
 """
 source = source[:start] + short_press + source[end:]
+
+# Keep these helpers after short_press's replacement boundary so the function
+# range rewrite cannot accidentally delete them.
+helpers = r'''static bool hf_digit_tuning(void) {
+  const radio_band_t* band = radio_model_band(&model);
+  return band->ssb && !band->fm;
+}
+static void tune_hf_digit(int turns) {
+  const radio_band_t* band = radio_model_band(&model);
+  const uint32_t current = radio_model_frequency(&model);
+  const uint32_t target = mlr_frequency_digit_adjust(current, band->min_hz, band->max_hz,
+                                                      frequency_digit, turns);
+  if (target != current && radio_model_set_frequency(&model, target)) {
+    changed_configuration();
+  }
+  dirty = true;
+}
+'''
+turn_anchor = "static void turn(int delta) {"
+if "static void tune_hf_digit(int turns)" not in source:
+    if source.count(turn_anchor) != 1:
+        raise SystemExit("HF digit helper insertion point missing")
+    source = source.replace(turn_anchor, helpers + turn_anchor, 1)
 
 old = "case UI_FIELD_FREQUENCY: adjust_frequency(delta); break;"
 new = "case UI_FIELD_FREQUENCY: if (hf_digit_tuning()) tune_hf_digit(delta); else adjust_frequency(delta); break;"
