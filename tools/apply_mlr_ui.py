@@ -55,15 +55,16 @@ r = r[:start] + """static void button_input(uint32_t now) {
 }
 """ + r[end:]
 
-# Main menu: radio controls first, with digital/network functions on a second page.
-if "static bool digital_menu_page = false;" not in r:
-    r = r.replace("static bool digital_menu_open = false;\nstatic uint8_t digital_menu_selected = 0;",
-                  "static bool digital_menu_open = false, digital_menu_page = false;\nstatic uint8_t digital_menu_selected = 0;")
-# The existing overlay declares the menu state immediately before its use.
-if "digital_menu_page" not in r:
-    raise SystemExit("Could not add menu page state")
+# Add the MI-MINO menu state and channel-bank API without changing physical key mappings.
+if '#include "app/mlr_channel_banks.h"' not in r:
+    r = r.replace('#include "receiver.h"', '#include "receiver.h"\n#include "app/mlr_channel_banks.h"', 1)
+if "static bool digital_menu_open = false;" not in r:
+    anchor = "static int clamp(int value"
+    if anchor not in r:
+        raise SystemExit("Cannot locate receiver globals for menu state")
+    r = r.replace(anchor, "static bool digital_menu_open = false;\nstatic uint8_t digital_menu_selected = 0;\n" + anchor, 1)
 
-menu_decl = """void ui_draw_main_menu(ui_theme_id_t theme, uint8_t selected, const char* const values[9]);
+menu_decl = """void ui_draw_main_menu(ui_theme_id_t theme, uint8_t selected, const char* const values[8]);
 void ui_reset_main_menu(void);
 """
 if "ui_draw_main_menu" not in h:
@@ -73,15 +74,15 @@ main_renderer = r'''
 static bool mlr_menu_cache_valid = false;
 extern "C" void ui_reset_main_menu(void) { mlr_menu_cache_valid = false; }
 extern "C" void ui_draw_main_menu(ui_theme_id_t theme_id, uint8_t selected,
-                                   const char* const values[9]) {
+                                   const char* const values[8]) {
   const auto& theme = *ui_theme_get(theme_id);
   static ui_theme_id_t previous_theme = UI_THEME_COUNT;
   static int previous_selected = -1;
-  static char previous_values[9][24]{};
+  static char previous_values[8][24]{};
   lgfx::LGFXBase& g = buffered ? static_cast<lgfx::LGFXBase&>(frame)
                               : static_cast<lgfx::LGFXBase&>(board_display_device());
   const char* labels[] = {"Banda", "Modulazione", "Passo frequenza", "Filtro HF / FM",
-    "AGC / attenuazione", "Soft mute", "Banco HF", "Digitali / Wi-Fi", "Esci"};
+    "AGC / attenuazione", "Soft mute", "Banco HF", "Esci"};
   const bool full = !mlr_menu_cache_valid || previous_theme != theme_id;
   if (full) {
     g.fillScreen(theme.background);
@@ -94,7 +95,7 @@ extern "C" void ui_draw_main_menu(ui_theme_id_t theme_id, uint8_t selected,
     g.setTextColor(theme.text_secondary, theme.background);
     g.drawString("Ruota: scorri   Premi: seleziona   Tieni 2s: esci", 10, 159);
   }
-  for (uint8_t i = 0; i < 9; ++i) {
+  for (uint8_t i = 0; i < 8; ++i) {
     const char* value = values && values[i] ? values[i] : "--";
     const bool changed = full || previous_selected == i || selected == i ||
                          strcmp(previous_values[i], value) != 0;
@@ -145,33 +146,26 @@ activate = r'''static void mlr_menu_activate(void) {
       if (mlr_channel_step(&model, 0)) changed_configuration();
       break;
     case 7:
-      digital_menu_page = true; digital_menu_selected = 0; break;
-    case 8:
-      digital_menu_open = false; digital_menu_page = false; break;
+      digital_menu_open = false; digital_menu_selected = 0; ui_reset_main_menu(); break;
     default: break;
   }
   dirty = true;
 }
 '''
 if "static void mlr_menu_activate(void)" not in r:
-    anchor = "static void digital_menu_activate(void) {"
+    anchor = "static void short_press(void) {"
     if anchor not in r:
-        raise SystemExit("Cannot locate digital_menu_activate()")
+        raise SystemExit("Cannot locate short_press() for menu activation")
     r = r.replace(anchor, activate + "\n" + anchor, 1)
 
-# In the digital submenu, the final row returns to the radio settings menu.
-r = r.replace("case 8: digital_menu_open = false; break;",
-              "case 8: ui_reset_main_menu(); digital_menu_page = false; digital_menu_selected = 0; break;")
-
-# A short press selects the next tuning step in radio mode; inside the menu it activates the selected row.
+# Short press cycles the tuning step in receive mode and activates a menu row while the menu is open.
 start = r.find("static void short_press(void) {")
 end = r.find("\nstatic void turn(int delta) {", start)
 if start < 0 or end < 0:
     raise SystemExit("Cannot locate short_press()/turn()")
 r = r[:start] + """static void short_press(void) {
   if (digital_menu_open) {
-    if (digital_menu_page) digital_menu_activate();
-    else mlr_menu_activate();
+    mlr_menu_activate();
     return;
   }
   if (failed) retry();
@@ -180,13 +174,13 @@ r = r[:start] + """static void short_press(void) {
 }
 """ + r[end:]
 
-# Encoder rotation scrolls the active page and never changes the radio behind it.
+# Encoder rotation scrolls the eight radio settings; it never changes the radio behind the menu.
 start = r.find("static void turn(int delta) {")
 if start < 0:
     raise SystemExit("Cannot locate turn()")
 insert = """static void turn(int delta) {
   if (digital_menu_open) {
-    const uint8_t count = 9;
+    const uint8_t count = 8;
     digital_menu_selected = (uint8_t)((digital_menu_selected + (delta > 0 ? 1 : count - 1)) % count);
     dirty = true; return;
   }
@@ -194,58 +188,52 @@ insert = """static void turn(int delta) {
 brace = r.find("\n  const si473x_mode_t mode =", start)
 if brace < 0:
     raise SystemExit("Cannot locate turn() body")
-# Avoid duplicate insertion on repeated builds.
-if "if (digital_menu_open) {\n    const uint8_t count = 9;" not in r:
+if "const uint8_t count = 8;" not in r:
     r = r[:start] + insert + r[brace:]
 
-# Digital submenu selection is still rendered by the original menu; main page gets live values.
+# Render only implemented radio controls; the digital/network page is deliberately deferred.
 old_draw = """      if (digital_menu_open)
-        ui_draw_digital_menu(theme, digital_menu_selected, mlr_clock_network_enabled(),
-                             mlr_clock_network_connected(), mlr_clock_network_ntp_enabled(), rtty_enabled);
-      else draw(false);"""
+         ui_draw_digital_menu(theme, digital_menu_selected, mlr_clock_network_enabled(),
+                              mlr_clock_network_connected(), mlr_clock_network_ntp_enabled(), rtty_enabled);
+       else draw(false);"""
 new_draw = """      if (digital_menu_open) {
-        if (digital_menu_page) {
-          ui_draw_digital_menu(theme, digital_menu_selected, mlr_clock_network_enabled(),
-                               mlr_clock_network_connected(), mlr_clock_network_ntp_enabled(), rtty_enabled);
-        } else {
-          char step_value[20], bw_value[20], gain_value[20], mute_value[20];
-          const radio_band_t* current_band = radio_model_band(&model);
-          const si473x_mode_t current_mode = radio_model_mode(&model);
-          const si473x_reception_t* current_reception = settings();
-          snprintf(step_value, sizeof step_value, "%lu Hz", (unsigned long)radio_model_step(&model));
-          const uint32_t bw_hz = chip.bandwidth_hz;
-          if (current_mode == SI473X_FM) {
-            if (!bw_hz) snprintf(bw_value, sizeof bw_value, "FM AUTO");
-            else snprintf(bw_value, sizeof bw_value, "FM %luk", (unsigned long)(bw_hz / 1000));
-          } else if (si473x_is_ssb(current_mode)) {
-            if (bw_hz <= 500) snprintf(bw_value, sizeof bw_value, "CW 500 Hz");
-            else if (bw_hz <= 1000) snprintf(bw_value, sizeof bw_value, "CW 1k");
-            else if (bw_hz <= 1200) snprintf(bw_value, sizeof bw_value, "DIGI 1.2k");
-            else if (bw_hz <= 2200) snprintf(bw_value, sizeof bw_value, "VOCE 2.2k");
-            else if (bw_hz <= 3000) snprintf(bw_value, sizeof bw_value, "LARGO 3k");
-            else snprintf(bw_value, sizeof bw_value, "LARGO 4k");
-          } else {
-            if (bw_hz <= 1000) snprintf(bw_value, sizeof bw_value, "DX 1k");
-            else if (bw_hz <= 1800) snprintf(bw_value, sizeof bw_value, "DX 1.8k");
-            else if (bw_hz <= 2000) snprintf(bw_value, sizeof bw_value, "DX 2k");
-            else if (bw_hz <= 2500) snprintf(bw_value, sizeof bw_value, "DX 2.5k");
-            else if (bw_hz <= 3000) snprintf(bw_value, sizeof bw_value, "VOCE 3k");
-            else if (bw_hz <= 4000) snprintf(bw_value, sizeof bw_value, "LARGO 4k");
-            else snprintf(bw_value, sizeof bw_value, "WIDE 6k");
-          }
-          if (current_reception->gain < 0) snprintf(gain_value, sizeof gain_value, "AUTO");
-          else snprintf(gain_value, sizeof gain_value, "MAN %d", current_reception->gain);
-          snprintf(mute_value, sizeof mute_value, "%s", current_reception->soft_mute_db ? "ON" : "OFF");
-          const char* values[9] = {current_band->name, si473x_mode_name(current_mode), step_value,
-                                   bw_value, gain_value, mute_value, mlr_channel_bank_name(),
-                                   "Apri pagina", "Chiudi"};
-          ui_draw_main_menu(theme, digital_menu_selected, values);
-        }
-      } else draw(false);"""
-if old_draw in r:
-    r = r.replace(old_draw, new_draw, 1)
-elif "ui_draw_main_menu(theme, digital_menu_selected, values);" not in r:
-    raise SystemExit("Cannot replace menu drawing hook")
+         char step_value[20], bw_value[20], gain_value[20], mute_value[20];
+         const radio_band_t* current_band = radio_model_band(&model);
+         const si473x_mode_t current_mode = radio_model_mode(&model);
+         const si473x_reception_t* current_reception = settings();
+         snprintf(step_value, sizeof step_value, "%lu Hz", (unsigned long)radio_model_step(&model));
+         const uint32_t bw_hz = chip.bandwidth_hz;
+         if (current_mode == SI473X_FM) {
+           if (!bw_hz) snprintf(bw_value, sizeof bw_value, "FM AUTO");
+           else snprintf(bw_value, sizeof bw_value, "FM %luk", (unsigned long)(bw_hz / 1000));
+         } else if (si473x_is_ssb(current_mode)) {
+           if (bw_hz <= 500) snprintf(bw_value, sizeof bw_value, "CW 500 Hz");
+           else if (bw_hz <= 1000) snprintf(bw_value, sizeof bw_value, "CW 1k");
+           else if (bw_hz <= 1200) snprintf(bw_value, sizeof bw_value, "DIGI 1.2k");
+           else if (bw_hz <= 2200) snprintf(bw_value, sizeof bw_value, "VOCE 2.2k");
+           else if (bw_hz <= 3000) snprintf(bw_value, sizeof bw_value, "LARGO 3k");
+           else snprintf(bw_value, sizeof bw_value, "LARGO 4k");
+         } else {
+           if (bw_hz <= 1000) snprintf(bw_value, sizeof bw_value, "DX 1k");
+           else if (bw_hz <= 1800) snprintf(bw_value, sizeof bw_value, "DX 1.8k");
+           else if (bw_hz <= 2000) snprintf(bw_value, sizeof bw_value, "DX 2k");
+           else if (bw_hz <= 2500) snprintf(bw_value, sizeof bw_value, "DX 2.5k");
+           else if (bw_hz <= 3000) snprintf(bw_value, sizeof bw_value, "VOCE 3k");
+           else if (bw_hz <= 4000) snprintf(bw_value, sizeof bw_value, "LARGO 4k");
+           else snprintf(bw_value, sizeof bw_value, "WIDE 6k");
+         }
+         if (current_reception->gain < 0) snprintf(gain_value, sizeof gain_value, "AUTO");
+         else snprintf(gain_value, sizeof gain_value, "MAN %d", current_reception->gain);
+         snprintf(mute_value, sizeof mute_value, "%s", current_reception->soft_mute_db ? "ON" : "OFF");
+         const char* values[8] = {current_band->name, si473x_mode_name(current_mode), step_value,
+                                  bw_value, gain_value, mute_value, mlr_channel_bank_name(), "Chiudi"};
+         ui_draw_main_menu(theme, digital_menu_selected, values);
+       } else draw(false);"""
+if (old_draw in r) {
+  r=r.replace(old_draw,new_draw,1);
+} else if (!r.includes("ui_draw_main_menu(theme, digital_menu_selected, values);")) {
+  throw new Error("Cannot locate menu drawing hook");
+}
 
 # The MLR screen's signal meter is expanded to a 30-segment S-scale.
 meter_old = """  constexpr int signalLeft = 6, signalRight = rightControlX - 6, signalBarsWidth = 29;
