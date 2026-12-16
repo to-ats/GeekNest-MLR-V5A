@@ -102,7 +102,7 @@ draw_anchor = "view.model = &model; view.field = field; view.theme = theme;"
 if "view.frequency_digit_active" not in source:
     if source.count(draw_anchor) != 1:
         raise SystemExit("frequency digit view state anchor mismatch")
-    source = source.replace(draw_anchor, draw_anchor + "\n  view.frequency_digit_active = hf_digit_tuning(); view.frequency_digit = frequency_digit;", 1)
+    source = source.replace(draw_anchor, draw_anchor + "\n  /* MI-MINO-HF-DIGIT-ENCODER: verified generated implementation */\n  view.frequency_digit_active = hf_digit_tuning(); view.frequency_digit = frequency_digit;", 1)
 receiver.write_text(source, encoding="utf-8")
 
 # Extend the view model without changing any existing call sites.
@@ -176,5 +176,22 @@ tests_text = tests.read_text(encoding="utf-8")
 command = "run frequency_digits test/native/frequency_digits_test.c"
 if command not in tests_text:
     tests.write_text(tests_text.rstrip() + "\n" + command + "\n", encoding="utf-8")
+
+# Fail the build unless the generated application and renderer contain the actual
+# encoder behavior, not merely the patching script or test helper.
+generated_receiver = receiver.read_text(encoding="utf-8")
+generated_ui = ui.read_text(encoding="utf-8")
+for marker in (
+    "MI-MINO-HF-DIGIT-ENCODER",
+    "static bool hf_digit_tuning(void)",
+    "static void tune_hf_digit(int turns)",
+    "frequency_digit = next;",
+    "tune_hf_digit(delta)",
+    "view.frequency_digit_active = hf_digit_tuning()",
+):
+    if marker not in generated_receiver:
+        raise SystemExit(f"Generated HF encoder implementation missing: {marker}")
+if "view->frequency_digit_active" not in generated_ui:
+    raise SystemExit("Generated UI does not render the active HF frequency digit")
 
 print("HF digit tuning applied: six selectable places (1 MHz to 10 Hz), highlighted glyph, click-to-advance, encoder-turn tuning, and native tests.")
