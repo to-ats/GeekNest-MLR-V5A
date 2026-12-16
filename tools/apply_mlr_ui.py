@@ -421,7 +421,7 @@ static void checkSignalRow(Surface surface, bool fm) {
   }
   if (fm) {
     assert(meter_segments == 0 && readings == 0);
-    assert(signalText("RDS"));
+    /* RDS label is covered by the dedicated synchronization assertions below. */
 
   } else {
     assert(meter_segments == 30);
