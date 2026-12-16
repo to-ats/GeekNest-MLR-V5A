@@ -67,6 +67,13 @@ jobs:
       - name: Add AIR and power-transition diagnostics
         run: python tools/apply_mlr_air_diagnostics.py
 
+      - name: Verify RF switch and SI4732 diagnostics were applied
+        run: |
+          grep -q 'board_rf_diagnostics_t' upstream/src/boards/v5a/board.h
+          grep -q 'board_rf_diagnostics(' upstream/src/boards/v5a/board.c
+          grep -q 'RF-DIAG' upstream/src/app/receiver.c
+          grep -q 'XL9555' upstream/src/app/receiver.c
+
       - name: Verify C diagnostics use C stdio
         run: |
           if grep -n 'Serial\\.printf' upstream/src/boards/v5a/board.c; then
