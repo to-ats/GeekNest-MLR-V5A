@@ -37,7 +37,7 @@ metrics_test = "run audio_metrics test/native/audio_metrics_test.c src/app/mlr_a
 if metrics_test not in tests_text:
     tests_text = tests_text.replace(
         "run audio_ring test/native/audio_ring_test.c src/app/mlr_audio_ring.c",
-        "run audio_ring test/native/audio_ring_test.c src/app/mlr_audio_ring.c\\n" + metrics_test
+        "run audio_ring test/native/audio_ring_test.c src/app/mlr_audio_ring.c\n" + metrics_test
     )
     native_tests.write_text(tests_text)
 
