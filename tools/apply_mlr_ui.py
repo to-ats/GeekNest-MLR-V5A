@@ -23,10 +23,10 @@ if start < 0 or end < 0:
     raise SystemExit("Cannot locate long_press()/short_press() for menu gesture patch")
 r = r[:start] + """static void long_press(void) {
   if (digital_menu_open) {
-    digital_menu_open = false; digital_menu_page = false; digital_menu_selected = 0;
+    digital_menu_open = false; digital_menu_selected = 0;
   } else {
     ui_reset_main_menu();
-    digital_menu_open = true; digital_menu_page = false; digital_menu_selected = 0;
+    digital_menu_open = true; digital_menu_selected = 0;
   }
   dirty = true;
 }
