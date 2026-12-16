@@ -442,8 +442,8 @@ static void checkSignalRow(Surface surface, bool fm) {
   }
   if (fm) {
     assert(meter_segments == 0 && readings == 0);
-    assert(find(surface, "text", 8, 96).text == "PS:");
-    assert(find(surface, "text", 8, 111).text == "RT:");
+    assert(find(surface, "text", 8, 96).text == "RT");
+    assert(signalText("TESTO RDS IN SCORRIMENTO"));
   } else {
     assert(meter_segments == 30);
     assert(readings == 4 && previousRight <= 312);
@@ -464,16 +464,16 @@ new_rds_test = """  // FM keeps frequency visible and reserves the lower informa
     view.ps = "RADIO TEST";
     view.message = "TESTO RDS IN SCORRIMENTO";
     draws.clear(); ui_draw(&view);
-    assert(signalText("PS:") && signalText("RADIO TEST"));
-    assert(signalText("RT:") && signalText("TESTO RDS IN SCORRIMENTO"));
+    assert(signalText("RADIO TEST") && signalText("RT"));
+    assert(signalText("TESTO RDS IN SCORRIMENTO"));
     assert(!signalText("RDS") && !signalText("SNR--dB"));
     checkSignalRow(PANEL, true);
     view.pending = true;
     draws.clear(); ui_draw(&view);
-    assert(signalText("PS:") && signalText("RT:"));
+    assert(signalText("RADIO TEST") && signalText("RT"));
     view.pending = false; view.failed = true;
     draws.clear(); ui_draw(&view);
-    assert(signalText("PS:") && signalText("RT:"));
+    assert(signalText("RADIO TEST") && signalText("RT"));
     view.failed = false;
   }
   assert(radio_model_set_band(&model, 1));
