@@ -76,11 +76,13 @@ new = """else if (hf_digit_tuning()) {
     frequency_digit = (uint8_t)((frequency_digit + 1) % 6);
     dirty = true;
   } else { field = (ui_field_t)((field + 1) % UI_FIELD_COUNT); dirty = true; }"""
-replace_once(receiver, old, new, "HF encoder short-click digit selection")
+if source.count(old) != 1: raise SystemExit("HF encoder short-click anchor mismatch")
+source = source.replace(old, new, 1)
 
 old = "case UI_FIELD_FREQUENCY: adjust_frequency(delta); break;"
 new = "case UI_FIELD_FREQUENCY: if (hf_digit_tuning()) tune_hf_digit(delta); else adjust_frequency(delta); break;"
-replace_once(receiver, old, new, "HF encoder digit tuning")
+if source.count(old) != 1: raise SystemExit("HF encoder digit-turn anchor mismatch")
+source = source.replace(old, new, 1)
 
 # Expose the selected place to the renderer.
 draw_anchor = "view.model = &model; view.field = field; view.theme = theme;"
