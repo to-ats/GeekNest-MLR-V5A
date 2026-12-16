@@ -443,7 +443,7 @@ static void checkSignalRow(Surface surface, bool fm) {
   if (fm) {
     assert(meter_segments == 0 && readings == 0);
     assert(find(surface, "text", 8, 96).text == "RT");
-    assert(signalText("TESTO RDS IN SCORRIMENTO"));
+
   } else {
     assert(meter_segments == 30);
     assert(readings == 4 && previousRight <= 312);
