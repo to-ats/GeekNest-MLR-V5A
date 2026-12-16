@@ -372,8 +372,8 @@ band_label = r'''
     g.setTextDatum(lgfx::textdatum_t::top_right); g.drawString(band_label, 310, 55);
 '''
 u = u.replace(freq_unit, freq_unit + band_label, 1)
-if "if (showPs || showRt) {" in u or "signalBarsWidth = 60" in u:
-    raise SystemExit("Old RDS-over-frequency or narrow meter layout remains")
+if "signalBarsWidth = 60" in u:
+    raise SystemExit("Narrow S-meter layout remains")
 if "if (!band->fm)" not in u or "for (int i = 0; i < 30; ++i)" not in u or 'g.print("RDS");' not in u:
     raise SystemExit("Wide HF meter or FM RDS status layout missing")
 
@@ -421,7 +421,7 @@ static void checkSignalRow(Surface surface, bool fm) {
   }
   if (fm) {
     assert(meter_segments == 0 && readings == 0);
-    assert(find(surface, "text", 8, 96).text == "RT");
+    assert(signalText("RDS"));
 
   } else {
     assert(meter_segments == 30);
@@ -443,4 +443,4 @@ if "const auto* current_band" in r:
 # Persist modifications only after every expected anchor was found.
 receiver.write_text(r)
 ui_cpp.write_text(u)
-print("MLR V5A menu/UI refinement applied: 2-second global menu, radio settings page, digital submenu, long S-meter, physical-switch-only power-off.")
+print("MI-MINO V5A UI applied: 2-second radio menu, tuning-step shortcut, 30-segment HF meter and preserved FM RDS.")
