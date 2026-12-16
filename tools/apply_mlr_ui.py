@@ -351,12 +351,6 @@ if old_frequency_size not in u:
     raise SystemExit("Cannot locate frequency sizing")
 u = u.replace(old_frequency_size, "constexpr int textTop = 24, textHeight = 40, regionWidth = 304;", 1)
 
-# Reduce the frequency numerals slightly and reserve a clean strip for the HF band divisions.
-old_frequency_size = "constexpr int textTop = 22, textHeight = 46, regionWidth = 304;"
-if old_frequency_size not in u:
-    raise SystemExit("Cannot locate frequency sizing")
-u = u.replace(old_frequency_size, "constexpr int textTop = 24, textHeight = 40, regionWidth = 304;", 1)
-
 # FM station name replaces the large frequency field, at the same font size.
 # If PS is unavailable, the original frequency branch remains the fallback.
 if "  if (showPs || showRt) {" not in u:
