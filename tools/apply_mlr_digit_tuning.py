@@ -148,7 +148,9 @@ new = r'''    if (view->frequency_digit_active) {
                      theme.background);
       g.drawString(frequency.number, 8, baseline);
     }'''
-replace_once(ui, old, new, "per-digit frequency rendering")
+if ui_source.count(old) != 1:
+    raise SystemExit("per-digit frequency rendering: expected one anchor")
+ui_source = ui_source.replace(old, new, 1)
 ui.write_text(ui_source, encoding="utf-8")
 
 # Unit test the six place values and the band-edge guards.
