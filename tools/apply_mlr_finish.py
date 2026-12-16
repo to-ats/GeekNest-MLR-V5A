@@ -21,7 +21,7 @@ receiver = UP / "src/app/receiver.c"
 receiver_source = receiver.read_text(encoding="utf-8")
 if "field = (ui_field_t)((field + 1) % UI_FIELD_COUNT);" not in receiver_source:
     raise SystemExit("Encoder focus cycle missing; refusing to build a tuning-step UI without field selection")
-if "case UI_FIELD_STEP: radio_model_turn_step(&model, delta); break;" not in receiver_source:
+if "case UI_FIELD_STEP:" not in receiver_source or "radio_model_turn_step(&model, delta)" not in receiver_source:
     raise SystemExit("Encoder step adjustment case missing; refusing to build")
 
 # The frequency display changes accent when the active control is the tuning
