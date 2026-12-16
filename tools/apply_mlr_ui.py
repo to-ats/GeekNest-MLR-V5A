@@ -163,7 +163,7 @@ if "static void mlr_menu_activate(void)" not in r:
 r = r.replace("case 8: digital_menu_open = false; break;",
               "case 8: ui_reset_main_menu(); digital_menu_page = false; digital_menu_selected = 0; break;")
 
-# A short press activates the highlighted menu entry; normal short-press behavior is unchanged.
+# A short press selects the next tuning step in radio mode; inside the menu it activates the selected row.
 start = r.find("static void short_press(void) {")
 end = r.find("\nstatic void turn(int delta) {", start)
 if start < 0 or end < 0:
@@ -176,7 +176,7 @@ r = r[:start] + """static void short_press(void) {
   }
   if (failed) retry();
   else if (seek_mode || chip.seeking || pending_seek) stop_seek(true);
-  else { field = (ui_field_t)((field + 1) % UI_FIELD_COUNT); dirty = true; }
+  else { radio_model_turn_step(&model, 1); dirty = true; }
 }
 """ + r[end:]
 
