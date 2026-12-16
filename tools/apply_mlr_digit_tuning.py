@@ -100,8 +100,9 @@ source = source.replace(old, new, 1)
 # Expose the selected place to the renderer.
 draw_anchor = "view.model = &model; view.field = field; view.theme = theme;"
 if "view.frequency_digit_active" not in source:
-    replace_once(receiver, draw_anchor, draw_anchor + "\n  view.frequency_digit_active = hf_digit_tuning(); view.frequency_digit = frequency_digit;",
-                 "frequency digit view state")
+    if source.count(draw_anchor) != 1:
+        raise SystemExit("frequency digit view state anchor mismatch")
+    source = source.replace(draw_anchor, draw_anchor + "\n  view.frequency_digit_active = hf_digit_tuning(); view.frequency_digit = frequency_digit;", 1)
 receiver.write_text(source, encoding="utf-8")
 
 # Extend the view model without changing any existing call sites.
