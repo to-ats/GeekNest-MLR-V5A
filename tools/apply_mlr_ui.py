@@ -88,7 +88,7 @@ extern "C" void ui_draw_main_menu(ui_theme_id_t theme_id, uint8_t selected,
     g.setFont(&fonts::Font0); g.setTextSize(1);
     g.setTextDatum(lgfx::textdatum_t::top_left);
     g.setTextColor(theme.accent, theme.background);
-    g.drawString("MLR  /  CONTROLLO RICEZIONE", 10, 7);
+    g.drawString("MI-MINO  /  CONTROLLO RICEZIONE", 10, 7);
     g.drawFastHLine(8, 22, 304, theme.border_subtle);
     g.drawFastHLine(8, 154, 304, theme.border_subtle);
     g.setTextColor(theme.text_secondary, theme.background);
