@@ -57,8 +57,7 @@ static void tune_hf_digit(int turns) {
   const uint32_t current = radio_model_frequency(&model);
   const uint32_t target = mlr_frequency_digit_adjust(current, band->min_hz, band->max_hz,
                                                       frequency_digit, turns);
-  if (target != current) {
-    radio_model_set_frequency(&model, target);
+  if (target != current && radio_model_set_frequency(&model, target)) {
     changed_configuration();
   }
   dirty = true;
@@ -78,7 +77,15 @@ short_press = """static void short_press(void) {
   else if (seek_mode || chip.seeking || pending_seek) stop_seek(true);
   else if (hf_digit_tuning()) {
     field = UI_FIELD_FREQUENCY;
-    frequency_digit = (uint8_t)((frequency_digit + 1) % 6);
+    if (si473x_is_ssb(radio_model_mode(&model))) {
+      frequency_digit = (uint8_t)((frequency_digit + 1) % 6);
+    } else {
+      // SI4732 AM tuning is on a 1 kHz grid; do not select unrepresentable 10/100 Hz places.
+      static const uint8_t am_digits[4] = {2, 3, 4, 5};
+      uint8_t next = 0;
+      for (uint8_t i = 0; i < 4; ++i) if (am_digits[i] == frequency_digit) next = am_digits[(i + 1) % 4];
+      frequency_digit = next;
+    }
     dirty = true;
   } else { field = (ui_field_t)((field + 1) % UI_FIELD_COUNT); dirty = true; }
 }
@@ -113,7 +120,7 @@ old = "    g.drawString(frequency.number, 8, baseline);"
 new = r'''    if (view->frequency_digit_active) {
       const int length = (int)strlen(frequency.number);
       int selected = -1;
-      int place = (int)view->frequency_digit + 1; // skip the final 1 Hz digit
+      int place = (int)view->frequency_digit + 2; // skip the final 1 Hz digit; digit 0 is 10 Hz.
       for (int i = length - 1; i >= 0; --i) {
         if (frequency.number[i] >= '0' && frequency.number[i] <= '9') {
           if (place == 1) { selected = i; break; }
