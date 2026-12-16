@@ -43,6 +43,10 @@ with an ATS Mini architecture.
 7. **Additional decoders** — CW, RTTY, PSK31, WSPR and NAVTEX one at a time,
    each with reproducible test vectors.
 
+A branch-only GitHub Actions workflow validates both overlay stages, native tests, the
+V5A package and its flash layout. Its artifact is a candidate for analysis, not a
+radio-ready release.
+
 ## Non-negotiable acceptance gates
 
 - No Phoenix binary is ever flashed to the V5A.
