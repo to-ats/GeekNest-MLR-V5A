@@ -45,33 +45,13 @@ with zipfile.ZipFile(INSTALL) as archive:
         sys.exit("ERROR: standalone app BIN differs from installation ZIP app BIN")
     if archive.read(f"{PREFIX}-full.bin") != full:
         sys.exit("ERROR: full BIN differs from installation ZIP full BIN")
-    required_installer = ("INSTALLA_V5A.bat", "install_v5a.py", "installer_gui.py", "LEGGIMI_INSTALLAZIONE.txt", f"{PREFIX}-sha256sums.txt")
+    required_installer = ("installer_gui.py", "LEGGIMI_INSTALLAZIONE.txt", f"{PREFIX}-sha256sums.txt", "FLASHING.txt")
     for name in required_installer:
         if name not in archive.namelist():
             sys.exit(f"ERROR: installation ZIP is missing Windows installer component {name}")
-    flashing = archive.read("FLASHING.txt").decode("utf-8")
-    if "boot_app0" in flashing or "0xe000" in flashing.lower() or "all four files" in flashing:
-        sys.exit("ERROR: FLASHING.txt still contains obsolete OTA/0xE000 instructions")
-    if "all three files" not in flashing:
-        sys.exit("ERROR: FLASHING.txt does not describe the three-file V5A layout")
-    lines = flashing.splitlines()
-    heading = next((i for i, line in enumerate(lines) if line.strip().startswith("Multi-file installation")), None)
-    if heading is None:
-        sys.exit("ERROR: FLASHING.txt is missing the multi-file installation section")
-    command_lines = []
-    for line in lines[heading + 1:]:
-        if not line.strip():
-            if command_lines:
-                break
-            continue
-        command_lines.append(line.strip())
-    multi_command = " ".join(command_lines).lower()
-    if ("python -m esptool" not in multi_command or "write_flash" not in multi_command
-            or not all(offset in multi_command for offset in ("0x1000", "0x8000", "0x10000"))
-            or "0xe000" in multi_command or "boot_app0" in multi_command):
-        sys.exit("ERROR: FLASHING.txt multi-file command does not match the V5A flash offsets")
-    installer_source = archive.read("install_v5a.py").decode("utf-8")
-    compile(installer_source, "install_v5a.py", "exec")
+    flashing = archive.read("FLASHING.txt").decode("utf-8").lower()
+    if "installa_v5a.exe" not in flashing or "write_flash" in flashing or "esptool" in flashing:
+        sys.exit("ERROR: package must direct users to the backup-first Windows EXE only")
     compile(archive.read("installer_gui.py").decode("utf-8"), "installer_gui.py", "exec")
     for line in archive.read(f"{PREFIX}-sha256sums.txt").decode("utf-8").splitlines():
         digest, filename = line.split(maxsplit=1)

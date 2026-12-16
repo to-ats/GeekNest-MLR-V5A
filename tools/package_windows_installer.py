@@ -8,9 +8,7 @@ dist = Path("upstream/dist")
 root = Path("tools/windows-installer")
 archive_path = dist / "geeknest-v5a-install.zip"
 members = {
-    # The standalone EXE is the only supported flashing entry point.
-    # Do not ship the legacy batch/CLI scripts: they write bootloader and
-    # partition table, unlike the fail-closed backup-first GUI.
+    # The standalone backup-first GUI is the only supported flashing path.
     "installer_gui.py": root / "installer_gui.py",
     "LEGGIMI_INSTALLAZIONE.txt": root / "LEGGIMI.txt",
 }
@@ -37,6 +35,13 @@ with zipfile.ZipFile(archive_path, "a", compression=zipfile.ZIP_DEFLATED, compre
             raise SystemExit(f"Missing firmware payload in install ZIP: {name}")
         lines.append(f"{hashlib.sha256(data).hexdigest()}  {name}")
     archive.writestr("geeknest-v5a-sha256sums.txt", "\n".join(lines) + "\n")
+    archive.writestr(
+        "FLASHING.txt",
+        "INSTALLAZIONE SUPPORTATA: avviare INSTALLA_V5A.exe.\\n"
+        "Il programma verifica il modello, esegue e verifica il backup completo da 4 MiB, "
+        "controlla la compatibilita delle partizioni e scrive solo il firmware applicativo a 0x10000.\\n"
+        "Non usare procedure manuali esptool e non scrivere bootloader, partizioni o full.bin.\\n"
+    )
 
 sums_path = dist / "geeknest-v5a-sha256sums.txt"
 if not sums_path.is_file():
