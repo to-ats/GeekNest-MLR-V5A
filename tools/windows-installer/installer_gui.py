@@ -43,7 +43,7 @@ def sha256_file(path: Path) -> str:
 class V5AInstaller:
     def __init__(self, root: tk.Tk):
         self.root = root
-        self.root.title("GeekNest V5A - Installazione assistita")
+        self.root.title("MI-MINO V5A - Installazione assistita")
         self.root.minsize(650, 500)
         self.events: queue.Queue = queue.Queue()
         self.busy = False
@@ -101,7 +101,7 @@ class V5AInstaller:
 
         hero = ttk.Frame(outer, style="Hero.TFrame", padding=(20, 17))
         hero.pack(fill="x", pady=(0, 12))
-        ttk.Label(hero, text="GeekNest V5A", style="HeroTitle.TLabel").pack(anchor="w")
+        ttk.Label(hero, text="MI-MINO V5A", style="HeroTitle.TLabel").pack(anchor="w")
         ttk.Label(hero, text="ASSISTENTE DI CONTROLLO • BACKUP • AGGIORNAMENTO",
                   style="HeroSub.TLabel").pack(anchor="w", pady=(3, 0))
 
@@ -178,7 +178,7 @@ class V5AInstaller:
         ttk.Button(footer, text="Apri cartella backup",
                    command=self.open_backup_folder).pack(side="left")
         ttk.Button(footer, text="Chiudi", command=self.close).pack(side="right")
-        ttk.Label(footer, text="GeekNest V5A • installazione assistita",
+        ttk.Label(footer, text="MI-MINO V5A • installazione assistita",
                   style="Footer.TLabel").pack(side="right", padx=12)
 
     def log_line(self, text: str):

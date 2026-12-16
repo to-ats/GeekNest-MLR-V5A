@@ -8,8 +8,9 @@ dist = Path("upstream/dist")
 root = Path("tools/windows-installer")
 archive_path = dist / "geeknest-v5a-install.zip"
 members = {
-    "INSTALLA_V5A.bat": root / "INSTALLA_V5A.bat",
-    "install_v5a.py": root / "install_v5a.py",
+    # The standalone EXE is the only supported flashing entry point.
+    # Do not ship the legacy batch/CLI scripts: they write bootloader and
+    # partition table, unlike the fail-closed backup-first GUI.
     "installer_gui.py": root / "installer_gui.py",
     "LEGGIMI_INSTALLAZIONE.txt": root / "LEGGIMI.txt",
 }
