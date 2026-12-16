@@ -61,6 +61,9 @@ jobs:
       - name: Apply V5A encoder, digital-menu and installer finishing pass
         run: python tools/apply_mlr_finish.py
 
+      - name: Add RF switch, LO and SI4732 diagnostics
+        run: python tools/apply_mlr_rf_diagnostics.py
+
       - name: Add AIR and power-transition diagnostics
         run: python tools/apply_mlr_air_diagnostics.py
 
