@@ -86,7 +86,20 @@ elif "static si473x_reception_t effective_settings(void)" not in r:
 
 old_apply = "if (!si473x_set_reception(&chip, settings())) fail(); else reception_dirty = false;"
 new_apply = """const si473x_reception_t effective = effective_settings();
-      if (!si473x_set_reception(&chip, &effective)) fail(); else reception_dirty = false;"""
+      int filter_count = 0;
+      (void)si473x_bandwidths(radio_model_mode(&model), &filter_count);
+      serial_printf("RX-APPLY mode=%s bw_ui=%u bw_chip=%u/%d gain=%d softmute=%u\\n",
+                    si473x_mode_name(radio_model_mode(&model)), settings()->bandwidth,
+                    effective.bandwidth, filter_count, effective.gain, effective.soft_mute_db);
+      if (!si473x_set_reception(&chip, &effective)) {
+        serial_printf("RX-APPLY-FAIL mode=%s error=%s\\n",
+                      si473x_mode_name(radio_model_mode(&model)), si473x_error_text(&chip));
+        fail();
+      } else {
+        reception_dirty = false;
+        serial_printf("RX-APPLY-OK mode=%s bw_hz=%lu\\n",
+                      si473x_mode_name(radio_model_mode(&model)), (unsigned long)chip.bandwidth_hz);
+      }"""
 if old_apply in r:
     r = r.replace(old_apply, new_apply, 1)
 elif "const si473x_reception_t effective = effective_settings();" not in r:
