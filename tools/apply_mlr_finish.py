@@ -15,15 +15,14 @@ def replace_once(path: Path, old: str, new: str, label: str) -> None:
     path.write_text(source.replace(old, new, 1), encoding="utf-8")
 
 
-# A short encoder click still advances the step immediately, but now leaves
-# the step field highlighted so the operator can see which control was changed.
+# Keep the original field-cycle behavior: a short click changes focus,
+# and encoder rotation edits the focused field (frequency, band, mode or step).
 receiver = UP / "src/app/receiver.c"
-replace_once(
-    receiver,
-    "    radio_model_turn_step(&model, 1);\n    dirty = true;",
-    "    radio_model_turn_step(&model, 1);\n    field = UI_FIELD_STEP;\n    dirty = true;",
-    "encoder step highlight",
-)
+receiver_source = receiver.read_text(encoding="utf-8")
+if "field = (ui_field_t)((field + 1) % UI_FIELD_COUNT);" not in receiver_source:
+    raise SystemExit("Encoder focus cycle missing; refusing to build a tuning-step UI without field selection")
+if "case UI_FIELD_STEP: radio_model_turn_step(&model, delta); break;" not in receiver_source:
+    raise SystemExit("Encoder step adjustment case missing; refusing to build")
 
 # The frequency display changes accent when the active control is the tuning
 # step, not only when the frequency itself has focus.
