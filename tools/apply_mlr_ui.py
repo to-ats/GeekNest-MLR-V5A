@@ -431,6 +431,13 @@ static void checkSignalRow(Surface surface, bool fm) {
 if old_signal_helpers not in test_text:
     raise SystemExit("Cannot locate original UI signal-row regression helpers")
 test_text = test_text.replace(old_signal_helpers, new_signal_helpers, 1)
+# FM deliberately has no S-meter; its RDS identity/status area takes that space.
+test_text = test_text.replace(
+    'assert(signalText("SNR255dB") && !signalText("RF255") && !signalText("P1"));',
+    'assert(!signalText("SNR255dB") && !signalText("RF255") && !signalText("P1"));')
+test_text = test_text.replace(
+    'assert(signalText("RDS")->color == theme.active && signalText("SNR--dB"));',
+    'assert(signalText("RDS")->color == theme.active && !signalText("SNR--dB"));')
 test_path.write_text(test_text)
 
 
