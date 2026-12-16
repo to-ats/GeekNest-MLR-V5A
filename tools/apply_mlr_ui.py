@@ -234,6 +234,13 @@ new_draw = """  if (dirty && now - last_draw >= 50) {
 if old_draw not in r:
     raise SystemExit("Cannot locate receiver redraw hook")
 r = r.replace(old_draw, new_draw, 1)
+# FM PS/RT is shown only while synchronization is valid; never display stale station text.
+r = u.find("const bool rdsVisible = !failed && !pending;")
+if r < 0:
+    raise SystemExit("Cannot locate RDS visibility gate")
+u = u.replace("const bool rdsVisible = !failed && !pending;",
+              "const bool rdsVisible = !failed && !pending && view->rds_synchronized;", 1)
+
 # The MLR screen's signal meter is expanded to a 30-segment S-scale.
 meter_old = """  constexpr int signalLeft = 6, signalRight = rightControlX - 6, signalBarsWidth = 29;
   const int bars = stable ? constrain((signal.rssi + 5) / 6, 0, 10) : 0;
@@ -328,7 +335,7 @@ meter_new = """  if (!band->fm) {
     g.setFont(&fonts::Font0); g.setTextSize(1);
     g.setTextColor(theme.text_secondary, theme.background);
     g.setTextDatum(lgfx::textdatum_t::top_left);
-    g.setTextColor(!view->rds_synchronized ? theme.text_muted :
+    g.setTextColor(view->failed || view->pending || !view->rds_synchronized ? theme.text_muted :
                    view->rds_receiving ? theme.status_positive : theme.active, theme.background);
     g.setTextDatum(lgfx::textdatum_t::top_left);
     g.drawString("RDS", 8, 128);
