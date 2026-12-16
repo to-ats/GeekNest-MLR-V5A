@@ -35,6 +35,9 @@ jobs:
       - name: Apply MI-MINO V5A customization
         run: python tools/apply_mlr.py
 
+      - name: Apply MI-MINO receiver interface and controls
+        run: python tools/apply_mlr_ui.py
+
       - name: Run native source tests
         run: make -C upstream test
 
