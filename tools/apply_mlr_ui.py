@@ -461,6 +461,8 @@ new_rds_test = """  // FM keeps frequency visible and reserves the lower informa
     view.theme = (ui_theme_id_t)index;
     assert(radio_model_set_band(&model, 3));
     view.failed = view.pending = false;
+    view.rds_synchronized = true;
+    view.rds_receiving = true;
     view.ps = "RADIO TEST";
     view.message = "TESTO RDS IN SCORRIMENTO";
     draws.clear(); ui_draw(&view);
