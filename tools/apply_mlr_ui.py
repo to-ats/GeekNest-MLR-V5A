@@ -181,22 +181,38 @@ extern "C" void ui_draw_startup_splash(ui_theme_id_t theme_id) {
   g.setFont(&fonts::Font0);
   g.setTextSize(1);
   g.setTextDatum(lgfx::textdatum_t::middle_center);
-  // A clear, recognizable radio mark remains legible even at reduced brightness.
-  g.drawRect(91, 48, 138, 82, theme.accent);
-  g.drawRect(96, 53, 128, 72, theme.border_subtle);
-  g.drawFastHLine(113, 91, 94, theme.accent);
-  g.fillCircle(160, 73, 5, theme.active);
+
+  // MI-MINO identity: clean vector artwork, high contrast and no external bitmap.
+  g.drawRect(20, 25, 280, 190, theme.accent);
+  g.drawRect(26, 31, 268, 178, theme.border_subtle);
+  g.setTextColor(theme.text_secondary, theme.background);
+  g.drawString("GEEKNEST  V5A", 160, 49);
+
+  // RF spectrum motif, deliberately simple so it remains crisp on the TFT.
+  g.drawFastHLine(66, 83, 188, theme.border_subtle);
+  g.fillRect(82, 77, 4, 6, theme.accent);
+  g.fillRect(96, 69, 4, 14, theme.accent);
+  g.fillRect(110, 61, 4, 22, theme.accent);
+  g.fillRect(124, 73, 4, 10, theme.accent);
+  g.fillRect(138, 54, 4, 29, theme.active);
+  g.fillRect(152, 65, 4, 18, theme.active);
+  g.fillRect(166, 73, 4, 10, theme.accent);
+  g.fillRect(180, 62, 4, 21, theme.accent);
+  g.fillRect(194, 70, 4, 13, theme.accent);
+  g.fillRect(208, 77, 4, 6, theme.accent);
+
+  g.setTextColor(theme.text_primary, theme.background);
+  g.setTextSize(3);
+  g.drawString("MI-MINO", 160, 119);
   g.setTextColor(theme.accent, theme.background);
   g.setTextSize(2);
-  g.drawString("TO-ATS", 160, 108);
-  g.setTextSize(1);
-  g.setTextColor(theme.text_primary, theme.background);
-  g.drawString("mi-mino", 160, 151);
+  g.drawString("by TO_ATS", 160, 157);
   g.setTextColor(theme.text_secondary, theme.background);
-  g.drawString("vers. 1.0.0", 160, 169);
-  g.drawFastHLine(48, 190, 224, theme.border_subtle);
+  g.setTextSize(1);
+  g.drawString("SDR  |  DSP  |  SI4732", 160, 184);
+  g.drawFastHLine(75, 196, 170, theme.border_subtle);
   g.setTextColor(theme.text_muted, theme.background);
-  g.drawString("AVVIO IN CORSO", 160, 204);
+  g.drawString("VERSIONE 1.0.0", 160, 204);
   g.setTextDatum(lgfx::textdatum_t::top_left);
   g.setTextSize(1);
 }
@@ -205,7 +221,7 @@ if 'extern "C" void ui_draw_startup_splash' not in u:
     u += "\n" + splash_renderer
 
 old_start = "lcd = board_display_begin();\n  if (lcd) { buffered = ui_begin(theme); board_display_set_brightness(brightness); }"
-new_start = "lcd = board_display_begin();\n  if (lcd) { buffered = ui_begin(theme); board_display_set_brightness(brightness); ui_draw_startup_splash(theme); delay(5000); }"
+new_start = "lcd = board_display_begin();\n  if (lcd) { buffered = ui_begin(theme); board_display_set_brightness(brightness); ui_draw_startup_splash(theme); delay(7000); }"
 if old_start in r:
     r = r.replace(old_start, new_start, 1)
 elif new_start not in r:
@@ -272,7 +288,7 @@ r = r[:start] + """static void short_press(void) {
   if (failed) retry();
   else if (seek_mode || chip.seeking || pending_seek) stop_seek(true);
   else {
-    radio_model_turn_step(&model, 1);
+    field = (ui_field_t)((field + 1) % UI_FIELD_COUNT);
     dirty = true;
   }
 }
@@ -288,10 +304,7 @@ insert = """static void turn(int delta) {
     digital_menu_selected = (uint8_t)((digital_menu_selected + (delta > 0 ? 1 : count - 1)) % count);
     dirty = true; return;
   }
-  // Outside the menu, encoder rotation always tunes the receiver.
-  adjust_frequency(delta);
-  dirty = true;
-  return;
+  // Preserve the original field-aware receiver switch below.
 """
 brace = r.find("\n  const si473x_mode_t mode =", start)
 if brace < 0:
