@@ -83,16 +83,21 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force installer-src | Out-Null
           python -c "import tarfile; t=tarfile.open('installer-repo/installer/installer-sources.tar.gz','r:gz'); t.extractall('installer-src', filter='data'); t.close()"
-          if (-not (Test-Path "installer-src/requirements.txt")) { throw "Sorgenti installer mancanti o non validi." }
-          if (-not (Test-Path "installer-src/build_windows.py")) { throw "Script build Windows mancante." }
-          if (-not (Test-Path "installer-src/installer_gui.py")) { throw "Interfaccia installer mancante." }
+          $req = Get-ChildItem -Path installer-src -Filter requirements.txt -File -Recurse | Select-Object -First 1
+          if (-not $req) { throw "requirements.txt non trovato nell'archivio sorgenti installer." }
+          $src = $req.Directory.FullName
+          foreach ($name in @("build_windows.py", "installer_gui.py")) {
+            if (-not (Test-Path (Join-Path $src $name))) { throw "File installer mancante: $name" }
+          }
+          "INSTALLER_SRC=$src" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          Write-Host "Sorgenti installer individuati in: $src"
 
       - name: Install pinned installer dependencies
-        run: python -m pip install -r installer-src/requirements.txt
+        run: python -m pip install -r "$env:INSTALLER_SRC/requirements.txt"
 
       - name: Build standalone Windows installer
         run: |
-          python installer-src/build_windows.py --artifact-dir firmware-artifact --source installer-src/installer_gui.py --output dist
+          python "$env:INSTALLER_SRC/build_windows.py" --artifact-dir firmware-artifact --source "$env:INSTALLER_SRC/installer_gui.py" --output dist
           if (-not (Test-Path "dist/INSTALLA_V5A.exe")) { throw "INSTALLA_V5A.exe non generato." }
           if (-not (Test-Path "dist/TO-ATS-mi-mino-V5A-Installer-Windows.zip")) { throw "Pacchetto ZIP Windows non generato." }
 
