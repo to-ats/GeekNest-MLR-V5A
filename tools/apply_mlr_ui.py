@@ -328,17 +328,13 @@ meter_new = """  if (!band->fm) {
     g.setFont(&fonts::Font0); g.setTextSize(1);
     g.setTextColor(theme.text_secondary, theme.background);
     g.setTextDatum(lgfx::textdatum_t::top_left);
-    g.drawString("RT", 8, 96);
-    g.setClipRect(28, 95, 282, 13); g.drawString(showRt ? view->message : "--", 28, 96); g.clearClipRect();
-    const auto fm_frequency = radio_format_frequency(radio_model_frequency(&model));
+    g.setTextColor(!view->rds_synchronized ? theme.text_muted :
+                   view->rds_receiving ? theme.status_positive : theme.active, theme.background);
     g.setTextDatum(lgfx::textdatum_t::top_left);
-    g.drawString(fm_frequency.number, 8, 112);
-    g.drawString(fm_frequency.unit, 58, 112);
+    g.setCursor(8, 128); g.print("RDS");
     g.setTextColor(view->signal.stereo ? theme.status_positive : theme.text_secondary, theme.background);
     g.setTextDatum(lgfx::textdatum_t::top_right);
-    g.drawString(view->signal.stereo ? "STEREO" : "MONO", 310, 112);
-    g.setTextColor(view->rds_synchronized ? theme.status_positive : theme.text_muted, theme.background);
-    g.setCursor(8, 128); g.print(view->rds_synchronized ? "RDS OK" : "RDS --");
+    g.drawString(view->signal.stereo ? "STEREO" : "MONO", 310, 128);
   }"""
 if meter_old in u:
     u = u.replace(meter_old, meter_new, 1)
@@ -350,23 +346,6 @@ old_frequency_size = "constexpr int textTop = 22, textHeight = 46, regionWidth =
 if old_frequency_size not in u:
     raise SystemExit("Cannot locate frequency sizing")
 u = u.replace(old_frequency_size, "constexpr int textTop = 24, textHeight = 40, regionWidth = 304;", 1)
-
-# FM station name replaces the large frequency field, at the same font size.
-# If PS is unavailable, the original frequency branch remains the fallback.
-if "  if (showPs || showRt) {" not in u:
-    raise SystemExit("Cannot locate upstream RDS display branch")
-u = u.replace("  if (showPs || showRt) {", "  if (band->fm && showPs) {", 1)
-old_large_rds = """    g.setFont(&fonts::efontCN_24_b); g.setTextSize(1);
-    const int rowHeight = splitRds ? textHeight / 2 : textHeight;
-    g.setTextSize(float(rowHeight - (splitRds ? 2 : 4)) / g.fontHeight());
-    drawText(showPs ? view->ps : view->message, textTop, rowHeight, 0);
-    if (splitRds) drawText(view->message, textTop + rowHeight, rowHeight, 1);"""
-new_large_rds = """    g.setFont(&fonts::efontCN_24_b); g.setTextSize(1);
-    g.setTextSize(float(textHeight - 4) / g.fontHeight());
-    drawText(view->ps, textTop, textHeight, 0);"""
-if old_large_rds not in u:
-    raise SystemExit("Cannot locate large RDS title rendering")
-u = u.replace(old_large_rds, new_large_rds, 1)
 
 freq_unit = "    g.drawString(frequency.unit, 8 + width + 4, unitBaseline);"
 if freq_unit not in u:
@@ -395,8 +374,8 @@ band_label = r'''
 u = u.replace(freq_unit, freq_unit + band_label, 1)
 if "if (showPs || showRt) {" in u or "signalBarsWidth = 60" in u:
     raise SystemExit("Old RDS-over-frequency or narrow meter layout remains")
-if "if (!band->fm)" not in u or "for (int i = 0; i < 30; ++i)" not in u or 'g.drawString("RT", 8, 96);' not in u:
-    raise SystemExit("Wide HF meter or FM RadioText layout missing")
+if "if (!band->fm)" not in u or "for (int i = 0; i < 30; ++i)" not in u or 'g.print("RDS");' not in u:
+    raise SystemExit("Wide HF meter or FM RDS status layout missing")
 
 
 # Update the renderer regression test for the new HF/FM split.
@@ -452,37 +431,8 @@ static void checkSignalRow(Surface surface, bool fm) {
 if old_signal_helpers not in test_text:
     raise SystemExit("Cannot locate original UI signal-row regression helpers")
 test_text = test_text.replace(old_signal_helpers, new_signal_helpers, 1)
-rds_start = test_text.find("  // RDS reflects live synchronization,")
-rds_end = test_text.find("  // Configuration, runtime emphasis and focus", rds_start)
-if rds_start < 0 or rds_end < 0:
-    raise SystemExit("Cannot locate original RDS UI regression block")
-new_rds_test = """  // FM keeps frequency visible and reserves the lower information area for RDS PS/RT.
-  for (int index = 0; index < UI_THEME_COUNT; ++index) {
-    view.theme = (ui_theme_id_t)index;
-    assert(radio_model_set_band(&model, 3));
-    view.failed = view.pending = false;
-    view.rds_synchronized = true;
-    view.rds_receiving = true;
-    view.ps = "RADIO TEST";
-    view.message = "TESTO RDS IN SCORRIMENTO";
-    draws.clear(); ui_draw(&view);
-    assert(signalText("RADIO TEST") && signalText("RT"));
-    assert(signalText("TESTO RDS IN SCORRIMENTO"));
-    assert(!signalText("RDS") && !signalText("SNR--dB"));
-    checkSignalRow(PANEL, true);
-    view.pending = true;
-    draws.clear(); ui_draw(&view);
-    assert(signalText("RADIO TEST") && signalText("RT"));
-    view.pending = false; view.failed = true;
-    draws.clear(); ui_draw(&view);
-    assert(signalText("RADIO TEST") && signalText("RT"));
-    view.failed = false;
-  }
-  assert(radio_model_set_band(&model, 1));
-  view.ps = ""; view.message = "";
-"""
-test_text = test_text[:rds_start] + new_rds_test + test_text[rds_end:]
 test_path.write_text(test_text)
+
 
 # C is compiled as C11: never emit C++ auto deduction in receiver.c.
 r = r.replace("const auto* current_band = radio_model_band(&model);",
