@@ -64,6 +64,15 @@ jobs:
       - name: Apply direct HF frequency-digit encoder tuning
         run: python tools/apply_mlr_digit_tuning.py
 
+      - name: Verify HF digit encoder logic is present in generated sources
+        run: |
+          grep -q 'hf_digit_tuning' upstream/src/app/receiver.c
+          grep -q 'frequency_digit_active' upstream/src/app/receiver.c
+          grep -q 'frequency_digit_active' upstream/src/ui/ui.h
+          grep -q 'frequency_digit + 2' upstream/src/ui/ui.cpp
+          grep -q 'mlr_frequency_digit_adjust' upstream/src/app/receiver.c
+          grep -q 'frequency_digits test/native/frequency_digits_test.c' upstream/tools/test.sh
+
       - name: Add RF switch, LO and SI4732 diagnostics
         run: python tools/apply_mlr_rf_diagnostics.py
 
