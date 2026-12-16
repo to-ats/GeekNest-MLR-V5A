@@ -70,14 +70,20 @@ if "static bool hf_digit_tuning(void)" not in source:
 
 # On HF, each short click advances the highlighted frequency digit. Other bands
 # retain their existing field navigation and behavior.
-old = "else { field = (ui_field_t)((field + 1) % UI_FIELD_COUNT); dirty = true; }"
-new = """else if (hf_digit_tuning()) {
+start = source.index("static void short_press(void) {")
+end = source.index("static void turn(int delta) {", start)
+if start < 0 or end < 0: raise SystemExit("HF short-click function boundaries missing")
+short_press = """static void short_press(void) {
+  if (failed) retry();
+  else if (seek_mode || chip.seeking || pending_seek) stop_seek(true);
+  else if (hf_digit_tuning()) {
     field = UI_FIELD_FREQUENCY;
     frequency_digit = (uint8_t)((frequency_digit + 1) % 6);
     dirty = true;
-  } else { field = (ui_field_t)((field + 1) % UI_FIELD_COUNT); dirty = true; }"""
-if source.count(old) != 1: raise SystemExit("HF encoder short-click anchor mismatch")
-source = source.replace(old, new, 1)
+  } else { field = (ui_field_t)((field + 1) % UI_FIELD_COUNT); dirty = true; }
+}
+"""
+source = source[:start] + short_press + source[end:]
 
 old = "case UI_FIELD_FREQUENCY: adjust_frequency(delta); break;"
 new = "case UI_FIELD_FREQUENCY: if (hf_digit_tuning()) tune_hf_digit(delta); else adjust_frequency(delta); break;"
