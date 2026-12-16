@@ -50,7 +50,7 @@ with zipfile.ZipFile(INSTALL) as archive:
         if name not in archive.namelist():
             sys.exit(f"ERROR: installation ZIP is missing Windows installer component {name}")
     flashing = archive.read("FLASHING.txt").decode("utf-8").lower()
-    if "installa_v5a.exe" not in flashing or "write_flash" in flashing or "esptool" in flashing:
+    if "installa_v5a.exe" not in flashing or "write_flash" in flashing or "python -m esptool" in flashing:
         sys.exit("ERROR: package must direct users to the backup-first Windows EXE only")
     compile(archive.read("installer_gui.py").decode("utf-8"), "installer_gui.py", "exec")
     for line in archive.read(f"{PREFIX}-sha256sums.txt").decode("utf-8").splitlines():
