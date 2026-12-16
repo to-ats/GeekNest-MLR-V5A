@@ -39,6 +39,14 @@ source = receiver.read_text(encoding="utf-8")
 if '#include "app/mlr_frequency_digits.h"' not in source:
     source = source.replace('#include "receiver.h"', '#include "receiver.h"\n#include "app/mlr_frequency_digits.h"', 1)
 
+# draw() is defined before the helper body; declare it before its first use.
+prototype = "static bool hf_digit_tuning(void);"
+if prototype not in source:
+    include_anchor = '#include "app/mlr_frequency_digits.h"'
+    if source.count(include_anchor) != 1:
+        raise SystemExit("HF digit helper prototype insertion point missing")
+    source = source.replace(include_anchor, include_anchor + "\n" + prototype, 1)
+
 # Track the active decimal place independently from the legacy UI field cycle.
 anchor = "static ui_field_t field = UI_FIELD_FREQUENCY;"
 if "static uint8_t frequency_digit = 3;" not in source:
