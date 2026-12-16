@@ -2,7 +2,7 @@ name: Build and publish GeekNest V5A firmware
 
 on:
   push:
-    branches: [main, review/digital-tools-foundation, fix/mi-mino-rf-encoder-splash]
+    branches: [main, review/digital-tools-foundation, fix/mi-mino-rf-encoder-splash, fix/mi-mino-hf-digit-encoder]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -60,6 +60,9 @@ jobs:
 
       - name: Apply V5A encoder, digital-menu and installer finishing pass
         run: python tools/apply_mlr_finish.py
+
+      - name: Apply direct HF frequency-digit encoder tuning
+        run: python tools/apply_mlr_digit_tuning.py
 
       - name: Add RF switch, LO and SI4732 diagnostics
         run: python tools/apply_mlr_rf_diagnostics.py
