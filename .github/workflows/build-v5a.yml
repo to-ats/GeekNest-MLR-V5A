@@ -71,8 +71,8 @@ jobs:
         run: |
           grep -q 'board_rf_diagnostics_t' upstream/src/boards/v5a/board.h
           grep -q 'board_rf_diagnostics(' upstream/src/boards/v5a/board.c
-          grep -q 'RF-DIAG' upstream/src/app/receiver.c
-          grep -q 'XL9555' upstream/src/app/receiver.c
+          grep -q 'RF-DIAG-SNAPSHOT' upstream/src/app/receiver.c
+          grep -q 'SI4732-DIAG' upstream/src/app/receiver.c
 
       - name: Verify C diagnostics use C stdio
         run: |
