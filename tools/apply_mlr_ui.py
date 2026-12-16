@@ -331,7 +331,7 @@ meter_new = """  if (!band->fm) {
     g.setTextColor(!view->rds_synchronized ? theme.text_muted :
                    view->rds_receiving ? theme.status_positive : theme.active, theme.background);
     g.setTextDatum(lgfx::textdatum_t::top_left);
-    g.setCursor(8, 128); g.print("RDS");
+    g.drawString("RDS", 8, 128);
     g.setTextColor(view->signal.stereo ? theme.status_positive : theme.text_secondary, theme.background);
     g.setTextDatum(lgfx::textdatum_t::top_right);
     g.drawString(view->signal.stereo ? "STEREO" : "MONO", 310, 128);
@@ -374,7 +374,7 @@ band_label = r'''
 u = u.replace(freq_unit, freq_unit + band_label, 1)
 if "signalBarsWidth = 60" in u:
     raise SystemExit("Narrow S-meter layout remains")
-if "if (!band->fm)" not in u or "for (int i = 0; i < 30; ++i)" not in u or 'g.print("RDS");' not in u:
+if "if (!band->fm)" not in u or "for (int i = 0; i < 30; ++i)" not in u or 'g.drawString("RDS", 8, 128);' not in u:
     raise SystemExit("Wide HF meter or FM RDS status layout missing")
 
 
