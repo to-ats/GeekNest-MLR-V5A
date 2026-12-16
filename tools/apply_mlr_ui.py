@@ -191,50 +191,49 @@ if brace < 0:
 if "const uint8_t count = 8;" not in r:
     r = r[:start] + insert + r[brace:]
 
-# Render only implemented radio controls; the digital/network page is deliberately deferred.
-old_draw = """      if (digital_menu_open)
-         ui_draw_digital_menu(theme, digital_menu_selected, mlr_clock_network_enabled(),
-                              mlr_clock_network_connected(), mlr_clock_network_ntp_enabled(), rtty_enabled);
-       else draw(false);"""
-new_draw = """      if (digital_menu_open) {
-         char step_value[20], bw_value[20], gain_value[20], mute_value[20];
-         const radio_band_t* current_band = radio_model_band(&model);
-         const si473x_mode_t current_mode = radio_model_mode(&model);
-         const si473x_reception_t* current_reception = settings();
-         snprintf(step_value, sizeof step_value, "%lu Hz", (unsigned long)radio_model_step(&model));
-         const uint32_t bw_hz = chip.bandwidth_hz;
-         if (current_mode == SI473X_FM) {
-           if (!bw_hz) snprintf(bw_value, sizeof bw_value, "FM AUTO");
-           else snprintf(bw_value, sizeof bw_value, "FM %luk", (unsigned long)(bw_hz / 1000));
-         } else if (si473x_is_ssb(current_mode)) {
-           if (bw_hz <= 500) snprintf(bw_value, sizeof bw_value, "CW 500 Hz");
-           else if (bw_hz <= 1000) snprintf(bw_value, sizeof bw_value, "CW 1k");
-           else if (bw_hz <= 1200) snprintf(bw_value, sizeof bw_value, "DIGI 1.2k");
-           else if (bw_hz <= 2200) snprintf(bw_value, sizeof bw_value, "VOCE 2.2k");
-           else if (bw_hz <= 3000) snprintf(bw_value, sizeof bw_value, "LARGO 3k");
-           else snprintf(bw_value, sizeof bw_value, "LARGO 4k");
-         } else {
-           if (bw_hz <= 1000) snprintf(bw_value, sizeof bw_value, "DX 1k");
-           else if (bw_hz <= 1800) snprintf(bw_value, sizeof bw_value, "DX 1.8k");
-           else if (bw_hz <= 2000) snprintf(bw_value, sizeof bw_value, "DX 2k");
-           else if (bw_hz <= 2500) snprintf(bw_value, sizeof bw_value, "DX 2.5k");
-           else if (bw_hz <= 3000) snprintf(bw_value, sizeof bw_value, "VOCE 3k");
-           else if (bw_hz <= 4000) snprintf(bw_value, sizeof bw_value, "LARGO 4k");
-           else snprintf(bw_value, sizeof bw_value, "WIDE 6k");
-         }
-         if (current_reception->gain < 0) snprintf(gain_value, sizeof gain_value, "AUTO");
-         else snprintf(gain_value, sizeof gain_value, "MAN %d", current_reception->gain);
-         snprintf(mute_value, sizeof mute_value, "%s", current_reception->soft_mute_db ? "ON" : "OFF");
-         const char* values[8] = {current_band->name, si473x_mode_name(current_mode), step_value,
-                                  bw_value, gain_value, mute_value, mlr_channel_bank_name(), "Chiudi"};
-         ui_draw_main_menu(theme, digital_menu_selected, values);
-       } else draw(false);"""
-if (old_draw in r) {
-  r=r.replace(old_draw,new_draw,1);
-} else if (!r.includes("ui_draw_main_menu(theme, digital_menu_selected, values);")) {
-  throw new Error("Cannot locate menu drawing hook");
-}
-
+# Render only implemented radio controls; defer network and digital pages.
+old_draw = "  if (dirty && now - last_draw >= 50) { dirty = false; last_draw = now; if (lcd) draw(false); }"
+new_draw = """  if (dirty && now - last_draw >= 50) {
+    dirty = false; last_draw = now;
+    if (lcd) {
+      if (digital_menu_open) {
+        char step_value[20], bw_value[20], gain_value[20], mute_value[20];
+        const radio_band_t* current_band = radio_model_band(&model);
+        const si473x_mode_t current_mode = radio_model_mode(&model);
+        const si473x_reception_t* current_reception = settings();
+        snprintf(step_value, sizeof step_value, "%lu Hz", (unsigned long)radio_model_step(&model));
+        const uint32_t bw_hz = chip.bandwidth_hz;
+        if (current_mode == SI473X_FM) {
+          if (!bw_hz) snprintf(bw_value, sizeof bw_value, "FM AUTO");
+          else snprintf(bw_value, sizeof bw_value, "FM %luk", (unsigned long)(bw_hz / 1000));
+        } else if (si473x_is_ssb(current_mode)) {
+          if (bw_hz <= 500) snprintf(bw_value, sizeof bw_value, "CW 500 Hz");
+          else if (bw_hz <= 1000) snprintf(bw_value, sizeof bw_value, "CW 1k");
+          else if (bw_hz <= 1200) snprintf(bw_value, sizeof bw_value, "DIGI 1.2k");
+          else if (bw_hz <= 2200) snprintf(bw_value, sizeof bw_value, "VOCE 2.2k");
+          else if (bw_hz <= 3000) snprintf(bw_value, sizeof bw_value, "LARGO 3k");
+          else snprintf(bw_value, sizeof bw_value, "LARGO 4k");
+        } else {
+          if (bw_hz <= 1000) snprintf(bw_value, sizeof bw_value, "DX 1k");
+          else if (bw_hz <= 1800) snprintf(bw_value, sizeof bw_value, "DX 1.8k");
+          else if (bw_hz <= 2000) snprintf(bw_value, sizeof bw_value, "DX 2k");
+          else if (bw_hz <= 2500) snprintf(bw_value, sizeof bw_value, "DX 2.5k");
+          else if (bw_hz <= 3000) snprintf(bw_value, sizeof bw_value, "VOCE 3k");
+          else if (bw_hz <= 4000) snprintf(bw_value, sizeof bw_value, "LARGO 4k");
+          else snprintf(bw_value, sizeof bw_value, "WIDE 6k");
+        }
+        if (current_reception->gain < 0) snprintf(gain_value, sizeof gain_value, "AUTO");
+        else snprintf(gain_value, sizeof gain_value, "MAN %d", current_reception->gain);
+        snprintf(mute_value, sizeof mute_value, "%s", current_reception->soft_mute_db ? "ON" : "OFF");
+        const char* values[8] = {current_band->name, si473x_mode_name(current_mode), step_value,
+                                 bw_value, gain_value, mute_value, mlr_channel_bank_name(), "Chiudi"};
+        ui_draw_main_menu(theme, digital_menu_selected, values);
+      } else draw(false);
+    }
+  }"""
+if old_draw not in r:
+    raise SystemExit("Cannot locate receiver redraw hook")
+r = r.replace(old_draw, new_draw, 1)
 # The MLR screen's signal meter is expanded to a 30-segment S-scale.
 meter_old = """  constexpr int signalLeft = 6, signalRight = rightControlX - 6, signalBarsWidth = 29;
   const int bars = stable ? constrain((signal.rssi + 5) / 6, 0, 10) : 0;
