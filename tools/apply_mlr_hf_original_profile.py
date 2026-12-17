@@ -35,7 +35,7 @@ for old, new, label in [
 # Restore the native model regression expectations to the original 100 Hz SSB step.
 test = UP / "test/native/model_test.c"
 for old, new, label in [
-    ("radio_model_step(&model) == 1000", "radio_model_step(&model) == 100", "SSB step assertion"),
+    ("radio_model_step(&model) == 1000);", "radio_model_step(&model) == 100);", "SSB step assertion"),
     ("assert(radio_model_frequency(&model) == 29998000);", "assert(radio_model_frequency(&model) == 29999800);", "upper boundary"),
     ("assert(radio_model_frequency(&model) == 7102900);", "assert(radio_model_frequency(&model) == 7101100);", "SSB tuning"),
     ("assert(word.carrier == 7102 && word.bfo == -900);", "assert(word.carrier == 7101 && word.bfo == -100);", "BFO word"),
