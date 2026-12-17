@@ -82,12 +82,18 @@ jobs:
       - name: Add AIR and power-transition diagnostics
         run: python tools/apply_mlr_air_diagnostics.py
 
+      - name: Apply AIR front-end settling and receive telemetry
+        run: python tools/apply_mlr_air_frontend.py
+
       - name: Verify RF switch and SI4732 diagnostics were applied
         run: |
           grep -q 'board_rf_diagnostics_t' upstream/src/boards/v5a/board.h
           grep -q 'board_rf_diagnostics(' upstream/src/boards/v5a/board.c
           grep -q 'RF-DIAG-SNAPSHOT' upstream/src/app/receiver.c
           grep -q 'SI4732-DIAG' upstream/src/app/receiver.c
+          grep -q 'AIR-RX rf=' upstream/src/app/receiver.c
+          grep -q 'LO_LOCKED' upstream/src/boards/v5a/board.c
+          grep -q 'air_frontend test/native/air_frontend_test.c' upstream/tools/test.sh
 
       - name: Verify C diagnostics use C stdio
         run: |
