@@ -39,6 +39,15 @@ def sha256_file(path: Path) -> str:
             digest.update(chunk)
     return digest.hexdigest()
 
+def is_classic_esp32(chip_output: str) -> bool:
+    """Accept the original ESP32 family only; reject ESP32-S2/S3/C/H variants."""
+    upper = chip_output.upper()
+    if "ESP32" not in upper:
+        return False
+    if re.search(r"\\bESP32-(?:S2|S3|C[0-9A-Z]*|H[0-9A-Z]*|P4)\\b", upper):
+        return False
+    return True
+
 
 class V5AInstaller:
     def __init__(self, root: tk.Tk):
@@ -361,7 +370,7 @@ class V5AInstaller:
             self.emit("status", f"Identificazione ESP32 sulla porta {port}…")
             chip = self.esptool_call(port, "chip-id")
             self.emit_progress(65, "ESP32 rilevato")
-            if "ESP32" not in chip.upper():
+            if not is_classic_esp32(chip):
                 raise RuntimeError("Il dispositivo non è stato riconosciuto come ESP32 classico.")
             self.emit("status", "Lettura identificativo memoria flash…")
             flash = self.esptool_call(port, "flash-id")
@@ -510,7 +519,7 @@ class V5AInstaller:
             args = ["write-flash", "--flash-mode", "dio", "--flash-freq", "40m", "--flash-size", "4MB"]
             for offset, filename in PAYLOADS:
                 args.extend([offset, str(APP_DIR / filename)])
-            self.emit_progress(15, "Scrittura flash")
+            self.emit_progress(25, "Scrittura flash")
             self.emit_activity("Scrittura firmware · trasferimento dati alla radio")
             self.esptool_call(port, *args)
             self.emit_progress(75, "Scrittura completata")
