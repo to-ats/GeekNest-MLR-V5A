@@ -26,6 +26,17 @@ int main(void) {
   }
   assert(mlr_channel_step(&model, 1));
   assert(radio_model_frequency(&model) == expected_hz[0]);
-  puts("HF meter-band quick memories: 160m through 10m passed");
+  assert(mlr_channel_step(&model, 3));
+  assert(radio_model_frequency(&model) == expected_hz[3]);
+  assert(mlr_channel_step(&model, -2));
+  assert(radio_model_frequency(&model) == expected_hz[1]);
+
+  mlr_channel_bank_turn(1);
+  assert(strcmp(mlr_channel_bank_name(), "Broadcasting") == 0);
+  assert(mlr_channel_step(&model, 0));
+  assert(radio_model_frequency(&model) == 999000);
+  assert(mlr_channel_step(&model, 3));
+  assert(radio_model_frequency(&model) == 6075000);
+  puts("Quick memories: broadcast and amateur banks, multi-detent wrap passed");
   return 0;
 }
