@@ -44,7 +44,7 @@ def is_classic_esp32(chip_output: str) -> bool:
     upper = chip_output.upper()
     if "ESP32" not in upper:
         return False
-    if re.search(r"\\bESP32-(?:S2|S3|C[0-9A-Z]*|H[0-9A-Z]*|P4)\\b", upper):
+    if re.search(r"\bESP32-(?:S2|S3|C[0-9A-Z]*|H[0-9A-Z]*|P4)\b", upper):
         return False
     return True
 
