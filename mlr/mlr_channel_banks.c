@@ -22,7 +22,6 @@ static const mlr_channel_t channels[] = {
   {MLR_BANK_BROADCAST, 2,  9410000, SI473X_AM, "SW 9410 kHz"},
   {MLR_BANK_BROADCAST, 2, 11790000, SI473X_AM, "SW 11790 kHz"},
   {MLR_BANK_BROADCAST, 2, 15120000, SI473X_AM, "SW 15120 kHz"},
-  /* ITU Region 1 amateur-band quick memories; free tuning remains continuous in SW. */
   {MLR_BANK_AMATEUR, 2,  1840000, SI473X_LSB, "160m 1840 LSB"},
   {MLR_BANK_AMATEUR, 2,  3700000, SI473X_LSB, "80m 3700 LSB"},
   {MLR_BANK_AMATEUR, 2,  5357000, SI473X_USB, "60m 5357 USB"},
@@ -41,9 +40,8 @@ static int wrap(int value, int count) { return (value % count + count) % count; 
 const char* mlr_channel_bank_name(void) {
   return active_bank == MLR_BANK_AMATEUR ? "Radioamatori" : "Broadcasting";
 }
-const char* mlr_channel_name(void) {
-  return channels[active_channel].name;
-}
+const char* mlr_channel_name(void) { return channels[active_channel].name; }
+
 static bool apply(radio_model_t* model, size_t index) {
   const mlr_channel_t* channel = &channels[index];
   if (!radio_model_set_band(model, channel->band)) return false;
@@ -52,27 +50,28 @@ static bool apply(radio_model_t* model, size_t index) {
   active_channel = index;
   return true;
 }
+
 bool mlr_channel_step(radio_model_t* model, int delta) {
   int count = 0;
   for (size_t i = 0; i < sizeof channels / sizeof channels[0]; ++i)
     if (channels[i].bank == active_bank) ++count;
   if (!count) return false;
-  if (delta == 0) return apply(model, active_channel);
+
   int position = 0;
   for (size_t i = 0; i < sizeof channels / sizeof channels[0]; ++i) {
     if (channels[i].bank == active_bank && i == active_channel) break;
     if (channels[i].bank == active_bank) ++position;
   }
-  for (int attempt = 0; attempt < count; ++attempt) {
-    position = wrap(position + (delta < 0 ? -1 : 1), count);
-    int seen = 0;
-    for (size_t i = 0; i < sizeof channels / sizeof channels[0]; ++i) {
-      if (channels[i].bank != active_bank) continue;
-      if (seen++ == position) return apply(model, i);
-    }
+  position = wrap(position + delta % count, count);
+
+  int seen = 0;
+  for (size_t i = 0; i < sizeof channels / sizeof channels[0]; ++i) {
+    if (channels[i].bank != active_bank) continue;
+    if (seen++ == position) return apply(model, i);
   }
   return false;
 }
+
 void mlr_channel_bank_turn(int delta) {
   active_bank = (mlr_channel_bank_t)wrap((int)active_bank + (delta < 0 ? -1 : 1), MLR_BANK_COUNT);
   for (size_t i = 0; i < sizeof channels / sizeof channels[0]; ++i) {
