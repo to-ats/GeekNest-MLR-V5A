@@ -34,6 +34,11 @@ for old, new, label in [
 
 # Restore the native model regression expectations to the original 100 Hz SSB step.
 test = UP / "test/native/model_test.c"
+# Normalize every AM-grid assertion, including the saved-frequency check.
+test_source = test.read_text(encoding="utf-8")
+test_source = test_source.replace("radio_model_frequency(&model) == 7102000", "radio_model_frequency(&model) == 7101000")
+test.write_text(test_source, encoding="utf-8")
+
 for old, new, label in [
     ("radio_model_step(&model) == 1000);", "radio_model_step(&model) == 100);", "SSB step assertion"),
     ("assert(radio_model_frequency(&model) == 29998000);", "assert(radio_model_frequency(&model) == 29999800);", "upper boundary"),
