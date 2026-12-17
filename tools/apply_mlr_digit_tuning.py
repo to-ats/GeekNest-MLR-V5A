@@ -71,7 +71,7 @@ static void tune_hf_digit(int turns) {
   dirty = true;
 }
 '''
-if "static bool hf_digit_tuning(void)" not in source:
+if "static void tune_hf_digit(int turns)" not in source:
     if marker not in source: raise SystemExit("receiver seek helper insertion point missing")
     source = source.replace(marker, helpers + marker, 1)
 
