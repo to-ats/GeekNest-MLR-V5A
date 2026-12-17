@@ -115,6 +115,22 @@ if "static bool digital_menu_page = false;" not in r:
 if "digital_menu_page" not in r:
     raise SystemExit("Could not add menu page state")
 
+# Use one tested wrap helper for signed, multi-detent menu movement.
+nav_header = root / "mlr" / "mlr_menu_navigation.h"
+nav_target = upstream / "src" / "app" / "mlr_menu_navigation.h"
+nav_target.write_text(nav_header.read_text(encoding="utf-8"), encoding="utf-8")
+if '#include "app/mlr_menu_navigation.h"' not in r:
+    r = r.replace('#include "receiver.h"',
+                  '#include "receiver.h"\\n#include "app/mlr_menu_navigation.h"', 1)
+nav_test = root / "test" / "native" / "menu_navigation_test.c"
+(upstream / "test" / "native" / "menu_navigation_test.c").write_text(
+    nav_test.read_text(encoding="utf-8"), encoding="utf-8")
+test_runner = upstream / "tools" / "test.sh"
+test_text = test_runner.read_text(encoding="utf-8")
+nav_command = "run menu_navigation test/native/menu_navigation_test.c"
+if nav_command not in test_text:
+    test_runner.write_text(test_text + "\\n" + nav_command + "\\n", encoding="utf-8")
+
 menu_decl = """void ui_draw_main_menu(ui_theme_id_t theme, uint8_t selected, const char* const values[9]);
 void ui_reset_main_menu(void);
 """
@@ -300,10 +316,7 @@ if start < 0:
     raise SystemExit("Cannot locate turn()")
 insert = """static void turn(int delta) {
   if (digital_menu_open) {
-    const uint8_t count = 9;
-    int next = ((int)digital_menu_selected + delta) % (int)count;
-    if (next < 0) next += count;
-    digital_menu_selected = (uint8_t)next;
+    digital_menu_selected = mlr_menu_next(digital_menu_selected, delta, 9);
     dirty = true; return;
   }
   // Preserve the original field-aware receiver switch below.
