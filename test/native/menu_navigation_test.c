@@ -1,7 +1,7 @@
 #include <assert.h>
 #include <stdint.h>
 #include <stdio.h>
-#include "mlr_menu_navigation.h"
+#include "app/mlr_menu_navigation.h"
 
 int main(void) {
   assert(mlr_menu_next(0, 1, 9) == 1);
