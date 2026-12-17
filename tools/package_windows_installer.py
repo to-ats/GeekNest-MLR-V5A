@@ -37,10 +37,10 @@ with zipfile.ZipFile(archive_path, "a", compression=zipfile.ZIP_DEFLATED, compre
     archive.writestr("geeknest-v5a-sha256sums.txt", "\n".join(lines) + "\n")
     archive.writestr(
         "FLASHING.txt",
-        "INSTALLAZIONE SUPPORTATA: avviare INSTALLA_V5A.exe.\\n"
+        "INSTALLAZIONE SUPPORTATA: avviare INSTALLA_V5A.exe.\n"
         "Il programma verifica il modello, esegue e verifica il backup completo da 4 MiB, "
-        "controlla la compatibilita delle partizioni e scrive solo il firmware applicativo a 0x10000.\\n"
-        "Non usare procedure manuali esptool e non scrivere bootloader, partizioni o full.bin.\\n"
+        "controlla la compatibilita delle partizioni e scrive solo il firmware applicativo a 0x10000.\n"
+        "Non usare procedure manuali esptool e non scrivere bootloader, partizioni o full.bin.\n"
     )
 
 sums_path = dist / "geeknest-v5a-sha256sums.txt"
