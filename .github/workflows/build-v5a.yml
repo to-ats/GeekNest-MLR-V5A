@@ -2,7 +2,7 @@ name: Build and publish GeekNest V5A firmware
 
 on:
   push:
-    branches: [main, review/digital-tools-foundation, fix/mi-mino-rf-encoder-splash, fix/mi-mino-hf-digit-encoder, fix/mi-mino-hf-original-profile]
+    branches: [main, review/digital-tools-foundation, fix/mi-mino-rf-encoder-splash, fix/mi-mino-hf-digit-encoder, fix/mi-mino-hf-original-profile, fix/mi-mino-clean-mainline]
   pull_request:
     branches: [main]
   workflow_dispatch:
