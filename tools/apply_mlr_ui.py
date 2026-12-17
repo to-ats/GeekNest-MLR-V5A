@@ -301,7 +301,9 @@ if start < 0:
 insert = """static void turn(int delta) {
   if (digital_menu_open) {
     const uint8_t count = 9;
-    int next = ((int)digital_menu_selected + delta) % (int)count;\n    if (next < 0) next += count;\n    digital_menu_selected = (uint8_t)next;
+    int next = ((int)digital_menu_selected + delta) % (int)count;
+    if (next < 0) next += count;
+    digital_menu_selected = (uint8_t)next;
     dirty = true; return;
   }
   // Preserve the original field-aware receiver switch below.
