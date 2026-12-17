@@ -149,7 +149,7 @@ extern "C" void ui_draw_main_menu(ui_theme_id_t theme_id, uint8_t selected,
   lgfx::LGFXBase& g = buffered ? static_cast<lgfx::LGFXBase&>(frame)
                               : static_cast<lgfx::LGFXBase&>(board_display_device());
   const char* labels[] = {"Banda", "Modulazione", "Passo frequenza", "Filtro HF / FM",
-    "AGC / attenuazione", "Soft mute", "Banco HF", "Digitali / Wi-Fi", "Esci"};
+    "AGC / attenuazione", "Soft mute", "Memoria rapida", "Digitali / Wi-Fi", "Esci"};
   const bool full = !mlr_menu_cache_valid || previous_theme != theme_id;
   if (full) {
     g.fillScreen(theme.background);
@@ -268,8 +268,8 @@ activate = r'''static void mlr_menu_activate(void) {
       reception_now->soft_mute_db = reception_now->soft_mute_db ? 0 : 16;
       reception_dirty = true; break;
     case 6:
-      mlr_channel_bank_turn(1);
-      if (mlr_channel_step(&model, 0)) changed_configuration();
+      // Red side key chooses the bank; this menu row advances within that bank.
+      if (mlr_channel_step(&model, 1)) changed_configuration();
       break;
     case 7:
       digital_menu_page = true; digital_menu_selected = 0; break;
