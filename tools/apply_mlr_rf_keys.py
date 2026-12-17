@@ -1,16 +1,10 @@
 #!/usr/bin/env python3
-"""Restore upstream SI4732 AM reception defaults for a controlled RF comparison.
-
-The comparison build keeps the original TinyRadio V5A RF route and the MI-MINO
-high-side AIR experiment, but removes the added AM AUTO bandwidth remapping.
-Existing NVS v4 settings are migrated back to the original seven-filter table.
-"""
+"""Restore upstream SI4732 AM reception defaults for a controlled RF comparison."""
 from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
 upstream = root / "upstream"
 
-# Restore the exact pinned TinyRadio AM filter table and count.
 si_settings = upstream / "src" / "drivers" / "si473x" / "settings.h"
 source = si_settings.read_text()
 auto_table = "static const si473x_bandwidth_t am[] = {{0,2},{1000,4},{1800,5},{2000,3},{2500,6},{3000,2},{4000,1},{6000,0}};"
@@ -23,7 +17,6 @@ source = source.replace("*count = mode == SI473X_FM ? 5 : si473x_is_ssb(mode) ? 
                         "*count = mode == SI473X_FM ? 5 : si473x_is_ssb(mode) ? 6 : 7;", 1)
 si_settings.write_text(source)
 
-# Restore the upstream AM default (3 kHz), automatic AGC and soft mute OFF.
 settings = upstream / "src" / "radio" / "saved_settings.c"
 source = settings.read_text()
 source = source.replace(
@@ -46,7 +39,6 @@ elif "uint8_t v4_am" not in source:
     raise SystemExit("Cannot locate NVS migration point")
 settings.write_text(source)
 
-# Receiver runtime defaults and application return to the upstream filter index.
 receiver = upstream / "src" / "app" / "receiver.c"
 r = receiver.read_text()
 r = r.replace(
@@ -58,10 +50,8 @@ if helper_start >= 0:
     if helper_end < 0:
         raise SystemExit("Cannot close effective_settings() helper")
     r = r[:helper_start] + r[helper_end + 2:]
-r = r.replace(
-    "const si473x_reception_t effective = effective_settings();",
-    "const si473x_reception_t effective = *settings();", 1)
-# Keep concise serial diagnostics so the comparison can prove settings reached the SI4732.
+r = r.replace("const si473x_reception_t effective = effective_settings();",
+              "const si473x_reception_t effective = *settings();", 1)
 if "RX-APPLY mode=" not in r:
     old = "if (!si473x_set_reception(&chip, settings())) fail(); else reception_dirty = false;"
     new = """const si473x_reception_t effective = *settings();
@@ -82,17 +72,16 @@ if "RX-APPLY mode=" not in r:
     r = r.replace(old, new, 1)
 receiver.write_text(r)
 
-# Keep the driver's 1 kHz AM test at its original upstream index.
 driver_test = upstream / "test" / "native" / "driver_test.c"
 source = driver_test.read_text()
 source = source.replace("reception(chip, 1, 37, 8)", "reception(chip, 0, 37, 8)", 1)
 driver_test.write_text(source)
 
-# Preserve the physical side-key mapping: A selects banks, B/C control volume.
+# Validate the intended physical mapping: A selects preset banks, B/C change volume.
 r = receiver.read_text()
 if "const uint8_t volume_keys = (pressed | repeats) & (BOARD_KEY_B | BOARD_KEY_C);" not in r:
     raise SystemExit("V5A B/C volume key binding changed")
-if "radio_model_turn_band(&model, 1);" not in r or "BOARD_KEY_A" not in r:
-    raise SystemExit("Red side-key A is not configured for frequency-bank selection")
+if "mlr_channel_bank_turn(1);" not in r or "BOARD_KEY_A" not in r:
+    raise SystemExit("Red side-key A is not configured for preset-bank selection")
 
-print("RF comparison profile: original TinyRadio AM filters/defaults restored; AGC AUTO; soft mute OFF; NVS v4 migrated; SI4732 apply diagnostics retained.")
+print("RF comparison profile restored; red key selects preset banks and B/C remain volume controls.")
