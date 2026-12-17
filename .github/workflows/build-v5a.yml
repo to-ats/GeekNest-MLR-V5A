@@ -63,6 +63,7 @@ jobs:
 
       # The digit patcher inserts its helper implementation after the prototype.
       # The HF profile patcher uses exact full-token assertions in native tests.
+      # Normalize all legacy AM rounding assertions before running native tests.
       - name: Apply direct HF frequency-digit encoder tuning
         run: python tools/apply_mlr_digit_tuning.py
 
