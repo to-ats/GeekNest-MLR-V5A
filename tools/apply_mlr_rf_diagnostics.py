@@ -71,20 +71,10 @@ bool board_rf_diagnostics(board_rf_diagnostics_t* d) {
 }""",
          "RF diagnostics API implementation")
 
-    once(board_c,
-         "    route = next;\n",
-         """    route = next;
-    uint8_t o0 = 0, o1 = 0, c0 = 0, c1 = 0;
-    const bool readback = xl9555_read(&expander, XL9555_OUTPUT0, &o0) &&
-                          xl9555_read(&expander, XL9555_OUTPUT1, &o1) &&
-                          xl9555_read(&expander, XL9555_CONFIG0, &c0) &&
-                          xl9555_read(&expander, XL9555_CONFIG1, &c1);
-    printf("RF-DIAG route=%u rf=%lu mixer=%d lna=%d readback=%d out0=%02X out1=%02X cfg0=%02X cfg1=%02X\\n",
-           (unsigned)route, (unsigned long)rf_hz, air, lna, readback, o0, o1, c0, c1);
-    if (!readback) return false;
-""",
-         "RF route output/config readback")
-
+    # Keep board_frontend_set() functionally identical to the pinned V5A driver.
+    # In particular, do not add an I2C readback failure path after route = next:
+    # that could report a failed tune while leaving route cached as selected,
+    # preventing a retry and disrupting the AIR mixer path.
     # Add a periodic diagnostic snapshot to the existing serial report.
     once(receiver,
          "static void report(void) {\n  const si473x_signal_t* s = &chip.signal;",
