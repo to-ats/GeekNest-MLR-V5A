@@ -39,9 +39,6 @@ jobs:
       - name: Align V5A HF antenna path with the SW tuning range
         run: python tools/apply_mlr_rf_path.py
 
-      - name: Apply high-side AIR image rejection at 10.7 MHz IF
-        run: python tools/apply_mlr_air_image_fix.py
-
       # Rebuild after vector icon and radio-menu rendering changes.
       - name: Apply MLR V5A menu and display refinement
         run: python tools/apply_mlr_ui.py
@@ -90,21 +87,24 @@ jobs:
       - name: Add RF switch, LO and SI4732 diagnostics
         run: python tools/apply_mlr_rf_diagnostics.py
 
-      - name: Add AIR and power-transition diagnostics
-        run: python tools/apply_mlr_air_diagnostics.py
-
-      - name: Apply AIR front-end settling and receive telemetry
-        run: python tools/apply_mlr_air_frontend.py
-
       - name: Verify RF switch and SI4732 diagnostics were applied
         run: |
           grep -q 'board_rf_diagnostics_t' upstream/src/boards/v5a/board.h
           grep -q 'board_rf_diagnostics(' upstream/src/boards/v5a/board.c
           grep -q 'RF-DIAG-SNAPSHOT' upstream/src/app/receiver.c
           grep -q 'SI4732-DIAG' upstream/src/app/receiver.c
-          grep -q 'AIR-RX rf=' upstream/src/app/receiver.c
-          grep -q 'LO_LOCKED' upstream/src/boards/v5a/board.c
-          grep -q 'air_frontend test/native/air_frontend_test.c' upstream/tools/test.sh
+
+      - name: Verify the original AIR mixer path remains unchanged
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          board = Path("upstream/src/boards/v5a/board.c").read_text()
+          assert "lo_hz == rf_hz - AIR_IF_HZ" in board
+          assert "si5351_set_clk0(&clock_generator, rf_hz - AIR_IF_HZ)" in board
+          assert "rf_hz + AIR_IF_HZ" not in board
+          assert "delay(10); // Let the SA602 supply settle before locking the LO." in board
+          print("Original AIR low-side mixer, 10.7 MHz IF and baseline settling preserved.")
+          PY
 
       - name: Verify C diagnostics use C stdio
         run: |
