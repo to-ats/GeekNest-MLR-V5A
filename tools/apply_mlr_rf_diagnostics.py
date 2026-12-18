@@ -19,6 +19,15 @@ def main():
     board_c = UP / "src/boards/v5a/board.c"
     receiver = UP / "src/app/receiver.c"
 
+    # board.c is compiled as C; diagnostics use printf and must include stdio.
+    board_source = board_c.read_text(encoding="utf-8")
+    if '#include <stdio.h>' not in board_source:
+        if '#include "board.h"\n' not in board_source:
+            raise SystemExit("Cannot find board.h include for C stdio")
+        board_source = board_source.replace('#include "board.h"\n',
+                                            '#include "board.h"\n#include <stdio.h>\n', 1)
+        board_c.write_text(board_source, encoding="utf-8")
+
     once(board_h,
          "uint32_t board_frontend_receiver_hz(uint32_t rf_hz);",
          """uint32_t board_frontend_receiver_hz(uint32_t rf_hz);
