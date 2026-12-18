@@ -2,7 +2,7 @@ name: Build and publish GeekNest V5A firmware
 
 on:
   push:
-    branches: [main, review/digital-tools-foundation, fix/mi-mino-rf-encoder-splash, fix/mi-mino-hf-digit-encoder, fix/mi-mino-hf-original-profile, fix/mi-mino-clean-mainline]
+    branches: [main, review/digital-tools-foundation, fix/mi-mino-rf-encoder-splash, fix/mi-mino-hf-digit-encoder, fix/mi-mino-hf-original-profile, fix/mi-mino-clean-mainline, test/mi-mino-hf-direct]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -42,7 +42,6 @@ jobs:
       - name: Apply high-side AIR image rejection at 10.7 MHz IF
         run: python tools/apply_mlr_air_image_fix.py
 
-      # Rebuild after vector icon and radio-menu rendering changes.
       - name: Apply MLR V5A menu and display refinement
         run: python tools/apply_mlr_ui.py
 
@@ -61,7 +60,6 @@ jobs:
       - name: Apply V5A encoder, digital-menu and installer finishing pass
         run: python tools/apply_mlr_finish.py
 
-      # Restore the original HF/SW step tables without replacing native encoder handlers.
       - name: Restore original TinyRadio SW and HF tuning profile
         run: python tools/apply_mlr_hf_original_profile.py
 
@@ -69,7 +67,6 @@ jobs:
         run: |
           python - <<'PY'
           from pathlib import Path
-          import re
           source = Path("upstream/src/app/receiver.c").read_text()
           def body(name, next_name):
               start = source.index(f"static void {name}(")
@@ -114,7 +111,6 @@ jobs:
           fi
           grep -q '#include <stdio.h>' upstream/src/boards/v5a/board.c
 
-      # Run native source tests before building the ESP32 image and Windows installer.
       - name: Run source tests
         run: make -C upstream test
 
@@ -215,5 +211,5 @@ jobs:
             dist/geeknest-v5a-build-info.json \
             dist/geeknest-v5a-sha256sums.txt \
             --title "GeekNest V5A MLR - build ${{ github.run_number }}" \
-            --notes "Pacchetto GeekNest V5A con applicazione Windows autonoma. INSTALLA_V5A.exe è utilizzabile direttamente senza installare Python; lo ZIP contiene anche il pacchetto completo. Destinato esclusivamente a GeekNest V5A ESP32 classico con flash 4 MB. Il backup viene creato e verificato prima che l'utente possa scegliere l'installazione. Integrità e layout verificati automaticamente; il funzionamento RF sulla radio fisica non è certificato finché non viene provato sull'hardware." \
+            --notes "Pacchetto GeekNest V5A con applicazione Windows autonoma." \
             --latest
