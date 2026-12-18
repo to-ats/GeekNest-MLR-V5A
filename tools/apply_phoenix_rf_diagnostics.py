@@ -41,7 +41,7 @@ once(r, "static void report(void) {\n  const si473x_signal_t* s = &chip.signal;"
 """static void report(void) {
   board_rf_diag_t d = {0};
   const bool diag_ok = board_rf_diag_read(&d);
-  serial_printf("RF-DIAG route=%u lo=%lu regs=%d in=%02X/%02X out=%02X/%02X cfg=%02X/%02X rf=%lu rx=%lu frontend_failed=%d\\n",
+  serial_printf("RF-DIAG route=%u lo=%lu regs=%d in=%02X/%02X out=%02X/%02X cfg=%02X/%02X rf=%lu rx=%lu frontend_failed=%d\n",
       d.route, (unsigned long)d.lo_hz, diag_ok, d.input0, d.input1, d.output0, d.output1,
       d.config0, d.config1, (unsigned long)radio_model_frequency(&model),
       (unsigned long)board_frontend_receiver_hz(radio_model_frequency(&model)), frontend_failed);
