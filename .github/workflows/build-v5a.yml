@@ -1,10 +1,4 @@
-name: Build and publish GeekNest V5A firmware
-
-on:
-  push:
-    branches: [main, review/digital-tools-foundation, fix/mi-mino-rf-encoder-splash, fix/mi-mino-hf-digit-encoder, fix/mi-mino-hf-original-profile]
-  pull_request:
-    branches: [main]
+name: Build and publish GeekNest V5A firmwareon:  push:    branches: [main, review/digital-tools-foundation, fix/mi-mino-rf-encoder-splash, fix/mi-mino-hf-digit-encoder, fix/mi-mino-hf-original-profile]  pull_request:    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -36,11 +30,7 @@ jobs:
       - name: Apply MLR V5A customization
         run: python tools/apply_mlr.py
 
-      - name: Align V5A HF antenna path with the SW tuning range
-        run: python tools/apply_mlr_rf_path.py
 
-      - name: Apply high-side AIR image rejection at 10.7 MHz IF
-        run: python tools/apply_mlr_air_image_fix.py
 
       # Rebuild after vector icon and radio-menu rendering changes.
       - name: Apply MLR V5A menu and display refinement
@@ -61,23 +51,8 @@ jobs:
       - name: Apply V5A encoder, digital-menu and installer finishing pass
         run: python tools/apply_mlr_finish.py
 
-      # The digit patcher inserts its helper implementation after the prototype.
-      # The HF profile patcher uses exact full-token assertions in native tests.
-      # Normalize all legacy AM rounding assertions before running native tests.
-      - name: Apply direct HF frequency-digit encoder tuning
-        run: python tools/apply_mlr_digit_tuning.py
 
-      - name: Restore original TinyRadio SW and HF tuning profile
-        run: python tools/apply_mlr_hf_original_profile.py
 
-      - name: Verify HF digit encoder logic is present in generated sources
-        run: |
-          grep -q 'hf_digit_tuning' upstream/src/app/receiver.c
-          grep -q 'frequency_digit_active' upstream/src/app/receiver.c
-          grep -q 'frequency_digit_active' upstream/src/ui/ui.h
-          grep -q 'frequency_digit + 2' upstream/src/ui/ui.cpp
-          grep -q 'mlr_frequency_digit_adjust' upstream/src/app/receiver.c
-          grep -q 'frequency_digits test/native/frequency_digits_test.c' upstream/tools/test.sh
 
       - name: Add RF switch, LO and SI4732 diagnostics
         run: python tools/apply_mlr_rf_diagnostics.py
@@ -85,8 +60,6 @@ jobs:
       - name: Add AIR and power-transition diagnostics
         run: python tools/apply_mlr_air_diagnostics.py
 
-      - name: Apply AIR front-end settling and receive telemetry
-        run: python tools/apply_mlr_air_frontend.py
 
       - name: Verify RF switch and SI4732 diagnostics were applied
         run: |
@@ -95,8 +68,6 @@ jobs:
           grep -q 'RF-DIAG-SNAPSHOT' upstream/src/app/receiver.c
           grep -q 'SI4732-DIAG' upstream/src/app/receiver.c
           grep -q 'AIR-RX rf=' upstream/src/app/receiver.c
-          grep -q 'LO_LOCKED' upstream/src/boards/v5a/board.c
-          grep -q 'air_frontend test/native/air_frontend_test.c' upstream/tools/test.sh
 
       - name: Verify C diagnostics use C stdio
         run: |
