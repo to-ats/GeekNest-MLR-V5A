@@ -30,9 +30,10 @@ with zipfile.ZipFile(INSTALL) as archive:
     expected = {
         f"{PREFIX}-bootloader.bin": 0x1000,
         f"{PREFIX}-partitions.bin": 0x8000,
-        f"{PREFIX}-boot_app0.bin": 0xE000,
         f"{PREFIX}-firmware.bin": 0x10000,
     }
+    if f"{PREFIX}-boot_app0.bin" in archive.namelist():
+        sys.exit("ERROR: obsolete boot_app0 payload must not be present in V5A package")
     for name, offset in expected.items():
         try:
             payload = archive.read(name)
@@ -44,6 +45,19 @@ with zipfile.ZipFile(INSTALL) as archive:
         sys.exit("ERROR: standalone app BIN differs from installation ZIP app BIN")
     if archive.read(f"{PREFIX}-full.bin") != full:
         sys.exit("ERROR: full BIN differs from installation ZIP full BIN")
+    required_installer = ("installer_gui.py", "LEGGIMI_INSTALLAZIONE.txt", f"{PREFIX}-sha256sums.txt", "FLASHING.txt")
+    for name in required_installer:
+        if name not in archive.namelist():
+            sys.exit(f"ERROR: installation ZIP is missing Windows installer component {name}")
+    flashing = archive.read("FLASHING.txt").decode("utf-8").lower()
+    if "installa_v5a.exe" not in flashing or "write_flash" in flashing or "python -m esptool" in flashing:
+        sys.exit("ERROR: package must direct users to the backup-first Windows EXE only")
+    compile(archive.read("installer_gui.py").decode("utf-8"), "installer_gui.py", "exec")
+    for line in archive.read(f"{PREFIX}-sha256sums.txt").decode("utf-8").splitlines():
+        digest, filename = line.split(maxsplit=1)
+        payload = archive.read(filename.strip())
+        if hashlib.sha256(payload).hexdigest() != digest:
+            sys.exit(f"ERROR: internal SHA-256 mismatch for {filename.strip()}")
 
 # Verify published checksums for the four user-facing payloads.
 for line in SUMS.read_text().splitlines():
