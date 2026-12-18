@@ -104,7 +104,7 @@ jobs:
           assert "rf_hz + AIR_IF_HZ" not in board
           assert "delay(10); // Let the SA602 supply settle before locking the LO." in board
           start = board.index("bool board_frontend_set(uint32_t rf_hz) {")
-          end = board.index("\\nstatic void frontend_off", start)
+          end = board.index("static void frontend_off", start)
           frontend = board[start:end]
           assert "readback" not in frontend and "xl9555_read" not in frontend
           assert "route = next;" in frontend
