@@ -103,6 +103,11 @@ jobs:
           assert "si5351_set_clk0(&clock_generator, rf_hz - AIR_IF_HZ)" in board
           assert "rf_hz + AIR_IF_HZ" not in board
           assert "delay(10); // Let the SA602 supply settle before locking the LO." in board
+          start = board.index("bool board_frontend_set(uint32_t rf_hz) {")
+          end = board.index("\\nstatic void frontend_off", start)
+          frontend = board[start:end]
+          assert "readback" not in frontend and "xl9555_read" not in frontend
+          assert "route = next;" in frontend
           settings = Path("upstream/src/drivers/si473x/settings.h").read_text()
           assert "static const si473x_bandwidth_t fm[] = {{0,0},{40000,4},{60000,3},{84000,2},{110000,1}};" in settings
           driver = Path("upstream/src/drivers/si473x/si473x.c").read_text()
