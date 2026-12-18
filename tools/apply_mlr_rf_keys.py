@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Restore upstream SI4732 AM reception defaults for a controlled RF comparison.
 
-The comparison build keeps the original TinyRadio V5A RF route and the MI-MINO
-high-side AIR experiment, but removes the added AM AUTO bandwidth remapping.
+The comparison build keeps the original TinyRadio V5A RF route and leaves the
+original AIR conversion path unchanged, while removing the added AM AUTO bandwidth remapping.
 Existing NVS v4 settings are migrated back to the original seven-filter table.
 """
 from pathlib import Path
