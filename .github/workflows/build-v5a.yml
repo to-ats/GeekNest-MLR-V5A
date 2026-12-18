@@ -57,9 +57,6 @@ jobs:
       - name: Add RF switch, LO and SI4732 diagnostics
         run: python tools/apply_mlr_rf_diagnostics.py
 
-      - name: Add AIR and power-transition diagnostics
-        run: python tools/apply_mlr_air_diagnostics.py
-
 
       - name: Verify RF switch and SI4732 diagnostics were applied
         run: |
