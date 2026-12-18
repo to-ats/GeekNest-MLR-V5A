@@ -61,23 +61,31 @@ jobs:
       - name: Apply V5A encoder, digital-menu and installer finishing pass
         run: python tools/apply_mlr_finish.py
 
-      # The digit patcher inserts its helper implementation after the prototype.
-      # The HF profile patcher uses exact full-token assertions in native tests.
-      # Normalize all legacy AM rounding assertions before running native tests.
-      - name: Apply direct HF frequency-digit encoder tuning
-        run: python tools/apply_mlr_digit_tuning.py
-
+      # Restore the original HF/SW step tables without replacing native encoder handlers.
       - name: Restore original TinyRadio SW and HF tuning profile
         run: python tools/apply_mlr_hf_original_profile.py
 
-      - name: Verify HF digit encoder logic is present in generated sources
+      - name: Verify native encoder, menu and radio controls are preserved
         run: |
-          grep -q 'hf_digit_tuning' upstream/src/app/receiver.c
-          grep -q 'frequency_digit_active' upstream/src/app/receiver.c
-          grep -q 'frequency_digit_active' upstream/src/ui/ui.h
-          grep -q 'frequency_digit + 2' upstream/src/ui/ui.cpp
-          grep -q 'mlr_frequency_digit_adjust' upstream/src/app/receiver.c
-          grep -q 'frequency_digits test/native/frequency_digits_test.c' upstream/tools/test.sh
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          source = Path("upstream/src/app/receiver.c").read_text()
+          def body(name, next_name):
+              start = source.index(f"static void {name}(")
+              end = source.index(f"static void {next_name}(", start)
+              return source[start:end]
+          short = body("short_press", "turn")
+          turn = body("turn", "serial_input")
+          long = body("long_press", "short_press")
+          assert "digital_menu_open" in short and "mlr_menu_activate()" in short
+          assert "field = (ui_field_t)((field + 1) % UI_FIELD_COUNT)" in short
+          assert "digital_menu_open" in turn and "case UI_FIELD_STEP:" in turn
+          assert "radio_model_turn_step(&model, delta)" in turn
+          assert "digital_menu_open = true" in long and "LONG_PRESS_MS = 2000" in source
+          assert "hf_digit_tuning" not in source and "tune_hf_digit" not in source
+          print("Native encoder focus, menu activation/navigation, 2-second menu gesture and tuning-step control verified.")
+          PY
 
       - name: Add RF switch, LO and SI4732 diagnostics
         run: python tools/apply_mlr_rf_diagnostics.py
