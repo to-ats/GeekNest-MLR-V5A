@@ -48,25 +48,4 @@ for old, new, label in [
 ]:
     replace(test, old, new, label)
 
-# Direct digit tuning is restricted to SW/HF only; LW and MW keep native behavior.
-receiver = UP / "src/app/receiver.c"
-src = receiver.read_text(encoding="utf-8")
-src = src.replace("static uint8_t frequency_digit = 3;", "static uint8_t frequency_digit = 2;", 1)
-src = src.replace("return band->ssb && !band->fm;", "return model.band == 2 && band->ssb && !band->fm;", 1)
-if "static void tune_hf_digit(int turns) {" not in src:
-    helper = """static void tune_hf_digit(int turns) {
-  const radio_band_t* band = radio_model_band(&model);
-  const uint32_t current = radio_model_frequency(&model);
-  const uint32_t target = mlr_frequency_digit_adjust(current, band->min_hz, band->max_hz,
-                                                      frequency_digit, turns);
-  if (target != current && radio_model_set_frequency(&model, target)) changed_configuration();
-  dirty = true;
-}
-"""
-    anchor = "static void turn(int delta) {"
-    if src.count(anchor) != 1:
-        raise SystemExit("Cannot safely insert missing HF digit tuning helper")
-    src = src.replace(anchor, helper + anchor, 1)
-receiver.write_text(src, encoding="utf-8")
-
-print("Original TinyRadio SW/HF step profile restored; HF digit tuning limited to SW and defaults to 1 kHz.")
+print("Original TinyRadio SW/HF tuning tables restored; native encoder focus and step selection preserved.")
