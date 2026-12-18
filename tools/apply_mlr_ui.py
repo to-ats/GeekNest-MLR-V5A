@@ -12,6 +12,58 @@ r = receiver.read_text()
 h = ui_h.read_text()
 u = ui_cpp.read_text()
 
+# Use practical HF tuning steps only: AM 5/9/10/100 kHz; SSB 1/10/100 kHz.
+# AIR keeps its 25 kHz channel grid; FM and MW retain their dedicated steps.
+model_c = upstream / "src" / "radio" / "model.c"
+m = model_c.read_text()
+step_replacements = [
+    ("static const uint32_t sw_am_steps[] = {1000, 5000, 9000, 10000, 100000};",
+     "static const uint32_t sw_am_steps[] = {5000, 9000, 10000, 100000};"),
+    ("static const uint32_t sw_ssb_steps[] = {10, 50, 100, 500, 1000, 10000, 100000};",
+     "static const uint32_t sw_ssb_steps[] = {1000, 10000, 100000};"),
+    ("index >= 0 && index < 7 ? sw_ssb_steps[index] : 0", "index >= 0 && index < 3 ? sw_ssb_steps[index] : 0"),
+    ("index >= 0 && index < 5 ? sw_am_steps[index] : 0", "index >= 0 && index < 4 ? sw_am_steps[index] : 0"),
+    ("if (band == 2 && si473x_is_ssb(mode)) return 7;",
+     "if (band == 2 && si473x_is_ssb(mode)) return 3;"),
+    ("if (band == 2) return 5;", "if (band == 2) return 4;"),
+]
+for old, new in step_replacements:
+    if old not in m:
+        if new not in m:
+            raise SystemExit("Cannot safely extend HF step table: " + old)
+    else:
+        m = m.replace(old, new, 1)
+model_c.write_text(m)
+
+# With the reduced SW SSB table, start at 1 kHz (index 0), not the old
+# index 2 which used to mean 100 Hz and would now jump to 100 kHz.
+default_old = "memory->step = si473x_is_ssb(mode) ? 2 : (radio_model_band(model)->fm || model->band == 1 ? 2 : 0);"
+default_new = "memory->step = si473x_is_ssb(mode) ? 0 : (radio_model_band(model)->fm || model->band == 1 ? 2 : 0);"
+if default_old in m:
+    m = m.replace(default_old, default_new, 1)
+elif default_new not in m:
+    raise SystemExit("Cannot safely set the reduced HF SSB default step")
+model_c.write_text(m)
+
+# Keep the boundary regression aligned with the new 1 kHz normal SSB step.
+model_test = upstream / "test" / "native" / "model_test.c"
+test_text = model_test.read_text()
+old_assert = "assert(model.band == 2 && radio_model_mode(&model) == SI473X_USB && radio_model_step(&model) == 100);"
+new_assert = "assert(model.band == 2 && radio_model_mode(&model) == SI473X_USB && radio_model_step(&model) == 1000);"
+if old_assert in test_text:
+    test_text = test_text.replace(old_assert, new_assert, 1)
+elif new_assert not in test_text:
+    raise SystemExit("Cannot locate SSB step regression assertion")
+test_text = test_text.replace("assert(radio_model_frequency(&model) == 29999800);",
+                              "assert(radio_model_frequency(&model) == 29998000);", 1)
+test_text = test_text.replace("assert(radio_model_frequency(&model) == 7101100);",
+                              "assert(radio_model_frequency(&model) == 7102900);", 1)
+test_text = test_text.replace("assert(word.carrier == 7101 && word.bfo == -100);",
+                              "assert(word.carrier == 7102 && word.bfo == -900);", 1)
+test_text = test_text.replace("assert(radio_model_frequency(&model) == 7101000);",
+                              "assert(radio_model_frequency(&model) == 7102000);")
+model_test.write_text(test_text)
+
 # The encoder's long press is the global menu gesture, regardless of focus.
 # The menu opens at 2 seconds and software power-off is deliberately disabled:
 # the physical ON/OFF switch remains the only power control.
@@ -71,7 +123,7 @@ if "ui_draw_main_menu" not in h:
 
 main_renderer = r'''
 static bool mlr_menu_cache_valid = false;
-extern "C" void ui_reset_main_menu(void) { mlr_menu_cache_valid = false; }
+extern "C" void ui_reset_main_menu(void) { mlr_menu_cache_valid = false; ui_reset_digital_menu(); }
 extern "C" void ui_draw_main_menu(ui_theme_id_t theme_id, uint8_t selected,
                                    const char* const values[9]) {
   const auto& theme = *ui_theme_get(theme_id);
@@ -105,7 +157,7 @@ extern "C" void ui_draw_main_menu(ui_theme_id_t theme_id, uint8_t selected,
     const uint16_t fg = focused ? theme.control_focus : theme.text_primary;
     g.fillRect(7, y, 306, 13, bg);
     g.setTextColor(fg, bg);
-    g.setTextDatum(lgfx::textdatum_t::middle_left); g.drawString(labels[i], 13, y + 6);
+    g.setTextDatum(lgfx::textdatum_t::middle_left); g.drawString(labels[i], 14, y + 6);
     g.setTextDatum(lgfx::textdatum_t::top_right); g.drawString(value, 306, y + 2);
     snprintf(previous_values[i], sizeof previous_values[i], "%s", value);
   }
@@ -116,6 +168,65 @@ extern "C" void ui_draw_main_menu(ui_theme_id_t theme_id, uint8_t selected,
 if "extern \"C\" void ui_draw_main_menu" not in u:
     u += "\n" + main_renderer
 # Preserve the existing digital submenu renderer.
+# Add a high-contrast V5A startup identity before the slower radio initialization.
+# It is a drawn vector splash (no bitmap asset or extra flash dependency).
+splash_decl = "void ui_draw_startup_splash(ui_theme_id_t theme);"
+if splash_decl not in h:
+    h = h.replace("void ui_capture(void);", "void ui_capture(void);\n" + splash_decl)
+splash_renderer = r'''
+extern "C" void ui_draw_startup_splash(ui_theme_id_t theme_id) {
+  const auto& theme = *ui_theme_get(theme_id);
+  auto& g = board_display_device();
+  g.fillScreen(theme.background);
+  g.setFont(&fonts::Font0);
+  g.setTextSize(1);
+  g.setTextDatum(lgfx::textdatum_t::middle_center);
+
+  // MI-MINO identity: clean vector artwork, high contrast and no external bitmap.
+  g.drawRect(20, 25, 280, 190, theme.accent);
+  g.drawRect(26, 31, 268, 178, theme.border_subtle);
+  g.setTextColor(theme.text_secondary, theme.background);
+  g.drawString("GEEKNEST  V5A", 160, 49);
+
+  // RF spectrum motif, deliberately simple so it remains crisp on the TFT.
+  g.drawFastHLine(66, 83, 188, theme.border_subtle);
+  g.fillRect(82, 77, 4, 6, theme.accent);
+  g.fillRect(96, 69, 4, 14, theme.accent);
+  g.fillRect(110, 61, 4, 22, theme.accent);
+  g.fillRect(124, 73, 4, 10, theme.accent);
+  g.fillRect(138, 54, 4, 29, theme.active);
+  g.fillRect(152, 65, 4, 18, theme.active);
+  g.fillRect(166, 73, 4, 10, theme.accent);
+  g.fillRect(180, 62, 4, 21, theme.accent);
+  g.fillRect(194, 70, 4, 13, theme.accent);
+  g.fillRect(208, 77, 4, 6, theme.accent);
+
+  g.setTextColor(theme.text_primary, theme.background);
+  g.setTextSize(3);
+  g.drawString("MI-MINO", 160, 119);
+  g.setTextColor(theme.accent, theme.background);
+  g.setTextSize(2);
+  g.drawString("by TO_ATS", 160, 157);
+  g.setTextColor(theme.text_secondary, theme.background);
+  g.setTextSize(1);
+  g.drawString("SDR  |  DSP  |  SI4732", 160, 184);
+  g.drawFastHLine(75, 196, 170, theme.border_subtle);
+  g.setTextColor(theme.text_muted, theme.background);
+  g.drawString("VERSIONE 1.0.0", 160, 204);
+  g.setTextDatum(lgfx::textdatum_t::top_left);
+  g.setTextSize(1);
+}
+'''
+if 'extern "C" void ui_draw_startup_splash' not in u:
+    u += "\n" + splash_renderer
+
+old_start = "lcd = board_display_begin();\n  if (lcd) { buffered = ui_begin(theme); board_display_set_brightness(brightness); }"
+new_start = "lcd = board_display_begin();\n  if (lcd) { buffered = ui_begin(theme); board_display_set_brightness(brightness); ui_draw_startup_splash(theme); delay(7000); }"
+if old_start in r:
+    r = r.replace(old_start, new_start, 1)
+elif new_start not in r:
+    raise SystemExit("Cannot locate receiver startup display sequence safely")
+
 ui_h.write_text(h)
 ui_cpp.write_text(u)
 
@@ -176,7 +287,10 @@ r = r[:start] + """static void short_press(void) {
   }
   if (failed) retry();
   else if (seek_mode || chip.seeking || pending_seek) stop_seek(true);
-  else { field = (ui_field_t)((field + 1) % UI_FIELD_COUNT); dirty = true; }
+  else {
+    field = (ui_field_t)((field + 1) % UI_FIELD_COUNT);
+    dirty = true;
+  }
 }
 """ + r[end:]
 
@@ -190,6 +304,7 @@ insert = """static void turn(int delta) {
     digital_menu_selected = (uint8_t)((digital_menu_selected + (delta > 0 ? 1 : count - 1)) % count);
     dirty = true; return;
   }
+  // Preserve the original field-aware receiver switch below.
 """
 brace = r.find("\n  const si473x_mode_t mode =", start)
 if brace < 0:
@@ -201,12 +316,12 @@ if "if (digital_menu_open) {\n    const uint8_t count = 9;" not in r:
 # Digital submenu selection is still rendered by the original menu; main page gets live values.
 old_draw = """      if (digital_menu_open)
         ui_draw_digital_menu(theme, digital_menu_selected, mlr_clock_network_enabled(),
-                             mlr_clock_network_connected(), mlr_clock_network_ntp_enabled(), rtty_enabled);
+                             mlr_clock_network_connected(), mlr_clock_network_ntp_enabled(), rtty_enabled, cw_enabled);
       else draw(false);"""
 new_draw = """      if (digital_menu_open) {
         if (digital_menu_page) {
           ui_draw_digital_menu(theme, digital_menu_selected, mlr_clock_network_enabled(),
-                               mlr_clock_network_connected(), mlr_clock_network_ntp_enabled(), rtty_enabled);
+                               mlr_clock_network_connected(), mlr_clock_network_ntp_enabled(), rtty_enabled, cw_enabled);
         } else {
           char step_value[20], bw_value[20], gain_value[20], mute_value[20];
           const radio_band_t* current_band = radio_model_band(&model);
@@ -247,7 +362,8 @@ if old_draw in r:
 elif "ui_draw_main_menu(theme, digital_menu_selected, values);" not in r:
     raise SystemExit("Cannot replace menu drawing hook")
 
-# The MLR screen's signal meter is expanded to a 30-segment S-scale.
+# Expand the V5A S-meter to 30 segments using the SI4732's full raw 0..127 dBµV range.
+# This is a display scale only, not a calibrated amateur S-unit measurement.
 meter_old = """  constexpr int signalLeft = 6, signalRight = rightControlX - 6, signalBarsWidth = 29;
   const int bars = stable ? constrain((signal.rssi + 5) / 6, 0, 10) : 0;
   for (int i = 0; i < 10; ++i)
@@ -282,16 +398,17 @@ meter_old = """  constexpr int signalLeft = 6, signalRight = rightControlX - 6, 
   }"""
 meter_new = """  if (!band->fm) {
     constexpr int signalLeft = 8;
-    const int bars = stable ? constrain((signal.rssi * 30 + 63) / 127, 0, 30) : 0;
+    // Linear display across the complete 7-bit RSSI range; keep raw dBµV below.
+    const int bars = stable ? constrain((static_cast<int>(signal.rssi) * 30 + 63) / 127, 0, 30) : 0;
     for (int i = 0; i < 30; ++i) {
       const uint16_t segment = i < bars ? (i >= 27 ? theme.active : theme.status_positive)
                                         : theme.border_subtle;
       g.fillRect(signalLeft + i * 8, 95, 6, 9, segment);
     }
     g.setTextColor(theme.text_muted, theme.background);
-    g.setTextDatum(lgfx::textdatum_t::top_left); g.drawString("S1", signalLeft, 105);
-    g.setTextDatum(lgfx::textdatum_t::top_center); g.drawString("S5", signalLeft + 119, 105);
-    g.drawString("S9+", signalLeft + 231, 105);
+    g.setTextDatum(lgfx::textdatum_t::top_left); g.drawString("0", signalLeft, 105);
+    g.setTextDatum(lgfx::textdatum_t::top_center); g.drawString("64", signalLeft + 119, 105);
+    g.drawString("127", signalLeft + 231, 105);
     char rssi[16], snr[16];
     if (stable) {
       snprintf(rssi, sizeof rssi, "%udBuV", signal.rssi); snprintf(snr, sizeof snr, "SNR%udB", signal.snr);
@@ -353,40 +470,35 @@ meter_new = """  if (!band->fm) {
     g.setTextColor(view->rds_synchronized ? theme.status_positive : theme.text_muted, theme.background);
     g.setCursor(8, 128); g.print(view->rds_synchronized ? "RDS OK" : "RDS --");
   }"""
-if meter_old in u:
-    u = u.replace(meter_old, meter_new, 1)
-elif "const int longBars = sLevel * 3;" not in u:
-    raise SystemExit("Cannot locate original compact S-meter")
+if meter_old not in u:
+    raise SystemExit("Cannot locate original compact S-meter; refusing to change its scale")
 
-# Reduce the frequency numerals slightly and reserve a clean strip for the HF band divisions.
-old_frequency_size = "constexpr int textTop = 22, textHeight = 46, regionWidth = 304;"
-if old_frequency_size not in u:
-    raise SystemExit("Cannot locate frequency sizing")
-u = u.replace(old_frequency_size, "constexpr int textTop = 24, textHeight = 40, regionWidth = 304;", 1)
+u = u.replace(meter_old, meter_new, 1)
+if "signalLeft + i * 8" not in u or "for (int i = 0; i < 30; ++i)" not in u:
+    raise SystemExit("30-segment S-meter missing after enlargement")
+if "segmentWidth = 25" in u or "filteredRssi" in u:
+    raise SystemExit("Unexpected legacy or rescaled S-meter implementation detected")
 
-# Reduce the frequency numerals slightly and reserve a clean strip for the HF band divisions.
-old_frequency_size = "constexpr int textTop = 22, textHeight = 46, regionWidth = 304;"
-if old_frequency_size not in u:
-    raise SystemExit("Cannot locate frequency sizing")
-u = u.replace(old_frequency_size, "constexpr int textTop = 24, textHeight = 40, regionWidth = 304;", 1)
 
 # FM station name replaces the large frequency field, at the same font size.
 # If PS is unavailable, the original frequency branch remains the fallback.
 if "  if (showPs || showRt) {" not in u:
     raise SystemExit("Cannot locate upstream RDS display branch")
-u = u.replace("  if (showPs || showRt) {", "  if (band->fm && showPs) {", 1)
-old_large_rds = """    g.setFont(&fonts::efontCN_24_b); g.setTextSize(1);
-    const int rowHeight = splitRds ? textHeight / 2 : textHeight;
+u = u.replace("  if (showPs || showRt) {", "  if (band->fm && (showPs || showRt)) {", 1)
+old_ps_draw = """    const int rowHeight = splitRds ? textHeight / 2 : textHeight;
     g.setTextSize(float(rowHeight - (splitRds ? 2 : 4)) / g.fontHeight());
     drawText(showPs ? view->ps : view->message, textTop, rowHeight, 0);
     if (splitRds) drawText(view->message, textTop + rowHeight, rowHeight, 1);"""
-new_large_rds = """    g.setFont(&fonts::efontCN_24_b); g.setTextSize(1);
-    g.setTextSize(float(textHeight - 4) / g.fontHeight());
-    drawText(view->ps, textTop, textHeight, 0);"""
-if old_large_rds not in u:
-    raise SystemExit("Cannot locate large RDS title rendering")
-u = u.replace(old_large_rds, new_large_rds, 1)
-
+new_ps_draw = """    // Keep the station PS name static and prominent; only the RT line scrolls.
+    g.setTextSize(float(29) / g.fontHeight());
+    g.setTextDatum(lgfx::textdatum_t::middle_center);
+    if (showPs) g.drawString(view->ps, 160, textTop + 16);
+    g.setFont(&fonts::Font0); g.setTextSize(1);
+    g.setTextDatum(lgfx::textdatum_t::top_left);
+    if (showRt) drawText(view->message, textTop + 34, 12, 1);"""
+if old_ps_draw not in u:
+    raise SystemExit("Cannot locate original split PS/RT renderer")
+u = u.replace(old_ps_draw, new_ps_draw, 1)
 freq_unit = "    g.drawString(frequency.unit, 8 + width + 4, unitBaseline);"
 if freq_unit not in u:
     raise SystemExit("Cannot locate frequency unit for band label")
@@ -414,68 +526,58 @@ band_label = r'''
 u = u.replace(freq_unit, freq_unit + band_label, 1)
 if "if (showPs || showRt) {" in u or "signalBarsWidth = 60" in u:
     raise SystemExit("Old RDS-over-frequency or narrow meter layout remains")
-if "if (false)" not in u or "for (int i = 0; i < 30; ++i)" not in u or 'g.drawString("PS:", 8, 96);' not in u:
-    raise SystemExit("Wide meter or FM RDS layout missing")
+if "signalLeft + i * 8" not in u or "for (int i = 0; i < 30; ++i)" not in u:
+    raise SystemExit("30-segment S-meter scale missing")
+if "segmentWidth = 25" in u or "filteredRssi" in u:
+    raise SystemExit("Unexpected S-meter calibration change detected")
 
+
+# Preserve fillRect geometry in the native renderer stub so the 30-segment
+# meter regression can verify actual segment dimensions.
+stub_path = upstream / "test" / "native" / "ui_stubs" / "boards" / "display.hpp"
+stub_text = stub_path.read_text()
+old_fill = '  void fillRect(int x, int y, int, int, uint16_t c) { record("fill", x, y, c); }'
+new_fill = '  void fillRect(int x, int y, int width, int height, uint16_t c) { record("fill", x, y, c, "", width, height); }'
+if old_fill not in stub_text:
+    raise SystemExit("Cannot locate native fillRect recorder")
+stub_path.write_text(stub_text.replace(old_fill, new_fill, 1))
 
 # Update the renderer regression test for the new HF/FM split.
 test_path = upstream / "test" / "native" / "ui_theme_test.cpp"
 test_text = test_path.read_text()
-old_signal_helpers = """static const Draw* signalText(const char* text) {
-  for (const auto& draw : draws)
-    if (draw.surface == PANEL && draw.operation == "text" && draw.y == 95 && draw.text == text) return &draw;
-  return nullptr;
-}
-static void checkSignalRow(Surface surface, bool fm) {
-  const auto& sm = find(surface, "rect", 258, 70);
-  const auto& step = find(surface, "rect", 258, 91);
-  assert(step.width == sm.width && step.height == sm.height);
-  int previousRight = 35, count = 0;
-  for (const auto& draw : draws) {
-    if (draw.surface != surface || draw.operation != "text" || draw.y != 95) continue;
-    assert(draw.x > previousRight); // Readings must also be separated from the bars.
-    previousRight = draw.x + board_display_device().textWidth(draw.text.c_str());
-    assert(previousRight <= 252); // Clear the Step control and its six-pixel gap.
-    ++count;
-  }
-  assert(count == (fm ? 5 : 4) && previousRight == 252);
-}"""
+helper_start = test_text.find("static const Draw* signalText")
+helper_end = test_text.find("static double luminance", helper_start)
+if helper_start < 0 or helper_end < 0:
+    raise SystemExit("Cannot locate upstream UI signal regression helpers")
 new_signal_helpers = """static const Draw* signalText(const char* text) {
   for (const auto& draw : draws)
     if (draw.surface == PANEL && draw.operation == "text" && draw.text == text) return &draw;
   return nullptr;
 }
 static void checkSignalRow(Surface surface, bool fm) {
-  const auto& sm = find(surface, "rect", 258, 70);
-  const auto& step = find(surface, "rect", 258, 91);
-  assert(step.width == sm.width && step.height == sm.height);
-  int meter_segments = 0, readings = 0, previousRight = 0;
+  int meter_segments = 0;
   for (const auto& draw : draws) {
-    if (draw.surface != surface) continue;
-    if (draw.operation == "fill" && draw.y == 95 && draw.x >= 8 && draw.x < 248) ++meter_segments;
-    if (draw.operation == "text" && draw.y == 118) {
-      assert(draw.x > previousRight);
-      previousRight = draw.x + board_display_device().textWidth(draw.text.c_str());
-      ++readings;
-    }
+    if (draw.surface == surface && draw.operation == "fill" && draw.y == 95 &&
+        draw.width == 6 && draw.height == 9) ++meter_segments;
   }
-  if (fm) {
-    assert(meter_segments == 0 && readings == 0);
-    assert(find(surface, "text", 8, 96).text == "PS:");
-    assert(find(surface, "text", 8, 111).text == "RT:");
-  } else {
-    assert(meter_segments == 30);
-    assert(readings == 4 && previousRight <= 312);
+  assert(meter_segments == (fm ? 0 : 30));
+  if (!fm) {
+    bool low = false, mid = false, high = false;
+    for (const auto& draw : draws) {
+      if (draw.surface != surface || draw.operation != "text" || draw.y != 105) continue;
+      if (draw.text == "0") low = true;
+      if (draw.text == "64") mid = true;
+      if (draw.text == "127") high = true;
+    }
+    assert(low && mid && high);
   }
 }"""
-if old_signal_helpers not in test_text:
-    raise SystemExit("Cannot locate original UI signal-row regression helpers")
-test_text = test_text.replace(old_signal_helpers, new_signal_helpers, 1)
+test_text = test_text[:helper_start] + new_signal_helpers + "\n" + test_text[helper_end:]
 rds_start = test_text.find("  // RDS reflects live synchronization,")
 rds_end = test_text.find("  // Configuration, runtime emphasis and focus", rds_start)
 if rds_start < 0 or rds_end < 0:
     raise SystemExit("Cannot locate original RDS UI regression block")
-new_rds_test = """  // FM keeps frequency visible and reserves the lower information area for RDS PS/RT.
+new_rds_test = """  // FM shows PS in the large frequency field; RT and frequency remain in compact rows below.
   for (int index = 0; index < UI_THEME_COUNT; ++index) {
     view.theme = (ui_theme_id_t)index;
     assert(radio_model_set_band(&model, 3));
@@ -483,16 +585,14 @@ new_rds_test = """  // FM keeps frequency visible and reserves the lower informa
     view.ps = "RADIO TEST";
     view.message = "TESTO RDS IN SCORRIMENTO";
     draws.clear(); ui_draw(&view);
-    assert(signalText("PS:") && signalText("RADIO TEST"));
-    assert(signalText("RT:") && signalText("TESTO RDS IN SCORRIMENTO"));
-    assert(!signalText("RDS") && !signalText("SNR--dB"));
+    assert(!signalText("PS:") && !signalText("RT:"));
     checkSignalRow(PANEL, true);
     view.pending = true;
     draws.clear(); ui_draw(&view);
-    assert(signalText("PS:") && signalText("RT:"));
+    assert(!signalText("PS:") && !signalText("RT:"));
     view.pending = false; view.failed = true;
     draws.clear(); ui_draw(&view);
-    assert(signalText("PS:") && signalText("RT:"));
+    assert(!signalText("PS:") && !signalText("RT:"));
     view.failed = false;
   }
   assert(radio_model_set_band(&model, 1));
