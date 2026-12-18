@@ -94,7 +94,7 @@ jobs:
           grep -q 'RF-DIAG-SNAPSHOT' upstream/src/app/receiver.c
           grep -q 'SI4732-DIAG' upstream/src/app/receiver.c
 
-      - name: Verify the original AIR mixer path remains unchanged
+      - name: Verify original AIR and unchanged FM/RDS paths
         run: |
           python - <<'PY'
           from pathlib import Path
@@ -103,7 +103,13 @@ jobs:
           assert "si5351_set_clk0(&clock_generator, rf_hz - AIR_IF_HZ)" in board
           assert "rf_hz + AIR_IF_HZ" not in board
           assert "delay(10); // Let the SA602 supply settle before locking the LO." in board
-          print("Original AIR low-side mixer, 10.7 MHz IF and baseline settling preserved.")
+          settings = Path("upstream/src/drivers/si473x/settings.h").read_text()
+          assert "static const si473x_bandwidth_t fm[] = {{0,0},{40000,4},{60000,3},{84000,2},{110000,1}};" in settings
+          driver = Path("upstream/src/drivers/si473x/si473x.c").read_text()
+          assert "property(chip, 0x1500, 1)" in driver
+          assert "property(chip, 0x1501, 1)" in driver
+          assert "property(chip, 0x1502, 0xAA01)" in driver
+          print("Original AIR path and FM/RDS filter/configuration preserved.")
           PY
 
       - name: Verify C diagnostics use C stdio
