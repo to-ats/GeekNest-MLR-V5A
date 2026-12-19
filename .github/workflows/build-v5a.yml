@@ -93,6 +93,8 @@ jobs:
           grep -q 'board_rf_diagnostics(' upstream/src/boards/v5a/board.c
           grep -q 'RF-DIAG-SNAPSHOT' upstream/src/app/receiver.c
           grep -q 'SI4732-DIAG' upstream/src/app/receiver.c
+          grep -q 'pin_state_matches' upstream/src/boards/v5a/board.c
+          grep -q 'pin_match=%d' upstream/src/app/receiver.c
 
       - name: Verify original AIR and unchanged FM/RDS paths
         run: |
