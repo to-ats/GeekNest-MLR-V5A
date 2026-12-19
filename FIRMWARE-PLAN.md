@@ -117,3 +117,7 @@ Il percorso hardware è già individuato nel codice V5A: l'uscita analogica sini
 - Nessuna modifica al SI4732, al front-end RF, alle piste RF o al firmware originale della radio durante la prima fase.
 
 La prima versione adattata include funzioni matematiche verificate per convertire locator Maidenhead (4/6/8 caratteri) in coordinate e calcolare distanza/azimut. Questo è il nucleo dati per la futura mappa DX, ma non costituisce ancora un decoder FT8 né una schermata digitale.
+
+### Diagnostica RF V5A non invasiva
+
+La revisione `fix/mi-mino-hf-diagnostics-readback` aggiunge una lettura separata dei latch e dei livelli fisici dei pin XL9555: `latch_match` descrive i registri di uscita/configurazione, mentre `pin_match` confronta i registri INPUT con i livelli attesi per la commutazione LNA/mixer e le rispettive alimentazioni. La diagnostica è solo osservativa: un errore di lettura supplementare non deve trasformarsi in un errore di sintonia o bloccare il percorso RF. La lettura dei pin non misura il guadagno RF effettivo dell'LNA; per quello serve una prova con generatore/antenna e confronto RSSI/SNR.
