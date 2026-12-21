@@ -2,7 +2,7 @@ name: Build and publish GeekNest V5A firmware
 
 on:
   push:
-    branches: [main, review/digital-tools-foundation, fix/mi-mino-rf-encoder-splash, fix/mi-mino-hf-digit-encoder, fix/mi-mino-hf-original-profile, fix/mi-mino-clean-mainline, test/mi-mino-hf-direct]
+    branches: [main, review/digital-tools-foundation, fix/mi-mino-rf-encoder-splash, fix/mi-mino-hf-digit-encoder, fix/mi-mino-hf-original-profile, fix/mi-mino-clean-mainline, test/mi-mino-hf-direct, test/mi-mino-hf-lna-audit]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -92,6 +92,9 @@ jobs:
 
       - name: Apply AIR front-end settling and receive telemetry
         run: python tools/apply_mlr_air_frontend.py
+
+      - name: Reassert V5A RF switch state and log chip mode
+        run: python tools/apply_mlr_rf_reassert.py
 
       - name: Verify RF switch and SI4732 diagnostics were applied
         run: |
