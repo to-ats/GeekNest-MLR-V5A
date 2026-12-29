@@ -10,6 +10,7 @@ Branch: `dev/mi-mino-rf-reconstruction`
 - Preserve FM and RDS behavior.
 - Preserve the original GeekNest V5A AIR RF chain: original route switching, SA602 mixer, Si5351 LO plan, 10.7 MHz IF and XL9555 sequencing. No high-side conversion, no new settling delays and no AIR gain overrides.
 - Prioritize the silent/deaf LW/MW/SW/HF reception problem.
+- The user confirms the existing Windows installer works and explicitly requests that it not be changed. Treat its GUI, flashing procedure, backup flow, partition handling, dependencies and packaging as frozen. Firmware work must be kept separate; do not rebuild or replace the installer unless the user later explicitly asks.
 - Do not publish or describe a firmware as installable until an actual build artifact and its layout/checksums are verified. A physical radio test remains a separate requirement.
 
 ## Repository audit finding
@@ -70,7 +71,7 @@ No diagnostic function should write to RF switch registers or retune the Si5351.
 - Static/native tests cover SI4732 initialization order, frequency units/range checks and diagnostic formatting.
 - FM/RDS and AIR paths have zero unintended source changes.
 - Build succeeds from a clean checkout and produces checksummed application/full-flash packages.
-- Installer smoke test passes.
+- Installer smoke test passes, without changing the existing installer.
 - Hardware acceptance is recorded separately: LW/MW/SW/HF receive known signals, FM/RDS unchanged, AIR unchanged and usable, encoder/menu controls verified.
 - No firmware is called hardware-validated until the physical radio tests are actually completed.
 
