@@ -200,3 +200,15 @@ The project can proceed as an independent MI-MINO firmware reconstruction, not a
 5. FM/RDS and AIR implementation only after their exact original electrical sequences are verified.
 
 Until the hardware contract is verified, no code should write XL9555 route bits, change Si5351 outputs, or alter the FM/AIR signal paths. This is the safe boundary between making progress and risking another radio regression.
+
+
+## Private source archives: access result — 2026-12-29
+
+The Library entries most likely to contain firmware/diagnostic sources were also retried through the authorized file-materialization path:
+- `TO-ATS-mi-mino-V5A-DIAGNOSTICA-SORGENTI-CORRETTO.zip`
+- `TO-ATS-mi-mino-V5A-DIAGNOSTICA-SORGENTI.zip`
+- `GeekNest-V5A-MLR-build.zip`
+
+The file service denied raw-byte materialization for all three entries because no authorized raw-byte path is available. Their contents therefore remain unverified in this session. The previously inspected `TO-ATS-mi-mino-V5A-Installer-AGGIORNATO-SORGENTI.zip` was accessible and contains installer sources plus prebuilt binaries, not the radio firmware source.
+
+If one of the denied archives contains the original MI-MINO firmware source, it must be made available as a direct conversation upload (not only as a Library reference) before its contents can be audited and used. The exact most promising candidate is `TO-ATS-mi-mino-V5A-DIAGNOSTICA-SORGENTI-CORRETTO.zip`. Do not infer its contents from its filename.
