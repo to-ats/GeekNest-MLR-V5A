@@ -37,7 +37,11 @@ bool board_rf_diag_read(board_rf_diag_t* d) {
 }""", "board RF diagnostics implementation")
 
 r = up / "src/app/receiver.c"
-once(r, "static void report(void) {\n  const si473x_signal_t* s = &chip.signal;",
+once(r, "static void report(void) {\n  const si473x_signal_t* s = &chip.signal;
+  serial_printf("SI-DIAG addr=%02X mode=%s part=%02X fw=%02X.%02X patch=%04X rssi=%u snr=%u valid=%d err=%s\\n",
+      chip.address, si473x_mode_name(radio_model_mode(&model)), chip.revision.part,
+      chip.revision.major, chip.revision.minor, chip.revision.patch,
+      chip.signal.rssi, chip.signal.snr, chip.signal.valid, si473x_error_text(&chip));",
 """static void report(void) {
   board_rf_diag_t d = {0};
   const bool diag_ok = board_rf_diag_read(&d);
