@@ -7,6 +7,12 @@ on:
     paths:
       - "mi-mino-reconstruction/**"
       - ".github/workflows/mi-mino-diagnostic-build.yml"
+  pull_request:
+    branches:
+      - dev/mi-mino-rf-reconstruction
+    paths:
+      - "mi-mino-reconstruction/**"
+      - ".github/workflows/mi-mino-diagnostic-build.yml"
   workflow_dispatch:
 
 permissions:
