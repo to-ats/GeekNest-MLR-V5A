@@ -111,6 +111,10 @@ This is a ranked diagnostic hypothesis, not a proven hardware fault. The first r
 - Independent V5A board notes: https://github.com/lsongdev/tinyradio/blob/master/docs/hardware-v5a.md — detailed board observations for a particular unit; technical reference only, not a firmware base or universal board-revision guarantee.
 - SI4732 datasheet and Skyworks AN332, plus Si5351 datasheet/AN619, must be consulted against the actual board revision before changing command sequencing or clock properties.
 
+## Second archive check
+
+The Library's `GeekNest-V5A-MLR-latest.zip` was also materialized and inspected. It contains only five files: build metadata, firmware BIN, full-flash BIN, installer ZIP and checksum manifest. It contains no source tree. Its build metadata repeats project `tinyradio`, commit `21f9b52bfa57de85717beb8728c41059d63e1d4c`, `dirty: true`. Its binary hash differs from the smaller uploaded archive, so it is a separate build artifact from the same declared TinyRadio revision/dirty build state, not independent evidence of MI-MINO source provenance. Two larger diagnostic-source archives in the Library still have no authorized raw-byte materialization path in this session; their contents remain unverified.
+
 ## Next implementation gate
 
 Do not write a speculative RF patch from these documents. First locate an actual MI-MINO C/C++ source tree or a user-authorized repository commit. If none exists, the project must be reconstructed as a separately owned MI-MINO implementation with an explicit hardware abstraction and a read-only diagnostics stage; it must not be represented as a source patch to the commercial vendor firmware or as a TinyRadio-derived MI-MINO build.
