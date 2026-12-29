@@ -138,3 +138,26 @@ References:
 ## Next implementation gate
 
 Do not write a speculative RF patch from these documents. First locate an actual MI-MINO C/C++ source tree or a user-authorized repository commit. If none exists, the project must be reconstructed as a separately owned MI-MINO implementation with an explicit hardware abstraction and a read-only diagnostics stage; it must not be represented as a source patch to the commercial vendor firmware or as a TinyRadio-derived MI-MINO build.
+
+
+## Expanded repository branch audit — 2026-12-29
+
+A recursive Git tree inspection was performed on the following candidate branches/heads:
+
+- `dev/mi-mino-foundation` — `08f994b8505b30ee658a3b21fc999bdc9e2e4e9b`
+- `develop-lw-mw-sw-encoder-digital` — `a6c77010cbd806dc490ffd3c20d5e5c5d777ab3e`
+- `fix/mi-mino-clean-mainline` — `d367d69db4376ed0063d5100b5cc2a6f3153f215`
+- `fix/mi-mino-hf-original-profile` — `d15eed4401595302df61521fe48ee63c4e5978d8`
+- `fix/mi-mino-rf-encoder-splash` — `9d3052b4efd1520b6a68613189b6b4ef5fd06eef`
+- `backup-before-lw-mw-sw-encoder-digital` — `290d5ed9b9d6e999f237e83faf1b23e601de39ea`
+- `review/digital-tools-foundation` — `e2c5c4aedde02bb90def0324a5cb535dbff57a6a`
+
+The inspected trees contain project documentation, portable MLR helper modules, native tests and Python patch scripts. They do not contain a complete firmware source tree with the V5A board implementation, SI4732 driver, receiver application and independent build configuration. In particular, the `dev/mi-mino-foundation` workflow explicitly checks out the pinned TinyRadio repository into `upstream` before applying `tools/apply_mlr.py`. The latter script's docstring and file operations confirm that it copies MLR helper modules into that upstream tree and edits upstream board/audio/model files. The `fix/mi-mino-clean-mainline` workflow likewise checks out TinyRadio and invokes a sequence of scripts that patch its board and receiver files.
+
+The existing RF diagnostics script is therefore not a standalone MI-MINO diagnostic implementation: it inserts readback/reporting code into `upstream/src/boards/v5a/board.c` and `upstream/src/app/receiver.c`. It must not be copied into a new MI-MINO firmware until an independently owned board/receiver layer exists and its register ownership is verified. Similarly, the existing HF profile script edits the TinyRadio model source and is not an independent implementation of the original GeekNest HF behavior.
+
+### Development decision
+
+No RF source patch was applied as part of this audit. That is deliberate: there is currently no verified MI-MINO-owned SI4732/board source target in the inspected repository branches. Writing a new patch against the TinyRadio overlay would violate the project's explicit source-base constraint; guessing an entirely new board implementation from secondary pin notes would risk breaking the working AIR and FM paths.
+
+The next engineering stage is to create a clean, separately owned MI-MINO firmware source tree only after establishing its actual hardware contract and a known-good reference for the board revision. The first code in that tree must be a read-only hardware/receiver diagnostic layer with explicit ownership of SI4732, Si5351 and XL9555 interfaces. Until that exists, the only safe repository work is documentation, source provenance auditing and independent host-side tests. The Windows installer remains frozen and is not part of this stage.
