@@ -1,0 +1,56 @@
+name: MI-MINO V5A diagnostic firmware build
+
+on:
+  push:
+    branches:
+      - build/mi-mino-v5a-diagnostic-0.4.0
+    paths:
+      - "mi-mino-reconstruction/**"
+      - ".github/workflows/mi-mino-diagnostic-build.yml"
+  pull_request:
+    branches:
+      - dev/mi-mino-rf-reconstruction
+    paths:
+      - "mi-mino-reconstruction/**"
+      - ".github/workflows/mi-mino-diagnostic-build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install PlatformIO
+        run: python -m pip install --upgrade platformio==6.1.18
+      - name: Static source contract
+        run: python mi-mino-reconstruction/test/check_source_contract.py
+      - name: Compile ESP32 firmware
+        run: pio run -d mi-mino-reconstruction -e geeknest_v5a_diag
+      - name: Verify firmware image
+        run: |
+          test -s mi-mino-reconstruction/.pio/build/geeknest_v5a_diag/firmware.bin
+          python - <<'PY'
+          from pathlib import Path
+          p = Path("mi-mino-reconstruction/.pio/build/geeknest_v5a_diag/firmware.bin")
+          b = p.read_bytes()
+          assert b and b[0] == 0xE9, "ESP32 image magic is not 0xE9"
+          print(f"Firmware image verified: {len(b)} bytes, ESP32 magic 0xE9")
+          PY
+      - name: Upload firmware and build metadata
+        uses: actions/upload-artifact@v4
+        with:
+          name: MI-MINO-V5A-DIAGNOSTIC-0.4.0
+          path: |
+            mi-mino-reconstruction/.pio/build/geeknest_v5a_diag/firmware.bin
+            mi-mino-reconstruction/platformio.ini
+            mi-mino-reconstruction/README.md
+          if-no-files-found: error
+          retention-days: 30
