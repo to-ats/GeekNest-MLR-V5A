@@ -161,3 +161,42 @@ The existing RF diagnostics script is therefore not a standalone MI-MINO diagnos
 No RF source patch was applied as part of this audit. That is deliberate: there is currently no verified MI-MINO-owned SI4732/board source target in the inspected repository branches. Writing a new patch against the TinyRadio overlay would violate the project's explicit source-base constraint; guessing an entirely new board implementation from secondary pin notes would risk breaking the working AIR and FM paths.
 
 The next engineering stage is to create a clean, separately owned MI-MINO firmware source tree only after establishing its actual hardware contract and a known-good reference for the board revision. The first code in that tree must be a read-only hardware/receiver diagnostic layer with explicit ownership of SI4732, Si5351 and XL9555 interfaces. Until that exists, the only safe repository work is documentation, source provenance auditing and independent host-side tests. The Windows installer remains frozen and is not part of this stage.
+
+
+## Public upstream source hunt — 2026-12-29
+
+The public V5A firmware/manual repository `LuBiBi98/User-manual-for-V5A-radio` was inspected through its complete root contents. It publishes:
+- commercial firmware images `FW_0.2.9.14.3`, `FW_0.2.9.14.5`, and `FW_0.2.9.14.6`;
+- `FW_Yoradio_V5A_240602_FULL.bin`;
+- user/assembly manuals, release notes, CH340 driver and Espressif flash utility.
+
+It does **not** publish the commercial V5A C/C++ firmware source, SI4732 driver source, board-control source or a reproducible source build project.
+
+The original author's OSHWHub V5A project page was also checked. It identifies an open-source hardware release and lists the open firmware attachment `FW_0.2.9.15.0_V5A_open.bin`; the accessible attachment list contains the binary and hardware/mechanical documents, not a firmware source tree. The author explicitly warns that open-source and production firmware images are not interchangeable. The hardware page describes the open hardware revision 0.2.11 and warns that commercial and open firmware use different encryption-chip arrangements. Therefore the open BIN is useful only as a separate reference target; it is not a safe replacement image for this commercial V5A and is not source code.
+
+The complete candidate branch inventory of `to-ats/GeekNest-MLR-V5A` was checked at the Git tree level. All non-Phoenix candidate branches contain project documentation, MLR helper modules, tests and/or scripts, but no top-level independent `src/`, `include/`, `lib/`, `platformio.ini`, or equivalent complete MI-MINO firmware source/build tree. The only diagnostic Phoenix branch was deliberately excluded from this project work. This confirms that the missing radio source is not merely hidden on one of the known development branches.
+
+### What can safely be reused
+
+- Public hardware design information and component documentation, after matching the physical board revision.
+- SI4732 programming documentation and independently licensed SI4732 driver/library code, after checking each component's license and adapting it to the V5A electrical design.
+- The existing MLR portable helper modules and their host-side tests, where they do not depend on TinyRadio internals.
+- The existing Windows installer as-is, with no GUI, backup, flash, partition or packaging changes.
+
+### What cannot safely be treated as available
+
+- The commercial GeekNest V5A firmware source: not found in the public repositories inspected.
+- A source-equivalent of commercial firmware reconstructed from the commercial BIN: not established.
+- The open-source V5A BIN as a drop-in firmware for the commercial radio: explicitly incompatible according to the hardware author.
+- Existing MI-MINO-labelled overlay scripts as an independent MI-MINO receiver implementation: they patch TinyRadio upstream files.
+
+### Implementation path
+
+The project can proceed as an independent MI-MINO firmware reconstruction, not as a patch to the closed commercial firmware. Before any RF code is merged, obtain or establish a board-revision-specific hardware contract: exact ESP32 module/flash/PSRAM, SI4732 wiring and RCLK source, XL9555 pin map and polarity, audio routing/amplifier control, display/encoder wiring, and the original AIR mixer/LO switching truth table. Then create a separately owned ESP32 firmware target with:
+1. a read-only board identity and I2C diagnostic layer;
+2. a SI4732 AM lifecycle implementation with explicit reset, RCLK/reference properties, tune command, STC/VALID polling and raw RSSI/SNR readback;
+3. a no-write XL9555 state snapshot;
+4. independent host tests and a clean reproducible build;
+5. FM/RDS and AIR implementation only after their exact original electrical sequences are verified.
+
+Until the hardware contract is verified, no code should write XL9555 route bits, change Si5351 outputs, or alter the FM/AIR signal paths. This is the safe boundary between making progress and risking another radio regression.
