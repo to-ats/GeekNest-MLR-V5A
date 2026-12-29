@@ -22,3 +22,5 @@ Nessuna build locale o prova hardware è dichiarata. Il driver GET_REV è prelim
 
 ## Vincoli
 Nessuna modifica alla catena AIR, FM/RDS, commutazioni RF o installer Windows.
+
+CI note: build validation is performed by the isolated MI-MINO diagnostic workflow.
