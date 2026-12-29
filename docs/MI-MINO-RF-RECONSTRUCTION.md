@@ -77,3 +77,17 @@ No diagnostic function should write to RF switch registers or retune the Si5351.
 ## Current outcome
 
 The audit confirms that the existing candidate branches are overlays over TinyRadio, not a standalone MI-MINO source. This commit records that finding and prevents further speculative RF changes. It does not claim to fix reception, compile a firmware, or produce an installer. The next code change must target a verified MI-MINO-owned SI4732/board implementation rather than adding another overlay to TinyRadio.
+
+
+## Newly discovered MI-MINO source archives
+
+A Library inventory found these user-owned archives:
+
+- `TO-ATS-mi-mino-V5A-Installer-AGGIORNATO-SORGENTI.zip` (about 1.50 MB)
+- `TO-ATS-mi-mino-V5A-PACCHETTO-VERIFICATO-PER-COMPILAZIONE.zip` (about 1.50 MB)
+- `TO-ATS-mi-mino-V5A-DIAGNOSTICA-SORGENTI-CORRETTO.zip` (about 744 KB)
+- `TO-ATS-mi-mino-V5A-DIAGNOSTICA-SORGENTI.zip` (about 58.9 MB)
+
+These are now the first sources to inspect before any clean-room rewrite. The Library inventory exposes their names and sizes, but the available materialization path denied raw-byte access in this session; their contents have not been inspected. No claims are made about their source tree or buildability.
+
+Next required input: make the exact archive `TO-ATS-mi-mino-V5A-Installer-AGGIORNATO-SORGENTI.zip` available as a conversation attachment (or provide an accessible repository URL). Audit it for source ownership, target board, dependencies, AIR/FM code paths, build instructions and tests. If it is incomplete or still patches TinyRadio, compare it with the other source archive before selecting a base.
