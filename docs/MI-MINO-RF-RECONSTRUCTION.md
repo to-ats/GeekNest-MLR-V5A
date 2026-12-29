@@ -78,16 +78,39 @@ No diagnostic function should write to RF switch registers or retune the Si5351.
 
 The audit confirms that the existing candidate branches are overlays over TinyRadio, not a standalone MI-MINO source. This commit records that finding and prevents further speculative RF changes. It does not claim to fix reception, compile a firmware, or produce an installer. The next code change must target a verified MI-MINO-owned SI4732/board implementation rather than adding another overlay to TinyRadio.
 
+## Uploaded archive audit — 2026-12-29
 
-## Newly discovered MI-MINO source archives
+The user attached `TO-ATS-mi-mino-V5A-Installer-AGGIORNATO-SORGENTI.zip`. The ZIP opens successfully and its included `test_payloads.py` passes. It contains 13 files:
 
-A Library inventory found these user-owned archives:
+- Windows installer sources: `installer_gui.py`, `build_windows.py`, `requirements.txt`;
+- payload binaries: ESP32 application, bootloader, boot_app0, two partition tables and a 4 MiB full-flash image;
+- build metadata, SHA-256 manifest and readme.
 
-- `TO-ATS-mi-mino-V5A-Installer-AGGIORNATO-SORGENTI.zip` (about 1.50 MB)
-- `TO-ATS-mi-mino-V5A-PACCHETTO-VERIFICATO-PER-COMPILAZIONE.zip` (about 1.50 MB)
-- `TO-ATS-mi-mino-V5A-DIAGNOSTICA-SORGENTI-CORRETTO.zip` (about 744 KB)
-- `TO-ATS-mi-mino-V5A-DIAGNOSTICA-SORGENTI.zip` (about 58.9 MB)
+It does **not** contain the MI-MINO firmware source tree: no C/C++ application source, board driver, SI4732 driver, PlatformIO project or firmware build workflow. The word “sorgenti” in this ZIP refers to installer source, not radio firmware source.
 
-These are now the first sources to inspect before any clean-room rewrite. The Library inventory exposes their names and sizes, but the available materialization path denied raw-byte access in this session; their contents have not been inspected. No claims are made about their source tree or buildability.
+The included `geeknest-v5a-build-info.json` identifies the payload as project `tinyradio`, board `GeekNest V5A`, environment `v5a`, commit `21f9b52bfa57de85717beb8728c41059d63e1d4c`, and `dirty: true`. The firmware binary is therefore not evidence of an independently built MI-MINO firmware. The ZIP's payload checksums and layout assertions pass, but these tests prove file integrity and partition offsets only; they do not prove radio behavior or source provenance.
 
-Next required input: make the exact archive `TO-ATS-mi-mino-V5A-Installer-AGGIORNATO-SORGENTI.zip` available as a conversation attachment (or provide an accessible repository URL). Audit it for source ownership, target board, dependencies, AIR/FM code paths, build instructions and tests. If it is incomplete or still patches TinyRadio, compare it with the other source archive before selecting a base.
+The installer build script runs PyInstaller around the existing BINs; it does not compile the radio firmware. The installer writes the application at `0x10000` and the new partition table at `0x8000`, verifies those writes, and deliberately leaves the bootloader unchanged. It requires a verified 4 MiB flash backup, checks for either the exact legacy or target partition table, and warns that the old SPIFFS contents may become inaccessible. This partition migration is not suitable to use as an MI-MINO delivery path until its necessity and recovery behavior are independently justified. Do not flash this package as an MI-MINO build.
+
+## Hardware-documentation cross-check
+
+The original author's OSHWHub V5A project description states that the front-end is controlled by `ANT_IN_SW` (path selection) and `RADIO_LNA_SW` (LNA power), both active high; it identifies SA602 as the AIR mixer and explicitly warns against arbitrary XL9555 changes. The same source describes the open-hardware project and commercial firmware as incompatible. This is the strongest public author-originated evidence used here; the page's design preview/BOM is incomplete in the accessible web capture, so it is not a full net-by-net schematic audit.
+
+A separate community hardware note for one V5A board revision documents the following map: XL9555 at I2C 0x20; P0.0 SI4732 reset; P0.5 AIR mixer-route switch; P0.6 LNA-route switch; P1.2 SA602 supply; P1.4 LNA supply; P1.5 amplifier shutdown (active high); P1.6 analog audio route (high selects SI4732 analog audio). It records LW/MW on the direct path, SW through the LNA path, SI4732 at I2C 0x11, Si5351 at 0x60, CLK1 as 32.768 kHz SI4732 RCLK and CLK0 as the AIR LO, with SA602 conversion to 10.7 MHz IF. These are secondary, revision-specific investigation notes from an independent firmware project, not the vendor's authoritative pin assignment; use them as a read-only comparison checklist, not as permission to transplant that firmware or change outputs.
+
+### Cross-correlated fault hypothesis
+
+The reported symptom is that FM/RDS works, AIR previously worked, but LW/MW/SW/HF AM reception is silent/deaf. The circuit documentation indicates that LW/MW use the direct SI4732 RF path while SW uses an LNA route; both still depend on the same SI4732 AM operating path, its external reference clock, AM power-up/configuration, tune command/status and analog audio routing. Because both the direct LW/MW path and the LNA/SW path are reported dead while FM remains functional, the highest-value first investigation is the **common AM/SI4732 control and clock lifecycle**, not an immediate LNA gain change and not any AIR mixer/LO modification.
+
+This is a ranked diagnostic hypothesis, not a proven hardware fault. The first read-only snapshot should capture: SI4732 GET_REV; I2C ACKs; Si5351 CLK1 configuration/readback and cold-start behavior; XL9555 direction/output/input registers; SI4732 AM POWER_UP arguments; REFCLK_FREQ/PRESCALE writes and ordering; AM tune command arguments and status; RSSI/SNR/VALID; AGC/bandwidth/soft-mute properties; amplifier shutdown and analog-route bits. Compare the direct LW/MW route and SW LNA route without toggling AIR-owned bits. Only after the snapshot identifies a mismatch should a minimal AM-only correction be attempted.
+
+### Source references and confidence
+
+- Author-originated V5A project: https://oshwhub.com/alec_cy/geek-nest-full-band-radio-v5a-op — high confidence for the author's stated front-end control concepts, AIR mixer type and XL9555 caution; accessible capture does not expose a complete schematic.
+- V5A component/hardware mirror: https://xtronic.org/circuit/rf/radio-receiver/geeknest-v5a-multiband-radio-esp32-si4732/ — useful component inventory and design summary, secondary source.
+- Independent V5A board notes: https://github.com/lsongdev/tinyradio/blob/master/docs/hardware-v5a.md — detailed board observations for a particular unit; technical reference only, not a firmware base or universal board-revision guarantee.
+- SI4732 datasheet and Skyworks AN332, plus Si5351 datasheet/AN619, must be consulted against the actual board revision before changing command sequencing or clock properties.
+
+## Next implementation gate
+
+Do not write a speculative RF patch from these documents. First locate an actual MI-MINO C/C++ source tree or a user-authorized repository commit. If none exists, the project must be reconstructed as a separately owned MI-MINO implementation with an explicit hardware abstraction and a read-only diagnostics stage; it must not be represented as a source patch to the commercial vendor firmware or as a TinyRadio-derived MI-MINO build.
