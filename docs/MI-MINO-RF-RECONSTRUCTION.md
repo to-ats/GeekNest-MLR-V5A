@@ -115,6 +115,25 @@ This is a ranked diagnostic hypothesis, not a proven hardware fault. The first r
 
 The Library's `GeekNest-V5A-MLR-latest.zip` was also materialized and inspected. It contains only five files: build metadata, firmware BIN, full-flash BIN, installer ZIP and checksum manifest. It contains no source tree. Its build metadata repeats project `tinyradio`, commit `21f9b52bfa57de85717beb8728c41059d63e1d4c`, `dirty: true`. Its binary hash differs from the smaller uploaded archive, so it is a separate build artifact from the same declared TinyRadio revision/dirty build state, not independent evidence of MI-MINO source provenance. Two larger diagnostic-source archives in the Library still have no authorized raw-byte materialization path in this session; their contents remain unverified.
 
+## SI4732 specification cross-check (Skyworks AN332)
+
+The official programming guide provides several concrete acceptance checks for the AM path:
+
+- AM, SW and LW use the same AM/SW/LW receiver component and the same AM-prefixed commands; the mode distinction is not a separate receiver chip path.
+- `REFCLK_FREQ` property 0x0201 must describe the actual prescaled clock. Its specified range is 31,130–34,406 Hz (or zero to disable AFC); the default is 32,768 Hz.
+- `REFCLK_PRESCALE` property 0x0202 divides the external RCLK. The documented 32.768 kHz RCLK with prescale 1 is internally consistent, but software must ensure that the physical RCLK is actually present and remains valid while the AM carrier/AGC is active.
+- AN332 says these clock properties are set/read only while the receiver is powered up. A power-down/reset or mode transition therefore needs a deliberate lifecycle check; do not assume an old property survives a fresh power-up.
+- AM tune frequency is expressed in kHz, and tune completion is not proven by CTS alone. The driver must poll GET_INT_STATUS until STC is set, then read AM_TUNE_STATUS (0x42) and inspect VALID, returned frequency, RSSI and SNR.
+- AN332 explicitly states that AM_TUNE_STATUS returns current frequency, RSSI, SNR and antenna-capacitor setting. These values are much more useful diagnostically than a display-only frequency or an S-meter bar.
+- For SW mode, AN332's AM_TUNE_FREQ command description specifies the antenna tuning capacitor low byte as 1 (high byte 0); the automatic capacitor setting used for ordinary AM is not interchangeable with the documented SW setting.
+- The guide lists standard SI4732 AM/SW/LW operating ranges; do not promise continuous 0–30 MHz reception from the SI4732 alone. Check the exact A10 device datasheet and the board's advertised band limits before finalizing UI presets.
+
+This is the most actionable cross-check found so far: the first firmware audit should verify the SW-specific ANTCAP argument, AM tune-complete polling and RCLK/property order before changing gain, bandwidth or RF routing. These are source-level checks only; no register was written to the user's radio.
+
+References:
+- Skyworks AN332, REFCLK_FREQ/REFCLK_PRESCALE and AM tune sequence: https://www.skyworksinc.com/-/media/SkyWorks/SL/documents/public/application-notes/AN332.pdf
+- AM_TUNE_STATUS response definition and AM tune sequence: AN332, command 0x42 and AM receiver programming example.
+
 ## Next implementation gate
 
 Do not write a speculative RF patch from these documents. First locate an actual MI-MINO C/C++ source tree or a user-authorized repository commit. If none exists, the project must be reconstructed as a separately owned MI-MINO implementation with an explicit hardware abstraction and a read-only diagnostics stage; it must not be represented as a source patch to the commercial vendor firmware or as a TinyRadio-derived MI-MINO build.
