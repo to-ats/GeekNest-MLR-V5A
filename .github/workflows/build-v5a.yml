@@ -34,6 +34,9 @@ jobs:
       - name: Apply MLR V5A customization
         run: python tools/apply_mlr.py
 
+      - name: Add read-only Phoenix RF diagnostics
+        run: python tools/apply_phoenix_rf_diagnostics.py
+
       - name: Run source tests
         run: make -C upstream test
 
