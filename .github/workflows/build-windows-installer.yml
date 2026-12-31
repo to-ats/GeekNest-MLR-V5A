@@ -61,7 +61,7 @@ jobs:
           Expand-Archive -Path $install.FullName -DestinationPath "$env:INSTALLER_SOURCE" -Force
           $payloads = @("geeknest-v5a-bootloader.bin","geeknest-v5a-partitions.bin","geeknest-v5a-firmware.bin","geeknest-v5a-full.bin","geeknest-v5a-build-info.json")
           foreach ($name in $payloads) { if (-not (Test-Path (Join-Path $env:INSTALLER_SOURCE $name))) { throw "Payload MI-MINO mancante: $name" } }
-          python -c "import hashlib,pathlib; p=pathlib.Path(r'$env:INSTALLER_SOURCE'); ns=['geeknest-v5a-bootloader.bin','geeknest-v5a-partitions.bin','geeknest-v5a-partitions-legacy.bin','geeknest-v5a-firmware.bin','geeknest-v5a-full.bin']; (p/'geeknest-v5a-sha256sums.txt').write_text(''.join(hashlib.sha256((p/n).read_bytes()).hexdigest()+'  '+n+'\\n' for n in ns),encoding='ascii')"
+          python -c "import hashlib,pathlib; p=pathlib.Path(r'$env:INSTALLER_SOURCE'); ns=['geeknest-v5a-bootloader.bin','geeknest-v5a-partitions.bin','geeknest-v5a-partitions-legacy.bin','geeknest-v5a-firmware.bin','geeknest-v5a-full.bin']; (p/'geeknest-v5a-sha256sums.txt').write_text(''.join(hashlib.sha256((p/n).read_bytes()).hexdigest()+'  '+n+chr(10) for n in ns),encoding='ascii')"
           python "$env:INSTALLER_SOURCE/test_payloads.py"
 
       - name: Install pinned dependencies
