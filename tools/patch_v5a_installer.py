@@ -41,8 +41,9 @@ replace_once(tests,
 '''assert (ROOT/"geeknest-v5a-firmware.bin").read_bytes()[0]==0xE9''',
 '''assert (ROOT/"geeknest-v5a-firmware.bin").read_bytes()[0]==0xE9
 boot_app0=(ROOT/"geeknest-v5a-boot_app0.bin").read_bytes()
+full_image=(ROOT/"geeknest-v5a-full.bin").read_bytes()
 assert len(boot_app0)==0x2000
-assert (ROOT/"geeknest-v5a-full.bin").read_bytes()[0xE000:0xE000+len(boot_app0)]==boot_app0''')
+assert full_image[0xE000:0xE000+len(boot_app0)]==boot_app0''')
 replace_once(tests,
 '''assert '("0x150000", "geeknest-v5a-firmware.bin")' in installer
 print("OK: diagnostic app present in both OTA slots; installer writes both slots.")''',
