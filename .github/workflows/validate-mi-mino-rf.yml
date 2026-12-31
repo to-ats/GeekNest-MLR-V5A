@@ -1,9 +1,8 @@
 name: MI-MINO V5A RF contract validation
 
 on:
-  push:
-    branches:
-      - work/mi-mino-rf-contract-0.5.0
+  pull_request:
+    branches: [main]
     paths:
       - "tools/**"
       - "mlr/**"
