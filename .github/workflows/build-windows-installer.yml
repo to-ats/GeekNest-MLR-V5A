@@ -29,7 +29,10 @@ jobs:
         run: |
           $src = Join-Path $env:GITHUB_WORKSPACE "installer-src"
           New-Item -ItemType Directory -Force $src | Out-Null
-          $encoded = (Get-Content "installer/installer-sources.tar.gz.b64" -Raw).Trim()
+          $parts = Get-ChildItem "installer/source-b64" -Filter "part-*.txt" | Sort-Object Name
+          if ($parts.Count -ne 10) { throw "Archivio sorgenti incompleto: attesi 10 segmenti, trovati $($parts.Count)." }
+          $encoded = (($parts | ForEach-Object { (Get-Content $_.FullName -Raw).Trim() }) -join "")
+          if ($encoded.Length -ne 18076) { throw "Lunghezza base64 non valida: $($encoded.Length)." }
           $archive = Join-Path $env:RUNNER_TEMP "mi-mino-installer-sources.tar.gz"
           [System.IO.File]::WriteAllBytes($archive, [Convert]::FromBase64String($encoded))
           $actual = (Get-FileHash $archive -Algorithm SHA256).Hash.ToLowerInvariant()
