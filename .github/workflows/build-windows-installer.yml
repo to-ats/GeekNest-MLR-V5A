@@ -26,46 +26,15 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force installer-src | Out-Null
-          tar -xzf installer/installer-sources.tar.gz -C installer-src
+          7z x -y installer/installer-sources.tar.gz -oinstaller-src | Out-Host
+          if ($LASTEXITCODE -ne 0) { throw "Estrazione archivio sorgenti fallita (7-Zip)." }
           $gui = Get-ChildItem installer-src -Recurse -Filter installer_gui.py | Select-Object -First 1
           if (-not $gui) { throw "installer_gui.py non trovato nell'archivio sorgenti." }
           $src = $gui.Directory.FullName
           "INSTALLER_SOURCE=$src" | Out-File -FilePath $env:GITHUB_ENV -Append
           if (-not (Test-Path (Join-Path $src "requirements.txt"))) { throw "requirements.txt mancante." }
           if (-not (Test-Path (Join-Path $src "geeknest-v5a-partitions-legacy.bin"))) { throw "Manca la tabella legacy necessaria per riconoscere il layout originale in sicurezza." }
-          @'
-#!/usr/bin/env python3
-from pathlib import Path
-import hashlib, shutil, subprocess, sys, zipfile
-root=Path(__file__).resolve().parent
-out=root/"dist"; work=root/"build"
-payloads=("geeknest-v5a-bootloader.bin","geeknest-v5a-partitions.bin","geeknest-v5a-partitions-legacy.bin","geeknest-v5a-firmware.bin","geeknest-v5a-full.bin")
-manifest="geeknest-v5a-sha256sums.txt"
-def sha(p): return hashlib.sha256(p.read_bytes()).hexdigest()
-def main():
-    if sys.platform!="win32": raise SystemExit("Build EXE solo su Windows.")
-    for n in (*payloads,manifest,"installer_gui.py"):
-        if not (root/n).is_file(): raise SystemExit(f"File mancante: {n}")
-    expected="".join(f"{sha(root/n)}  {n}\n" for n in payloads)
-    if (root/manifest).read_text(encoding="ascii")!=expected: raise SystemExit("Manifest SHA-256 non coerente.")
-    if (root/"geeknest-v5a-firmware.bin").read_bytes()[:1]!=b"\\xe9": raise SystemExit("Firma ESP32 non valida.")
-    if (root/"geeknest-v5a-full.bin").stat().st_size!=0x400000: raise SystemExit("Immagine full non da 4 MiB.")
-    if out.exists(): shutil.rmtree(out)
-    if work.exists(): shutil.rmtree(work)
-    out.mkdir(parents=True)
-    cmd=[sys.executable,"-m","PyInstaller","--noconfirm","--clean","--onefile","--windowed","--name","INSTALLA_V5A","--distpath",str(out),"--workpath",str(work/"pyinstaller"),"--specpath",str(work),"--collect-all","esptool","--collect-all","serial","--hidden-import","serial.tools.list_ports"]
-    for n in (*payloads,manifest): cmd.extend(["--add-data",f"{root/n};."])
-    cmd.append(str(root/"installer_gui.py")); subprocess.run(cmd,check=True)
-    exe=out/"INSTALLA_V5A.exe"
-    if not exe.is_file() or exe.stat().st_size<1000000: raise SystemExit("EXE non valido o troppo piccolo.")
-    subprocess.run([str(exe),"--self-test"],check=True,timeout=120)
-    package=out/"TO-ATS-mi-mino-V5A-Installer-Windows.zip"
-    with zipfile.ZipFile(package,"w",zipfile.ZIP_DEFLATED) as z:
-        for p in [exe,*(root/n for n in (*payloads,manifest))]: z.write(p,p.name)
-    (out/"TO-ATS-mi-mino-V5A-Installer-Windows-sha256sums.txt").write_text(f"{sha(package)}  {package.name}\n",encoding="ascii")
-    print(f"OK: {exe} ({exe.stat().st_size} bytes)")
-if __name__=="__main__": main()
-'@ | Set-Content -Encoding utf8 (Join-Path $src "build_windows.py")
+
 
       - name: Download verified MI-MINO V5A build artifact
         env:
