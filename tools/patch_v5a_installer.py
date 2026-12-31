@@ -47,11 +47,6 @@ replace_once(
 )
 replace_once(
     gui,
-    '''            "La procedura scrive il firmware in entrambi gli slot OTA (0x10000 e 0x150000), poi migra la tabella partizioni a 0x8000.\\\\n"''',
-    '''            "La procedura inizializza otadata a 0xE000, scrive il firmware in entrambi gli slot OTA (0x10000 e 0x150000), poi migra la tabella partizioni a 0x8000.\\\\n"''',
-)
-replace_once(
-    gui,
     '''    if ("0x10000", "geeknest-v5a-firmware.bin") not in PAYLOADS or ("0x150000", "geeknest-v5a-firmware.bin") not in PAYLOADS:
         raise SystemExit("SELF-TEST FAILED: installer does not program both OTA slots.")''',
     '''    if ("0xE000", "geeknest-v5a-boot_app0.bin") not in PAYLOADS:
