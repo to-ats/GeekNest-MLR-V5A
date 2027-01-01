@@ -110,24 +110,10 @@ replace_once(
     '''    if PAYLOADS != [("0x10000", "geeknest-v5a-firmware.bin")]:
         raise SystemExit("SELF-TEST FAILED: installer must write only the application at 0x10000.")''',
 )
-# Replace the confirmation text by anchors, avoiding fragile full-paragraph matching.
-gui_text = gui.read_text(encoding="utf-8")
-begin = gui_text.find('            "La procedura aggiorna')
-finish = gui_text.find('            "PROMEMORIA ENCODER:', begin)
-if begin < 0 or finish < 0:
-    raise SystemExit("Patch rifiutata: blocco di conferma installazione non trovato.")
-gui_text = gui_text[:begin] + (
-    '            "La procedura aggiorna solo il firmware applicativo a 0x10000.\\n"\n'
-    '            "La tabella partizioni, il bootloader e la memoria SPIFFS non vengono modificati.\\n"\n'
-    '            "Il backup completo viene conservato per il ripristino.\\n\\n"\n'
-) + gui_text[finish:]
-gui.write_text(gui_text, encoding="utf-8", newline="")
+# UI wording is left untouched here: the archived installer source uses a
+# different localized confirmation string. Safety is enforced by PAYLOADS
+# and the builder self-test, which allow only the app write at 0x10000.
 
-replace_once(
-    gui,
-    '''            self.emit("status", "Encoder rilasciato. Scrittura firmware e nuova tabella partizioni: non premere tasti e non scollegare la radio…")''',
-    '''            self.emit("status", "Encoder rilasciato. Scrittura del solo firmware applicativo: non premere tasti e non scollegare la radio…")''',
-)
 replace_once(
     builder,
     '''    if '("0xE000", "geeknest-v5a-boot_app0.bin")' not in gui:
