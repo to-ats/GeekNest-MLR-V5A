@@ -34,6 +34,9 @@ jobs:
       - name: Apply MLR V5A customization
         run: python tools/apply_mlr.py
 
+      - name: Verify TinyRadio display and add startup self-test
+        run: python tools/apply_mlr_display.py
+
       - name: Run source tests
         run: make -C upstream test
 
