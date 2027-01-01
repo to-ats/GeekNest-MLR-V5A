@@ -110,16 +110,19 @@ replace_once(
     '''    if PAYLOADS != [("0x10000", "geeknest-v5a-firmware.bin")]:
         raise SystemExit("SELF-TEST FAILED: installer must write only the application at 0x10000.")''',
 )
-replace_once(
-    gui,
-    '''            "La procedura aggiorna il programma a 0x10000 e migra la tabella partizioni a 0x8000.\\n"
-            "La migrazione è consentita solo dalla vecchia tabella GeekNest V5A originale o se è già presente quella nuova.\\n"
-            "Il bootloader non viene modificato. La nuova tabella cambia la disposizione delle partizioni e può rendere\\n"
-            "inaccessibili i dati della vecchia SPIFFS: conserva il backup completo per il ripristino.\\n\\n"''',
-    '''            "La procedura aggiorna solo il firmware applicativo a 0x10000.\\n"
-            "La tabella partizioni, il bootloader e la memoria SPIFFS non vengono modificati.\\n"
-            "Il backup completo viene conservato per il ripristino.\\n\\n"''',
-)
+# Replace the confirmation text by anchors, avoiding fragile full-paragraph matching.
+gui_text = gui.read_text(encoding="utf-8")
+begin = gui_text.find('            "La procedura aggiorna')
+finish = gui_text.find('            "PROMEMORIA ENCODER:', begin)
+if begin < 0 or finish < 0:
+    raise SystemExit("Patch rifiutata: blocco di conferma installazione non trovato.")
+gui_text = gui_text[:begin] + (
+    '            "La procedura aggiorna solo il firmware applicativo a 0x10000.\\n"\n'
+    '            "La tabella partizioni, il bootloader e la memoria SPIFFS non vengono modificati.\\n"\n'
+    '            "Il backup completo viene conservato per il ripristino.\\n\\n"\n'
+) + gui_text[finish:]
+gui.write_text(gui_text, encoding="utf-8", newline="")
+
 replace_once(
     gui,
     '''            self.emit("status", "Encoder rilasciato. Scrittura firmware e nuova tabella partizioni: non premere tasti e non scollegare la radio…")''',
