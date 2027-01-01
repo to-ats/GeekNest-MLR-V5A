@@ -1,0 +1,51 @@
+name: Build TO-ATS GeekNest V5A backup restore installer
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "tools/v5a_restore_gui.py"
+      - ".github/workflows/build-v5a-restore.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-restore-tool:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install pinned dependencies
+        run: python -m pip install esptool==4.8.1 pyserial==3.5 pyinstaller==6.11.1
+      - name: Build standalone restore application
+        shell: pwsh
+        run: |
+          python -m PyInstaller --noconfirm --clean --onefile --windowed --name TO-ATS-V5A-RIPRISTINO tools/v5a_restore_gui.py
+          if (-not (Test-Path "dist/TO-ATS-V5A-RIPRISTINO.exe")) { throw "EXE ripristino non generato." }
+          if ((Get-Item "dist/TO-ATS-V5A-RIPRISTINO.exe").Length -lt 5000000) { throw "EXE troppo piccolo: build non valida." }
+          @"
+          TO-ATS GeekNest V5A - RIPRISTINO BACKUP
+          
+          Avvia TO-ATS-V5A-RIPRISTINO.exe, seleziona la porta COM e il file .bin completo da 4 MiB.
+          Il programma verifica dimensione e SHA256 e richiede due conferme prima della scrittura.
+          Scrive l'immagine completa a 0x000000 e verifica i dati scritti.
+          ATTENZIONE: sovrascrive l'intera flash. Usare esclusivamente un backup della stessa radio e dello stesso modello.
+          "@ | Set-Content -Encoding UTF8 dist/LEGGIMI-RIPRISTINO.txt
+          Compress-Archive -Path dist/TO-ATS-V5A-RIPRISTINO.exe,dist/LEGGIMI-RIPRISTINO.txt -DestinationPath dist/TO-ATS-V5A-RIPRISTINO-Windows.zip -Force
+      - name: Upload restore installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: TO-ATS-V5A-RIPRISTINO-Windows
+          path: |
+            dist/TO-ATS-V5A-RIPRISTINO.exe
+            dist/TO-ATS-V5A-RIPRISTINO-Windows.zip
+            dist/LEGGIMI-RIPRISTINO.txt
+          if-no-files-found: error
+          retention-days: 90
