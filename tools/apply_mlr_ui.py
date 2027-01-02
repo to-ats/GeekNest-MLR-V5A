@@ -75,15 +75,14 @@ r = r[:start] + """static void turn(int delta) {
 }
 """ + r[r.find("\n// Single-character diagnostics", body):]
 
-# Ignore encoder long-hold power-off completely. Hardware switch remains authoritative.
+# Encoder is a click-to-confirm control only. The red side key owns menu open/close.
 start = r.find("static void button_input(uint32_t now) {")
 end = r.find("\nvoid receiver_begin(void)", start)
 if start < 0 or end < 0: raise SystemExit("button_input anchors missing")
 r = r[:start] + """static void button_input(uint32_t now) {
   board_button_update(now);
   const bool pressed = board_button_pressed();
-  if (pressed && !previous_pressed) { pressed_at = now; held = false; }
-  if (pressed && !held && now - pressed_at >= 2000) { held = true; long_press(); }
+  if (pressed && !previous_pressed) held = false;
   if (!pressed && previous_pressed && !held) short_press();
   previous_pressed = pressed;
 }
@@ -123,7 +122,7 @@ extern "C" void ui_draw_main_menu(ui_theme_id_t theme_id, uint8_t selected, cons
   }
   g.setTextDatum(lgfx::textdatum_t::top_left);
   g.setTextColor(theme.text_secondary, theme.background);
-  g.drawString("Ruota: scorri   Premi: seleziona   Tieni 2s: chiudi", 8, 158);
+  g.drawString("Tasto rosso: menu   Ruota: scorri   Click: conferma", 8, 158);
   if (buffered) frame.pushSprite(0, 0);
 }
 '''
@@ -192,4 +191,4 @@ u = u.replace('g.drawString(values && values[i] ? values[i] : "--", 306, y + 8);
               'g.drawString(values && values[i] ? values[i] : "--", 306, y + 3);')
 
 receiver.write_text(r); ui_h.write_text(h); ui_cpp.write_text(u)
-print("OK: 2-second menu, short-press step selection, direct frequency tuning, hardware-only power-off, and 30-segment S-meter.")
+print("OK: red side key toggles menu; encoder rotation navigates/tunes and click confirms; 30-segment S-meter.")
