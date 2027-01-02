@@ -1,0 +1,77 @@
+name: MI-MINO V5A RF contract validation
+
+on:
+  push:
+    branches: [work/mi-mino-boot-recovery-0.6.0]
+    paths:
+      - "tools/**"
+      - "mlr/**"
+      - "test/**"
+      - ".github/workflows/validate-mi-mino-rf.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "tools/**"
+      - "mlr/**"
+      - "test/**"
+      - ".github/workflows/validate-mi-mino-rf.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout MI-MINO project
+        uses: actions/checkout@v4
+
+      - name: Checkout pinned radio baseline
+        uses: actions/checkout@v4
+        with:
+          repository: lsongdev/tinyradio
+          ref: 21f9b52bfa57de85717beb8728c41059d63e1d4c
+          path: upstream
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install PlatformIO
+        run: python -m pip install platformio==6.1.18
+
+      - name: Apply MI-MINO V5A overlay
+        run: python tools/apply_mlr.py
+
+      - name: Verify TinyRadio ST7789 startup and add display self-test
+        run: python tools/apply_mlr_display.py
+
+      - name: Add serial boot-stage diagnostics
+        run: python tools/apply_mlr_boot_diagnostics.py
+
+      - name: Verify HF and AIR source contract
+        run: python tools/verify_rf_contract.py
+
+      - name: Run native regression tests
+        run: make -C upstream test
+
+      - name: Compile GeekNest V5A firmware
+        run: make -C upstream package BOARDS=v5a PYTHON=python OUTPUT=dist ALLOW_DIRTY=1
+
+      - name: Verify application and flash package
+        run: python tools/verify_v5a_package.py
+
+      - name: Upload validation artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MI-MINO-V5A-BOOT-RECOVERY-0.6.0
+          path: |
+            upstream/dist/geeknest-v5a-firmware.bin
+            upstream/dist/geeknest-v5a-install.zip
+            upstream/dist/geeknest-v5a-build-info.json
+            upstream/dist/geeknest-v5a-sha256sums.txt
+          if-no-files-found: error
+          retention-days: 30
