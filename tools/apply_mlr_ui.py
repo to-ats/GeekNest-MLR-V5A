@@ -219,15 +219,14 @@ meter = """  constexpr int signalLeft = 6, signalRight = rightControlX - 6;
   const int readingCount = band->fm ? 5 : 4;
   int textWidth = 0;
   for (int i = 0; i < readingCount; ++i) textWidth += g.textWidth(readings[i].text);
-  // Distribute the remaining pixels evenly, including the gap after the bars.
-  // Measuring the labels also accommodates INVALID, pending values and AM's omitted RDS label.
-  const int freeSpace = signalRight - signalLeft - signalBarsWidth - textWidth;
-  const int gap = freeSpace / readingCount, remainder = freeSpace % readingCount;
-  int x = signalLeft + signalBarsWidth;
+  // The meter occupies its own full-width row; labels are spaced independently below it.
+  // Measured text widths prevent overlap for AM/FM and long status strings.
+  const int freeSpace = signalRight - signalLeft - textWidth;
+  const int gap = readingCount > 1 ? freeSpace / (readingCount - 1) : 0;
+  int x = signalLeft;
   for (int i = 0; i < readingCount; ++i) {
-    x += gap + (i < remainder ? 1 : 0);
     g.setTextColor(readings[i].color, theme.background); g.setCursor(x, 95); g.print(readings[i].text);
-    x += g.textWidth(readings[i].text);
+    x += g.textWidth(readings[i].text) + gap;
   }
 """
 
@@ -267,7 +266,7 @@ generated_checks = {
     "menu renderer is connected to receiver draw path": "ui_draw_main_menu(theme, mlr_menu_selected, mlr_menu_edit, values);" in r,
     "menu renderer is compiled into UI source": 'extern "C" void ui_draw_main_menu(' in u,
     "S-meter spans available width with ten segments at y=82": "signalBarsWidth = signalRight - signalLeft" in u and "signalBarGap = 3" in u and "signalBarWidth" in u,
-    "signal details are drawn below the S-meter": "g.setCursor(x, 95)" in u,
+    "signal details are drawn below the S-meter without overlap": "g.setCursor(x, 95)" in u and "signalRight - signalLeft - textWidth" in u and "freeSpace / (readingCount - 1)" in u,
     "LW/MW maximum-gain override is in receiver configuration": "if (mlr_lw_mw) active_reception.gain = 0;" in r,
 }
 failed = [name for name, ok in generated_checks.items() if not ok]
