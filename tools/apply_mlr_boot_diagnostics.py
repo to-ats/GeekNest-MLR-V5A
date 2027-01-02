@@ -55,3 +55,4 @@ missing = [marker for marker in required if marker not in source]
 if missing:
     raise SystemExit("Boot diagnostics incomplete: " + ", ".join(missing))
 print("OK: boot-stage serial markers inserted; hardware initialization order unchanged.")
+print("MI-MINO boot recovery overlay version: 0.6.0")
