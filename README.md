@@ -37,3 +37,7 @@ La copertura effettiva dipende dalla catena RF e dalla configurazione SI4732 del
 ## Installazione e sicurezza
 
 Prima di qualsiasi prova fare e verificare un backup completo della flash originale da 4 MiB. Non usare l'immagine full-flash per un normale aggiornamento applicativo. Non installare un BIN finché l'artefatto non è verificato e le funzioni richieste non sono state controllate.
+
+## Nota build di recupero 0.6.0
+
+La build di recupero isola temporaneamente la lettura della tensione batteria perché la lettura ADC1 condivide la risorsa con il campionamento audio I2S e costituisce un punto di arresto sospetto durante l'avvio. Il valore batteria viene quindi segnalato come non disponibile in questa build. Sono presenti marcatori seriali per distinguere le fasi RTC, display, UI, batteria e avvio radio. La catena RF AIR, il mixer SA602, il Si5351, l'IF 10,7 MHz e FM/RDS non sono modificati da questa correzione.
