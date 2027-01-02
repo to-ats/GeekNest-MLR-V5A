@@ -3,11 +3,6 @@ name: MI-MINO V5A RF contract validation
 on:
   push:
     branches: [work/mi-mino-boot-recovery-0.6.0]
-    paths:
-      - "tools/**"
-      - "mlr/**"
-      - "test/**"
-      - ".github/workflows/validate-mi-mino-rf.yml"
   pull_request:
     branches: [main]
     paths:
