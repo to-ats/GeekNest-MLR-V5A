@@ -191,10 +191,10 @@ new = """  if (extras_only) ui_draw_extras(&view);
 if old not in r: raise SystemExit("draw call anchor missing")
 r = r.replace(old, new, 1)
 
-# Wide 30-segment S-meter. Remove the old narrow bar and its inline readouts.
-meter = """  constexpr int signalLeft = 6, signalRight = rightControlX - 6, signalBarsWidth = 89;
-  const int bars = stable ? constrain((signal.rssi + 2) / 4, 0, 30) : 0;
-  for (int i = 0; i < 30; ++i)
+# Preserve the baseline S-meter geometry: the expanded 30-segment layout overlaps the native signal labels.
+meter = """  constexpr int signalLeft = 6, signalRight = rightControlX - 6, signalBarsWidth = 29;
+  const int bars = stable ? constrain((signal.rssi + 2) / 12, 0, 10) : 0;
+  for (int i = 0; i < 10; ++i)
     g.fillRect(signalLeft + i * 3, 95, 2, 8, i < bars ? theme.status_positive : theme.border_subtle);
   char rssi[16], snr[16];
   if (stable) {
@@ -248,4 +248,4 @@ elif "const bool mlr_lw_mw = radio_model_mode(&model) == SI473X_AM && reception_
     raise SystemExit("Cannot find reception configuration point for LW/MW gain patch")
 
 receiver.write_text(r); ui_h.write_text(h); ui_cpp.write_text(u)
-print("OK: red side key toggles menu; encoder rotation navigates/tunes and click confirms; 30-segment S-meter.")
+print("OK: red side key toggles menu; encoder rotation navigates/tunes and click confirms; baseline S-meter geometry.")
