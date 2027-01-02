@@ -127,3 +127,36 @@ replace_once(
 )
 
 print("OK: installer writes only the app at 0x10000 and preserves the original V5A partition table.")
+
+
+# Replace the legacy migration instructions: this safe installer writes only
+# the application image at 0x10000 and deliberately preserves the radio's
+# existing bootloader, partition table, NVS and SPIFFS layout.
+readme = root / "LEGGIMI-TO-ATS-mi-mino.txt"
+if not readme.is_file():
+    raise SystemExit("Installer README not found; refusing to publish stale partition-migration instructions")
+readme.write_text("""TO-ATS MI-MINO V5A - INSTALLER WINDOWS
+
+DESTINAZIONE
+- Solo GeekNest V5A con ESP32 classico e flash da 4 MiB.
+- Non usare su ATS Mini, ESP32-S3 o altri modelli.
+
+COSA SCRIVE
+- Programma esclusivamente geeknest-v5a-firmware.bin all'indirizzo 0x10000.
+- Non riscrive bootloader, tabella partizioni, NVS o SPIFFS.
+- Non esegue migrazioni OTA e non cancella la memoria dati.
+- La verifica dei payload e della scrittura è eseguita dall'installer.
+
+PRIMA DI INSTALLARE
+- Chiudere monitor seriali e altri programmi che usano la porta COM.
+- Collegare la GeekNest V5A e selezionare la porta corretta.
+- Seguire le verifiche e le conferme mostrate dall'installer.
+- Non scollegare USB e non spegnere la radio durante la programmazione.
+
+NOTA IMPORTANTE
+La compilazione, i test automatici e la verifica dei file non sostituiscono
+la prova sulla radio fisica. Il corretto avvio del display e della ricezione
+deve essere confermato dopo l'installazione.
+""", encoding="utf-8", newline="")
+
+print("OK: installer payload is app-only at 0x10000; legacy partition migration text removed.")
