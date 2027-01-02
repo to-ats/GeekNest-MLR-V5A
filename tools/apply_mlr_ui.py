@@ -54,11 +54,8 @@ if "static void mlr_menu_activate(void)" not in r:
 start = r.find("static void short_press(void) {")
 end = r.find("\nstatic void turn(int delta) {", start)
 r = r[:start] + """static void short_press(void) {
-  if (mlr_menu_open) { mlr_menu_activate(); return; }
-  // A click opens the menu; it must never silently change the tuning step.
-  mlr_menu_open = true;
-  mlr_menu_selected = 0;
-  dirty = true;
+  // A short press confirms the highlighted menu item. It never opens the menu.
+  if (mlr_menu_open) mlr_menu_activate();
 }
 """ + r[end:]
 
@@ -69,28 +66,10 @@ body = r.find("\n  const si473x_mode_t mode =", start)
 if body < 0: raise SystemExit("turn body anchor missing")
 r = r[:start] + """static void turn(int delta) {
   if (mlr_menu_open) {
-    // Red key selects the function; encoder rotation adjusts its value.
-    switch (mlr_menu_selected) {
-      case 0: radio_model_turn_band(&model, delta); changed_configuration(); break;
-      case 1: radio_model_turn_mode(&model, delta); changed_configuration(); break;
-      case 2: radio_model_turn_step(&model, delta); break;
-      case 3: {
-        si473x_reception_t* current = settings(); int count = 0;
-        (void)si473x_bandwidths(radio_model_mode(&model), &count);
-        if (count > 0) current->bandwidth = (current->bandwidth + count + delta) % count;
-        reception_dirty = true; break;
-      }
-      case 4: {
-        si473x_reception_t* current = settings();
-        const int max_gain = si473x_max_gain_index(radio_model_mode(&model));
-        current->gain = clamp(current->gain + delta, -1, max_gain);
-        reception_dirty = true; break;
-      }
-      case 5: settings()->soft_mute_db = settings()->soft_mute_db ? 0 : 16; reception_dirty = true; break;
-      case 6: mlr_menu_open = false; break;
-      default: break;
-    }
-    dirty = true; return;
+    // While the dropdown is open, the encoder only moves the highlighted row.
+    mlr_menu_selected = (uint8_t)((mlr_menu_selected + 7 + delta) % 7);
+    dirty = true;
+    return;
   }
   tune_by(delta);
 }
@@ -128,8 +107,18 @@ if start < 0 or end < 0: raise SystemExit("button_input anchors missing")
 r = r[:start] + """static void button_input(uint32_t now) {
   board_button_update(now);
   const bool pressed = board_button_pressed();
-  if (pressed && !previous_pressed) held = false;
+  if (pressed && !previous_pressed) {
+    pressed_at = now;
+    held = false;
+  }
+  // Open/close the dropdown only after a deliberate 3-second hold.
+  if (pressed && !held && (uint32_t)(now - pressed_at) >= 3000U) {
+    held = true;
+    long_press();
+  }
+  // Releasing before 3 seconds confirms the highlighted row, if the menu is open.
   if (!pressed && previous_pressed && !held) short_press();
+  if (!pressed) held = false;
   previous_pressed = pressed;
 }
 """ + r[end:]
