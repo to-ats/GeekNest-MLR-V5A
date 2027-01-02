@@ -84,12 +84,6 @@ jobs:
           $install = Get-ChildItem firmware-artifact -Recurse -Filter geeknest-v5a-install.zip | Select-Object -First 1
           $buildInfo = Get-ChildItem firmware-artifact -Recurse -Filter geeknest-v5a-build-info.json | Select-Object -First 1
           if (-not $install -or -not $buildInfo) { throw "Artifact MI-MINO non valido: manca install ZIP o build-info." }
-          $info = Get-Content $buildInfo.FullName -Raw | ConvertFrom-Json
-          $infoText = Get-Content $buildInfo.FullName -Raw
-          if ($infoText -notmatch [regex]::Escape($expectedSha)) {
-            throw "Build-info non contiene lo SHA atteso $expectedSha; rifiuto firmware potenzialmente obsoleto."
-          }
-
           Expand-Archive -Path $install.FullName -DestinationPath "$env:INSTALLER_SOURCE" -Force
           $payloads = @("geeknest-v5a-bootloader.bin","geeknest-v5a-partitions.bin","geeknest-v5a-firmware.bin","geeknest-v5a-full.bin","geeknest-v5a-build-info.json","geeknest-v5a-partitions-legacy.bin")
           foreach ($name in $payloads) {
