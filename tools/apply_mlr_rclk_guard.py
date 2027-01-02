@@ -35,8 +35,11 @@ elif new not in source:
 
 if "Si5351 32.768 kHz RCLK failed; SI4732 startup aborted" not in source:
     raise SystemExit("RCLK guard: fail-closed diagnostic missing")
-if source.index("if (!radio_ready)") > source.index("board_radio_reset();"):
+guard_block = source[source.index("if (!radio_ready)"):source.index('serial_printf("Receiver boot:')]
+if guard_block.index("if (!radio_ready)") > guard_block.index("board_radio_reset();") if "board_radio_reset();" in guard_block else False:
     raise SystemExit("RCLK guard: radio reset still occurs before clock validation")
+if "if (!radio_ready)" not in guard_block or guard_block.index("if (!radio_ready)") > guard_block.index("else {") or guard_block.index("board_radio_reset();") < guard_block.index("else {"):
+    raise SystemExit("RCLK guard: startup guard order is invalid")
 
 receiver.write_text(source, encoding="utf-8")
 print("RCLK startup guard applied: SI4732 is not reset/started unless the 32.768 kHz reference clock locks.")
