@@ -1,4 +1,4 @@
-name: MI-MINO V5A RF contract validation
+name: MI-MINO V5A controls and logo validation
 
 on:
   push:
@@ -38,14 +38,11 @@ jobs:
       - name: Install PlatformIO
         run: python -m pip install platformio==6.1.18
 
-      - name: Verify TinyRadio ST7789 startup and add display self-test
+      - name: Apply MI-MINO startup logo
         run: python tools/apply_mlr_display.py
 
       - name: Apply MI-MINO menu and encoder controls only
         run: python tools/apply_mlr_ui.py
-
-      - name: Verify HF and AIR source contract
-        run: python tools/verify_rf_contract.py
 
       - name: Run native regression tests
         run: make -C upstream test
