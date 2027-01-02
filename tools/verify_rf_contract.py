@@ -19,6 +19,7 @@ board_h = read("src/boards/v5a/board.h")
 board_c = read("src/boards/v5a/board.c")
 pins = read("src/boards/v5a/pins.h")
 receiver = read("src/app/receiver.c")
+ui = read("src/ui/ui.cpp")
 si = read("src/drivers/si473x/si473x.c")
 model = read("src/radio/model.c")
 
@@ -55,6 +56,24 @@ checks = {
         and "if (mlr_lw_mw) active_reception.gain = 0" in receiver,
     "serial telemetry reports RSSI and SNR":
         "RSSI=%u SNR=%u" in receiver and "si473x_read_signal(&chip)" in receiver,
+    "MI-MINO menu state is present in generated receiver":
+        "static bool mlr_menu_open = false" in receiver and "static bool mlr_menu_edit = false" in receiver,
+    "encoder long hold opens/closes menu":
+        ">= 3000U" in receiver and "long_press();" in receiver,
+    "short encoder click cycles step outside menu":
+        "radio_model_turn_step(&model, 1);" in receiver,
+    "short encoder click toggles edit/confirm inside menu":
+        "mlr_menu_edit = !mlr_menu_edit;" in receiver,
+    "red side key advances menu row only":
+        "if ((pressed & BOARD_KEY_A) && mlr_menu_open)" in receiver
+        and "mlr_menu_selected + 1) % 7" in receiver,
+    "menu is connected to receiver draw path":
+        "ui_draw_main_menu(theme, mlr_menu_selected, mlr_menu_edit, values);" in receiver
+        and 'extern "C" void ui_draw_main_menu(' in ui,
+    "S-meter generated geometry is 10 wide segments at y=82":
+        "signalBarsWidth = 39" in ui and "i * 4, 82, 3, 8" in ui,
+    "RSSI/SNR/status labels are rendered below S-meter":
+        "g.setCursor(x, 95)" in ui,
 }
 
 failed = [name for name, ok in checks.items() if not ok]
