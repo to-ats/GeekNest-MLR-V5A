@@ -222,7 +222,7 @@ meter = """  constexpr int signalLeft = 6, signalRight = rightControlX - 6, sign
   int x = signalLeft + signalBarsWidth;
   for (int i = 0; i < readingCount; ++i) {
     x += gap + (i < remainder ? 1 : 0);
-    g.setTextColor(readings[i].color, theme.background); g.setCursor(x, 95); g.print(readings[i].text);
+    g.setTextColor(readings[i].color, theme.background); g.setCursor(x, 108); g.print(readings[i].text);
     x += g.textWidth(readings[i].text);
   }
 """
