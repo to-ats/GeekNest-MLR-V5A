@@ -203,16 +203,16 @@ meter = """  constexpr int signalLeft = 6, signalRight = rightControlX - 6;
                i < bars ? theme.status_positive : theme.border_subtle);
   char rssi[16], snr[16];
   if (stable) {
-    snprintf(rssi, sizeof rssi, "%udBuV", signal.rssi); snprintf(snr, sizeof snr, "SNR%udB", signal.snr);
+    snprintf(rssi, sizeof rssi, "R%u", signal.rssi); snprintf(snr, sizeof snr, "S%u", signal.snr);
   } else {
-    snprintf(rssi, sizeof rssi, "--dBuV"); snprintf(snr, sizeof snr, "SNR--dB");
+    snprintf(rssi, sizeof rssi, "R--"); snprintf(snr, sizeof snr, "S--");
   }
-  const char* status = failed ? "ERROR" : pending ? (view->seeking ? "SEEK" : "TUNING") :
-                       stable ? (signal.valid ? "VALID" : "INVALID") : "--";
+  const char* status = failed ? "ERR" : pending ? (view->seeking ? "SEEK" : "TUNE") :
+                       stable ? (signal.valid ? "OK" : "INV") : "--";
   const struct { const char* text; uint16_t color; } readings[] = {
     {rssi, theme.text_secondary}, {snr, theme.text_secondary},
     {status, failed ? theme.status_danger : stable && signal.valid ? theme.status_positive : theme.text_muted},
-    {!stable ? "AFC --" : signal.afc_rail ? "AFC!" : "AFC OK", stable && signal.afc_rail ? theme.status_danger : theme.text_secondary},
+    {!stable ? "A--" : signal.afc_rail ? "A!" : "AOK", stable && signal.afc_rail ? theme.status_danger : theme.text_secondary},
     {"RDS", !rdsVisible || !view->rds_synchronized ? theme.text_muted :
             view->rds_receiving ? theme.status_positive : theme.active},
   };
