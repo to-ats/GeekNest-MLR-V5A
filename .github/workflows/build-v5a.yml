@@ -36,6 +36,9 @@ jobs:
       - name: Apply MLR V5A customization
         run: python tools/apply_mlr.py
 
+      - name: Guard SI4732 startup on the external 32.768 kHz reference clock
+        run: python tools/apply_mlr_rclk_guard.py
+
       - name: Align V5A HF antenna path with the SW tuning range
         run: python tools/apply_mlr_rf_path.py
 
