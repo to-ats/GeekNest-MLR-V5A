@@ -211,7 +211,7 @@ meter = """  constexpr int signalLeft = 6, signalRight = 314, signalBarsWidth = 
   // Full-width, taller S-meter: 30 broad segments across nearly the whole LCD.
   for (int i = 0; i < 30; ++i) {
     const uint16_t color = i < bars ? (i >= 27 ? theme.active : theme.status_positive) : theme.border_subtle;
-    g.fillRect(signalLeft + i * 10, 86, 9, 10, color);
+    g.fillRect(signalLeft + i * 10, 89, 9, 4, color);
   }
   char rssi[16], snr[16];
   if (stable) {
