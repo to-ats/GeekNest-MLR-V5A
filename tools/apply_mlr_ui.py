@@ -266,7 +266,7 @@ generated_checks = {
     "menu renderer is connected to receiver draw path": "ui_draw_main_menu(theme, mlr_menu_selected, mlr_menu_edit, values);" in r,
     "menu renderer is compiled into UI source": 'extern "C" void ui_draw_main_menu(' in u,
     "S-meter spans available width with ten segments at y=82": "signalBarsWidth = signalRight - signalLeft" in u and "signalBarGap = 3" in u and "signalBarWidth" in u,
-    "signal details are drawn below the S-meter without overlap": "g.setCursor(x, 95)" in u and "signalRight - signalLeft - textWidth" in u and "freeSpace / (readingCount - 1)" in u,
+    "signal details are drawn below the S-meter without overlap": "g.setCursor(x, 95)" in u and "labelLeft = 36" in u and "signalRight - labelLeft - textWidth" in u and "signalRight - g.textWidth(readings[i].text)" in u,
     "LW/MW maximum-gain override is in receiver configuration": "if (mlr_lw_mw) active_reception.gain = 0;" in r,
 }
 failed = [name for name, ok in generated_checks.items() if not ok]
