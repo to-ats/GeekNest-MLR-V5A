@@ -34,8 +34,13 @@ if anchor not in r: raise SystemExit("short_press anchor missing")
 start = r.find("static void short_press(void) {")
 end = r.find("\nstatic void turn(int delta) {", start)
 r = r[:start] + """static void short_press(void) {
-  // Short encoder press enters/leaves value-edit mode for the row selected by red key.
-  if (!mlr_menu_open) return;
+  // Outside the menu, a short encoder press cycles the tuning step.
+  // Inside the menu, it enters/leaves edit mode or confirms the selected value.
+  if (!mlr_menu_open) {
+    radio_model_turn_step(&model, 1);
+    dirty = true;
+    return;
+  }
   if (mlr_menu_selected == 6) {
     mlr_menu_open = false;
     mlr_menu_edit = false;
@@ -88,16 +93,12 @@ r = r[:start] + """static void key_input(uint32_t now) {
   uint8_t repeats;
   const uint8_t pressed = board_keys_read(now, &repeats);
   const uint8_t volume_keys = (pressed | repeats) & (BOARD_KEY_B | BOARD_KEY_C);
-  // Red side key navigates the main display when the menu is closed,
-  // and advances the highlighted menu row while the dropdown is open.
-  if (pressed & BOARD_KEY_A) {
-    if (mlr_menu_open) {
-      mlr_menu_edit = false;
-      mlr_menu_selected = (uint8_t)((mlr_menu_selected + 1) % 7);
-      dirty = true;
-    } else {
-      short_press(); // Cycle the visible display control/field.
-    }
+  // Red side key has a dedicated job: move to the next visible menu row.
+  // It never changes tuning, tuning step, or the selected value.
+  if ((pressed & BOARD_KEY_A) && mlr_menu_open) {
+    mlr_menu_edit = false;
+    mlr_menu_selected = (uint8_t)((mlr_menu_selected + 1) % 7);
+    dirty = true;
   }
   if (volume_keys) {
     volume = clamp(volume + (volume_keys & BOARD_KEY_B ? 2 : -2), 0, 63);
@@ -248,4 +249,4 @@ elif "const bool mlr_lw_mw = radio_model_mode(&model) == SI473X_AM && reception_
     raise SystemExit("Cannot find reception configuration point for LW/MW gain patch")
 
 receiver.write_text(r); ui_h.write_text(h); ui_cpp.write_text(u)
-print("OK: red side key toggles menu; encoder rotation navigates/tunes and click confirms; S-meter has ten wider segments.")
+print("OK: encoder tunes/cycles step/edits; red key only navigates menu; S-meter has ten wider segments.")
