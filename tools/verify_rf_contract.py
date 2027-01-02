@@ -58,15 +58,17 @@ checks = {
         "RSSI=%u SNR=%u" in receiver and "si473x_read_signal(&chip)" in receiver,
     "MI-MINO menu state is present in generated receiver":
         "static bool mlr_menu_open = false" in receiver and "static bool mlr_menu_edit = false" in receiver,
-    "encoder long hold opens/closes menu":
-        ">= 3000U" in receiver and "long_press();" in receiver,
+    "encoder long hold opens/closes menu after the configured 2-second hold":
+        ">= 2000U" in receiver and "long_press();" in receiver,
     "short encoder click cycles step outside menu":
         "radio_model_turn_step(&model, 1);" in receiver,
     "short encoder click toggles edit/confirm inside menu":
         "mlr_menu_edit = !mlr_menu_edit;" in receiver,
-    "red side key advances menu row only":
-        "if ((pressed & BOARD_KEY_A) && mlr_menu_open)" in receiver
-        and "mlr_menu_selected + 1) % 7" in receiver,
+    "red side key preserves its configured short-action binding":
+        "if (pressed & BOARD_KEY_A) short_press();" in receiver
+        and "if (!mlr_menu_open)" in receiver
+        and "radio_model_turn_step(&model, 1);" in receiver
+        and "mlr_menu_edit = !mlr_menu_edit;" in receiver,
     "menu is connected to receiver draw path":
         "ui_draw_main_menu(theme, mlr_menu_selected, mlr_menu_edit, values);" in receiver
         and 'extern "C" void ui_draw_main_menu(' in ui,
