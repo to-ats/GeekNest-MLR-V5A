@@ -202,3 +202,37 @@ if ("radio_model_frequency(&model) == 29999800" in test_text or
 test_file.write_text(test_text)
 
 print("MLR overlay applied: original controls preserved; SW 2.3–26.1 MHz; DX locator helpers added.")
+
+# Add boot-stage markers to identify a startup stall without changing hardware behavior.
+receiver = upstream / "src" / "app" / "receiver.c"
+receiver_text = receiver.read_text(encoding="utf-8")
+old = """  load_settings();
+  if (BOARD_HAS_RTC) restore_clock();
+  lcd = board_display_begin();
+  if (lcd) { buffered = ui_begin(theme); board_display_set_brightness(brightness); }
+  supply = board_battery_read();"""
+new = """  load_settings();
+  serial_println("BOOT: settings loaded");
+  if (BOARD_HAS_RTC) {
+    serial_println("BOOT: RTC init start");
+    restore_clock();
+    serial_println("BOOT: RTC init done");
+  }
+  serial_println("BOOT: display init start");
+  lcd = board_display_begin();
+  serial_printf("BOOT: display init done lcd=%d\\n", lcd);
+  if (lcd) {
+    serial_println("BOOT: UI init start");
+    buffered = ui_begin(theme);
+    serial_printf("BOOT: UI init done framebuffer=%d\\n", buffered);
+    board_display_set_brightness(brightness);
+  }
+  serial_println("BOOT: battery read start");
+  supply = board_battery_read();
+  serial_println("BOOT: battery read done");"""
+if old not in receiver_text:
+    if 'BOOT: display init start' not in receiver_text:
+        raise SystemExit("Cannot locate receiver startup sequence; refusing diagnostic patch")
+else:
+    receiver_text = receiver_text.replace(old, new, 1)
+    receiver.write_text(receiver_text, encoding="utf-8")
