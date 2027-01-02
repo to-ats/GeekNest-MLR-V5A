@@ -75,6 +75,26 @@ r = r[:start] + """static void turn(int delta) {
 }
 """ + r[r.find("\n// Single-character diagnostics", body):]
 
+# The red side key (BOARD_KEY_A) toggles the menu; B/C remain volume down/up.
+start = r.find("static void key_input(uint32_t now) {")
+end = r.find("\\n#if BOARD_CAN_POWER_OFF", start)
+if start < 0 or end < 0: raise SystemExit("key_input anchors missing")
+r = r[:start] + """static void key_input(uint32_t now) {
+  uint8_t repeats;
+  const uint8_t pressed = board_keys_read(now, &repeats);
+  const uint8_t volume_keys = (pressed | repeats) & (BOARD_KEY_B | BOARD_KEY_C);
+  if (pressed & BOARD_KEY_A) {
+    mlr_menu_open = !mlr_menu_open;
+    mlr_menu_selected = 0;
+    dirty = true;
+  }
+  if (volume_keys) {
+    volume = clamp(volume + (volume_keys & BOARD_KEY_B ? 2 : -2), 0, 63);
+    dirty = true;
+  }
+}
+""" + r[end:]
+
 # Encoder is a click-to-confirm control only. The red side key owns menu open/close.
 start = r.find("static void button_input(uint32_t now) {")
 end = r.find("\nvoid receiver_begin(void)", start)
