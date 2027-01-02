@@ -171,12 +171,7 @@ start = u.find("  constexpr int signalLeft = 6, signalRight = rightControlX - 6,
 end = u.find("\n  const auto stepStyle =", start)
 if start < 0 or end < 0: raise SystemExit("S-meter anchors missing")
 u = u[:start] + meter + u[end:]
-# The tuning step is now in the menu; remove its old on-screen control box.
-step_start = u.find("  const auto stepStyle = controlStyle")
-step_end = u.find("\n  if (failed) {", step_start)
-if step_start >= 0 and step_end >= 0: u = u[:step_start] + u[step_end:]
-
-u = u.replace("  const uint32_t step = radio_model_step(&model);", "")
+# Keep the compact step readout on the main screen; it is now informational only.
 u = u.replace("lgfx::textdatum_t::middle_right", "lgfx::textdatum_t::top_right")
 u = u.replace('g.drawString(values && values[i] ? values[i] : "--", 306, y + 8);',
               'g.drawString(values && values[i] ? values[i] : "--", 306, y + 3);')
