@@ -187,13 +187,10 @@ if old not in r: raise SystemExit("draw call anchor missing")
 r = r.replace(old, new, 1)
 
 # Wide 30-segment S-meter. Remove the old narrow bar and its inline readouts.
-meter = """  constexpr int signalLeft = 6, signalRight = 252, signalBarsWidth = 90;
-  const int bars = stable ? constrain((signal.rssi * 30 + 63) / 127, 0, 30) : 0;
-  // Wider S-meter: 30 compact segments across a wider row while preserving space for readouts.
-  for (int i = 0; i < 30; ++i) {
-    const uint16_t color = i < bars ? (i >= 27 ? theme.active : theme.status_positive) : theme.border_subtle;
-    g.fillRect(signalLeft + i * 3, 89, 2, 4, color);
-  }
+meter = """  constexpr int signalLeft = 6, signalRight = rightControlX - 6, signalBarsWidth = 29;
+  const int bars = stable ? constrain((signal.rssi + 5) / 6, 0, 10) : 0;
+  for (int i = 0; i < 10; ++i)
+    g.fillRect(signalLeft + i * 3, 95, 2, 8, i < bars ? theme.status_positive : theme.border_subtle);
   char rssi[16], snr[16];
   if (stable) {
     snprintf(rssi, sizeof rssi, "%udBuV", signal.rssi); snprintf(snr, sizeof snr, "SNR%udB", signal.snr);
@@ -212,6 +209,8 @@ meter = """  constexpr int signalLeft = 6, signalRight = 252, signalBarsWidth = 
   const int readingCount = band->fm ? 5 : 4;
   int textWidth = 0;
   for (int i = 0; i < readingCount; ++i) textWidth += g.textWidth(readings[i].text);
+  // Distribute the remaining pixels evenly, including the gap after the bars.
+  // Measuring the labels also accommodates INVALID, pending values and AM's omitted RDS label.
   const int freeSpace = signalRight - signalLeft - signalBarsWidth - textWidth;
   const int gap = freeSpace / readingCount, remainder = freeSpace % readingCount;
   int x = signalLeft + signalBarsWidth;
@@ -221,6 +220,7 @@ meter = """  constexpr int signalLeft = 6, signalRight = 252, signalBarsWidth = 
     x += g.textWidth(readings[i].text);
   }
 """
+
 start = u.find("  constexpr int signalLeft = 6, signalRight = rightControlX - 6, signalBarsWidth = 29;")
 end = u.find("\n  const auto stepStyle =", start)
 if start < 0 or end < 0: raise SystemExit("S-meter anchors missing")
