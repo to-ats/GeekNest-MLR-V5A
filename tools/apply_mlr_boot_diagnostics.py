@@ -69,7 +69,9 @@ new = """  load_settings();
     serial_println("BOOT: UI init start");
     buffered = ui_begin(theme);
     serial_printf("BOOT: UI init done framebuffer=%d\\n", buffered);
+    ui_draw_mi_mino_splash();
     board_display_set_brightness(brightness);
+    delay(5000);
   }
   serial_println("BOOT: battery read start");
   supply = board_battery_read();
