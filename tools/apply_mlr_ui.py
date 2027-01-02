@@ -196,7 +196,7 @@ r = r.replace(old, new, 1)
 meter = """  constexpr int signalLeft = 6, signalRight = rightControlX - 6, signalBarsWidth = 39;
   const int bars = stable ? constrain((signal.rssi + 2) / 12, 0, 10) : 0;
   for (int i = 0; i < 10; ++i)
-    g.fillRect(signalLeft + i * 4, 95, 3, 8, i < bars ? theme.status_positive : theme.border_subtle);
+    g.fillRect(signalLeft + i * 4, 82, 3, 8, i < bars ? theme.status_positive : theme.border_subtle);
   char rssi[16], snr[16];
   if (stable) {
     snprintf(rssi, sizeof rssi, "%udBuV", signal.rssi); snprintf(snr, sizeof snr, "SNR%udB", signal.snr);
@@ -222,7 +222,7 @@ meter = """  constexpr int signalLeft = 6, signalRight = rightControlX - 6, sign
   int x = signalLeft + signalBarsWidth;
   for (int i = 0; i < readingCount; ++i) {
     x += gap + (i < remainder ? 1 : 0);
-    g.setTextColor(readings[i].color, theme.background); g.setCursor(x, 108); g.print(readings[i].text);
+    g.setTextColor(readings[i].color, theme.background); g.setCursor(x, 95); g.print(readings[i].text);
     x += g.textWidth(readings[i].text);
   }
 """
