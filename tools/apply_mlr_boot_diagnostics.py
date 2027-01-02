@@ -56,3 +56,4 @@ if missing:
     raise SystemExit("Boot diagnostics incomplete: " + ", ".join(missing))
 print("OK: boot-stage serial markers inserted; hardware initialization order unchanged.")
 print("MI-MINO boot recovery overlay version: 0.6.0")
+print("Boot trace markers: RTC, ST7789, UI and battery.")
