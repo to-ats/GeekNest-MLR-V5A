@@ -1,14 +1,19 @@
 #!/usr/bin/env python3
-"""Add serial boot-stage markers without changing RF, display pins, or startup order.
+"""Add boot markers and isolate the V5A battery ADC from radio startup.
 
-This overlay is intentionally limited to receiver startup telemetry.
+The diagnostic trace stopped inside the first battery read. This overlay
+temporarily disables only battery-voltage sampling on V5A so the receiver can
+continue booting. RF, audio routing, display, RTC, and AIR mixer code are not
+changed. Battery indication is intentionally unavailable until ADC handling
+is repaired separately.
 """
 from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
 receiver = root / "upstream" / "src" / "app" / "receiver.c"
-source = receiver.read_text(encoding="utf-8")
+board = root / "upstream" / "src" / "boards" / "v5a" / "board.c"
 
+source = receiver.read_text(encoding="utf-8")
 old = """  load_settings();
   if (BOARD_HAS_RTC) restore_clock();
   lcd = board_display_begin();
@@ -40,6 +45,35 @@ if "BOOT: display init start" not in source:
     source = source.replace(old, new, 1)
     receiver.write_text(source, encoding="utf-8")
 
+board_source = board.read_text(encoding="utf-8")
+old_battery = """hal_battery_reading_t board_battery_read(void) {
+  uint32_t sum = 0;
+  audio_pause();
+  for (int i = 0; i < 32; ++i) sum += analogReadMilliVolts(PIN_BATTERY);
+  audio_resume();
+  const uint32_t mv = (sum + 16) / 32;
+  const float volts = mv * BATTERY_DIVIDER * BATTERY_CALIBRATION / 1000.0f;
+  int percent = (int)((volts - 3.2f) * 100.0f);
+  if (percent < 0) percent = 0;
+  if (percent > 100) percent = 100;
+  const hal_battery_reading_t reading = {mv, volts, (uint8_t)percent, volts > 4.35f, volts >= 2.5f && volts <= 5.5f};
+  return reading;
+}"""
+new_battery = """hal_battery_reading_t board_battery_read(void) {
+  // TEMPORARY BOOT RECOVERY: do not switch ADC1 away from the I2S audio
+  // sampler during startup. The previous firmware stopped inside this call.
+  // Return an explicitly invalid reading; restore battery telemetry only
+  // after ADC/I2S arbitration has a dedicated regression test.
+  const hal_battery_reading_t reading = {0, 0.0f, 0, false, false};
+  return reading;
+}"""
+
+if "TEMPORARY BOOT RECOVERY" not in board_source:
+    if board_source.count(old_battery) != 1:
+        raise SystemExit("Cannot locate unique V5A battery ADC routine; refusing partial patch")
+    board_source = board_source.replace(old_battery, new_battery, 1)
+    board.write_text(board_source, encoding="utf-8")
+
 required = [
     "BOOT: settings loaded",
     "BOOT: RTC init start",
@@ -54,6 +88,8 @@ required = [
 missing = [marker for marker in required if marker not in source]
 if missing:
     raise SystemExit("Boot diagnostics incomplete: " + ", ".join(missing))
-print("OK: boot-stage serial markers inserted; hardware initialization order unchanged.")
-print("MI-MINO boot recovery overlay version: 0.6.0")
-print("Boot trace markers: RTC, ST7789, UI and battery.")
+if "TEMPORARY BOOT RECOVERY" not in board_source or "analogReadMilliVolts(PIN_BATTERY)" in board_source:
+    raise SystemExit("V5A battery ADC isolation patch incomplete")
+print("OK: V5A battery ADC isolated; invalid battery reading returned without ADC/I2S switching.")
+print("OK: receiver startup markers cover battery completion and subsequent radio initialization.")
+print("RF, audio routing, display, RTC and AIR front-end code were not modified.")
