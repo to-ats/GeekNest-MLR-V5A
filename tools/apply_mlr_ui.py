@@ -205,15 +205,15 @@ meter = """  constexpr int signalLeft = 6, signalRight = rightControlX - 6;
   if (stable) {
     snprintf(rssi, sizeof rssi, "R%u", signal.rssi); snprintf(snr, sizeof snr, "S%u", signal.snr);
   } else {
-    snprintf(rssi, sizeof rssi, "R--"); snprintf(snr, sizeof snr, "S--");
+    snprintf(rssi, sizeof rssi, "R-"); snprintf(snr, sizeof snr, "S-");
   }
-  const char* status = failed ? "ERR" : pending ? (view->seeking ? "SEEK" : "TUNE") :
-                       stable ? (signal.valid ? "OK" : "INV") : "--";
+  const char* status = failed ? "E" : pending ? (view->seeking ? "S" : "T") :
+                       stable ? (signal.valid ? "V" : "I") : "-";
   const struct { const char* text; uint16_t color; } readings[] = {
     {rssi, theme.text_secondary}, {snr, theme.text_secondary},
     {status, failed ? theme.status_danger : stable && signal.valid ? theme.status_positive : theme.text_muted},
-    {!stable ? "A--" : signal.afc_rail ? "A!" : "AOK", stable && signal.afc_rail ? theme.status_danger : theme.text_secondary},
-    {"RDS", !rdsVisible || !view->rds_synchronized ? theme.text_muted :
+    {!stable ? "A-" : signal.afc_rail ? "A!" : "A", stable && signal.afc_rail ? theme.status_danger : theme.text_secondary},
+    {"D", !rdsVisible || !view->rds_synchronized ? theme.text_muted :
             view->rds_receiving ? theme.status_positive : theme.active},
   };
   const int readingCount = band->fm ? 5 : 4;
