@@ -44,18 +44,52 @@ jobs:
           foreach ($name in $requiredFiles) { if (-not (Test-Path (Join-Path $src $name))) { throw "Sorgente mancante dopo estrazione: $name" } }
           "INSTALLER_SOURCE=$src" | Out-File -FilePath $env:GITHUB_ENV -Append
 
-      - name: Download latest successful MI-MINO V5A build from this branch
+      - name: Download firmware validated for this exact commit
         env:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
         run: |
           $branch = "work/mi-mino-boot-recovery-0.6.0"
-          $runId = gh run list --repo ${{ github.repository }} --workflow validate-mi-mino-rf.yml --branch $branch --status success --limit 1 --json databaseId --jq '.[0].databaseId'
-          if (-not $runId) { throw "Nessuna build MI-MINO V5A validata con successo sul ramo $branch." }
-          "Firmware sorgente: workflow validate-mi-mino-rf.yml, run $runId"
+          $expectedSha = "${{ github.sha }}"
+          $runId = $null
+          # Push workflows can start concurrently. Wait for validation of this
+          # exact SHA; never fall back to the latest successful older run.
+          for ($attempt = 0; $attempt -lt 60; $attempt++) {
+            $runsJson = gh run list --repo ${{ github.repository }} --workflow validate-mi-mino-rf.yml --branch $branch --limit 100 --json databaseId,headSha,conclusion,status
+            if ($LASTEXITCODE -ne 0) { throw "Impossibile interrogare le run di validazione GitHub." }
+            $runs = $runsJson | ConvertFrom-Json
+            $match = $runs | Where-Object { $_.headSha -eq $expectedSha } | Select-Object -First 1
+            if ($match -and $match.conclusion -eq "success") {
+              $runId = [string]$match.databaseId
+              break
+            }
+            if ($match -and $match.status -eq "completed" -and $match.conclusion -ne "success") {
+              throw "La validazione RF per il commit $expectedSha è terminata con esito $($match.conclusion)."
+            }
+            Write-Host "Attendo validazione RF per $expectedSha (tentativo $($attempt + 1)/60)..."
+            Start-Sleep -Seconds 20
+          }
+          if (-not $runId) { throw "Nessuna validazione RF riuscita per il commit esatto $expectedSha entro 20 minuti." }
+
+          $runJson = gh run view $runId --repo ${{ github.repository }} --json databaseId,headSha,conclusion,workflowName
+          if ($LASTEXITCODE -ne 0) { throw "Impossibile verificare la run RF $runId." }
+          $run = $runJson | ConvertFrom-Json
+          if ($run.headSha -ne $expectedSha -or $run.conclusion -ne "success") {
+            throw "Run RF non corrispondente: atteso $expectedSha, ricevuto $($run.headSha), esito $($run.conclusion)."
+          }
+          Write-Host "Firmware sorgente validato: run $runId, commit $($run.headSha)"
           gh run download $runId --repo ${{ github.repository }} --name MI-MINO-V5A-BOOT-RECOVERY-0.6.0 --dir firmware-artifact
+          if ($LASTEXITCODE -ne 0) { throw "Download artifact firmware fallito per la run $runId." }
+
           $install = Get-ChildItem firmware-artifact -Recurse -Filter geeknest-v5a-install.zip | Select-Object -First 1
-          if (-not $install) { throw "Artifact MI-MINO non valido: manca geeknest-v5a-install.zip." }
+          $buildInfo = Get-ChildItem firmware-artifact -Recurse -Filter geeknest-v5a-build-info.json | Select-Object -First 1
+          if (-not $install -or -not $buildInfo) { throw "Artifact MI-MINO non valido: manca install ZIP o build-info." }
+          $info = Get-Content $buildInfo.FullName -Raw | ConvertFrom-Json
+          $infoText = Get-Content $buildInfo.FullName -Raw
+          if ($infoText -notmatch [regex]::Escape($expectedSha)) {
+            throw "Build-info non contiene lo SHA atteso $expectedSha; rifiuto firmware potenzialmente obsoleto."
+          }
+
           Expand-Archive -Path $install.FullName -DestinationPath "$env:INSTALLER_SOURCE" -Force
           $payloads = @("geeknest-v5a-bootloader.bin","geeknest-v5a-partitions.bin","geeknest-v5a-firmware.bin","geeknest-v5a-full.bin","geeknest-v5a-build-info.json","geeknest-v5a-partitions-legacy.bin")
           foreach ($name in $payloads) {
