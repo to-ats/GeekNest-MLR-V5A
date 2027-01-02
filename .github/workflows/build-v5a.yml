@@ -87,6 +87,9 @@ jobs:
           print("Native encoder focus, menu activation/navigation, 2-second menu gesture and tuning-step control verified.")
           PY
 
+      - name: Check RF diagnostics patch syntax
+        run: python -m py_compile tools/apply_mlr_rf_diagnostics.py tools/apply_mlr_rclk_guard.py
+
       - name: Add RF switch, LO and SI4732 diagnostics
         run: python tools/apply_mlr_rf_diagnostics.py
 
