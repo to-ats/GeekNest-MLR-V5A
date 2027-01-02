@@ -206,12 +206,12 @@ if old not in r: raise SystemExit("draw call anchor missing")
 r = r.replace(old, new, 1)
 
 # Wide 30-segment S-meter. Remove the old narrow bar and its inline readouts.
-meter = """  constexpr int signalLeft = 6, signalRight = 314, signalBarsWidth = 300;
+meter = """  constexpr int signalLeft = 6, signalRight = 252, signalBarsWidth = 90;
   const int bars = stable ? constrain((signal.rssi * 30 + 63) / 127, 0, 30) : 0;
-  // Wider S-meter: 30 broad segments across nearly the whole LCD, original height.
+  // Wider S-meter: 30 compact segments across a wider row while preserving space for readouts.
   for (int i = 0; i < 30; ++i) {
     const uint16_t color = i < bars ? (i >= 27 ? theme.active : theme.status_positive) : theme.border_subtle;
-    g.fillRect(signalLeft + i * 10, 89, 9, 4, color);
+    g.fillRect(signalLeft + i * 3, 89, 2, 4, color);
   }
   char rssi[16], snr[16];
   if (stable) {
