@@ -26,9 +26,14 @@ if "DISPLAY TEST" not in text:
   panel.fillScreen(0x0000);
   panel.setTextColor(0xFFFF, 0x0000);
   panel.setTextDatum(lgfx::textdatum_t::middle_center);
-  panel.drawString("MI-MINO V5A", 160, 108);
-  panel.drawString("DISPLAY TEST", 160, 132);
-  delay(900);
+  panel.drawFastHLine(72, 76, 176, 0x07FF);
+  panel.drawFastHLine(72, 164, 176, 0x07FF);
+  panel.drawRect(92, 88, 136, 64, 0x07FF);
+  panel.setTextColor(0xFFFF, 0x0000);
+  panel.drawString("MI-MINO", 160, 112);
+  panel.setTextColor(0x07FF, 0x0000);
+  panel.drawString("TO-ATS  |  V5A", 160, 139);
+  delay(5500);
 """
     text = text.replace(marker, splash, 1)
 display.write_text(text, encoding="utf-8")
