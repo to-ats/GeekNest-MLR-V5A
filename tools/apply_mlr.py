@@ -216,16 +216,24 @@ high_air = """  // MI-MINO AIR: high-side injection; IF remains 10.7 MHz.
   if (!si5351_set_clk0(&clock_generator, air_lo_hz)) return false;
   lo_hz = air_lo_hz;
   return true;"""
-low_air = """  // MI-MINO AIR: restore low-side injection; IF remains 10.7 MHz.
-  // LO = RF - IF, as in the earlier better-performing version.
+low_air = """  // MI-MINO AIR: low-side injection; IF remains 10.7 MHz.
+  // LO = RF - IF.
   if (next != ROUTE_AIR || lo_hz == rf_hz - AIR_IF_HZ) return true;
   lo_hz = 0;
   if (!si5351_set_clk0(&clock_generator, rf_hz - AIR_IF_HZ)) return false;
   lo_hz = rf_hz - AIR_IF_HZ;
   return true;"""
-if high_air not in board_text and low_air not in board_text:
-    raise SystemExit("Cannot find expected AIR conversion; refusing unsafe patch")
+baseline_low_air = """  if (next != ROUTE_AIR || lo_hz == rf_hz - AIR_IF_HZ) return true;
+  // Low-side injection: LO = RF - IF.
+  lo_hz = 0;
+  if (!si5351_set_clk0(&clock_generator, rf_hz - AIR_IF_HZ)) return false;
+  lo_hz = rf_hz - AIR_IF_HZ;
+  return true;"""
 if high_air in board_text:
     board_text = board_text.replace(high_air, low_air, 1)
+elif baseline_low_air in board_text:
+    board_text = board_text.replace(baseline_low_air, low_air, 1)
+elif low_air not in board_text:
+    raise SystemExit("Cannot find expected AIR conversion; refusing unsafe patch")
 board_c.write_text(board_text)
 print("MI-MINO AIR restored: low-side Si5351 LO = RF - 10.7 MHz; IF and XL9555 switching unchanged.")
