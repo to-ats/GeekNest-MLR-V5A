@@ -18,15 +18,15 @@ disabled = """hal_battery_reading_t board_battery_read(void) {
 if "static hal_battery_reading_t mlr_battery_cache" not in source:
     if disabled not in source:
         raise SystemExit("Expected temporary battery isolation function not found")
-    source = source.replace(disabled, """static hal_battery_reading_t mlr_battery_cache = {0, 0.0f, 0, false, false};
-
-hal_battery_reading_t board_battery_read(void) {
+    source = source.replace(disabled, """hal_battery_reading_t board_battery_read(void) {
   // Battery ADC is sampled once before I2S ADC1 DMA starts. This avoids
   // switching the shared ADC while the audio capture task is running.
   return mlr_battery_cache;
 }""", 1)
     anchor = "void board_begin(void) {"
-    sampler = """static void mlr_battery_sample_before_audio(void) {
+    sampler = """static hal_battery_reading_t mlr_battery_cache = {0, 0.0f, 0, false, false};
+
+static void mlr_battery_sample_before_audio(void) {
   uint32_t sum = 0;
   for (int i = 0; i < 32; ++i) sum += analogReadMilliVolts(PIN_BATTERY);
   const uint32_t mv = (sum + 16) / 32;
