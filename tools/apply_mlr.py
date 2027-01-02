@@ -204,8 +204,9 @@ test_file.write_text(test_text)
 print("MLR overlay applied: original controls preserved; SW 2.3–26.1 MHz; DX locator helpers added.")
 
 
-# Restore the earlier MI-MINO AIR low-side conversion, reported as the better-performing reference.
-# Keep the 10.7 MHz IF and all XL9555/mixer switching unchanged.
+# MI-MINO AIR: select high-side injection at a fixed 10.7 MHz IF.
+# LO = RF + IF moves the image response to RF + 21.4 MHz; keep the
+# SA602/XL9555 routing and IF chain unchanged.
 board_c = upstream / "src" / "boards" / "v5a" / "board.c"
 board_text = board_c.read_text()
 high_air = """  // MI-MINO AIR: high-side injection; IF remains 10.7 MHz.
@@ -229,11 +230,11 @@ baseline_low_air = """  if (next != ROUTE_AIR || lo_hz == rf_hz - AIR_IF_HZ) ret
   if (!si5351_set_clk0(&clock_generator, rf_hz - AIR_IF_HZ)) return false;
   lo_hz = rf_hz - AIR_IF_HZ;
   return true;"""
-if high_air in board_text:
-    board_text = board_text.replace(high_air, low_air, 1)
+if low_air in board_text:
+    board_text = board_text.replace(low_air, high_air, 1)
 elif baseline_low_air in board_text:
-    board_text = board_text.replace(baseline_low_air, low_air, 1)
-elif low_air not in board_text:
+    board_text = board_text.replace(baseline_low_air, high_air, 1)
+elif high_air not in board_text:
     raise SystemExit("Cannot find expected AIR conversion; refusing unsafe patch")
 board_c.write_text(board_text)
-print("MI-MINO AIR restored: low-side Si5351 LO = RF - 10.7 MHz; IF and XL9555 switching unchanged.")
+print("MI-MINO AIR: high-side Si5351 LO = RF + 10.7 MHz; SA602/XL9555 and 10.7 MHz IF unchanged.")
