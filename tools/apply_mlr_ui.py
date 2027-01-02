@@ -21,8 +21,8 @@ start = r.find("static void long_press(void) {")
 end = r.find("\nstatic void short_press(void) {", start)
 if start < 0 or end < 0: raise SystemExit("long_press anchors missing")
 r = r[:start] + """static void long_press(void) {
+  // A long encoder press opens the menu; the same action exits it.
   mlr_menu_open = !mlr_menu_open;
-  mlr_menu_selected = 0;
   mlr_menu_edit = false;
   dirty = true;
 }
@@ -34,18 +34,16 @@ if anchor not in r: raise SystemExit("short_press anchor missing")
 start = r.find("static void short_press(void) {")
 end = r.find("\nstatic void turn(int delta) {", start)
 r = r[:start] + """static void short_press(void) {
-  // Outside the menu, a short encoder press cycles the tuning step.
-  // Inside the menu, it enters/leaves edit mode or confirms the selected value.
+  // Outside the menu: change tuning step. Inside: select/confirm the row value.
   if (!mlr_menu_open) {
     radio_model_turn_step(&model, 1);
-    dirty = true;
-    return;
-  }
-  if (mlr_menu_selected == 6) {
-    mlr_menu_open = false;
-    mlr_menu_edit = false;
   } else {
-    mlr_menu_edit = !mlr_menu_edit;
+    if (mlr_menu_selected == 6) {
+      mlr_menu_open = false;
+      mlr_menu_edit = false;
+    } else {
+      mlr_menu_edit = !mlr_menu_edit;
+    }
   }
   dirty = true;
 }
@@ -58,7 +56,11 @@ body = r.find("\n  const si473x_mode_t mode =", start)
 if body < 0: raise SystemExit("turn body anchor missing")
 r = r[:start] + """static void turn(int delta) {
   if (mlr_menu_open) {
-    if (!mlr_menu_edit) return;
+    if (!mlr_menu_edit) {
+      mlr_menu_selected = (uint8_t)((mlr_menu_selected + 7 + (delta > 0 ? 1 : -1)) % 7);
+      dirty = true;
+      return;
+    }
     si473x_reception_t* current = settings();
     switch (mlr_menu_selected) {
       case 0: radio_model_turn_band(&model, delta); changed_configuration(); break;
@@ -118,8 +120,8 @@ r = r[:start] + """static void button_input(uint32_t now) {
     pressed_at = now;
     held = false;
   }
-  // 3 seconds: open/close MI-MINO menu. 8 seconds: deliberate hardware power-off.
-  if (pressed && !held && (uint32_t)(now - pressed_at) >= 3000U) {
+  // 2 seconds: open/close MI-MINO menu. Keep the existing 8-second power-off guard.
+  if (pressed && !held && (uint32_t)(now - pressed_at) >= 2000U) {
     held = true;
     long_press();
   }
@@ -258,11 +260,11 @@ ui_cpp.write_text(u, encoding="utf-8")
 # Fail closed against the *generated firmware sources*, not just this patch script.
 generated_checks = {
     "menu state is present in receiver": "static bool mlr_menu_open = false;" in r and "static bool mlr_menu_edit = false;" in r,
-    "three-second encoder hold toggles the menu": ">= 3000U" in r and "long_press();" in r,
+    "two-second encoder hold toggles the menu": ">= 2000U" in r and "long_press();" in r,
     "short encoder click cycles step outside menu": "radio_model_turn_step(&model, 1);" in r,
     "short encoder click enters/confirms edit mode": "mlr_menu_edit = !mlr_menu_edit;" in r,
     "red side key advances only menu selection": "if ((pressed & BOARD_KEY_A) && mlr_menu_open)" in r and "mlr_menu_selected + 1) % 7" in r,
-    "encoder rotation edits only while menu edit mode is active": "if (!mlr_menu_edit) return;" in r,
+    "encoder rotation navigates menu rows and edits selected values": "mlr_menu_selected = (uint8_t)((mlr_menu_selected + 7 + (delta > 0 ? 1 : -1)) % 7);" in r and "if (!mlr_menu_edit)" in r,
     "menu renderer is connected to receiver draw path": "ui_draw_main_menu(theme, mlr_menu_selected, mlr_menu_edit, values);" in r,
     "menu renderer is compiled into UI source": 'extern "C" void ui_draw_main_menu(' in u,
     "S-meter spans available width with ten segments at y=82": "signalBarsWidth = signalRight - signalLeft" in u and "signalBarGap = 3" in u and "signalBarWidth" in u,
