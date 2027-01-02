@@ -248,5 +248,28 @@ if old_reception in r:
 elif "const bool mlr_lw_mw = radio_model_mode(&model) == SI473X_AM && reception_rf_hz < 1800000;" not in r:
     raise SystemExit("Cannot find reception configuration point for LW/MW gain patch")
 
-receiver.write_text(r); ui_h.write_text(h); ui_cpp.write_text(u)
-print("OK: encoder tunes/cycles step/edits; red key only navigates menu; S-meter has ten wider segments.")
+receiver.write_text(r, encoding="utf-8")
+ui_h.write_text(h, encoding="utf-8")
+ui_cpp.write_text(u, encoding="utf-8")
+
+# Fail closed against the *generated firmware sources*, not just this patch script.
+generated_checks = {
+    "menu state is present in receiver": "static bool mlr_menu_open = false;" in r and "static bool mlr_menu_edit = false;" in r,
+    "three-second encoder hold toggles the menu": ">= 3000U" in r and "long_press();" in r,
+    "short encoder click cycles step outside menu": "radio_model_turn_step(&model, 1);" in r,
+    "short encoder click enters/confirms edit mode": "mlr_menu_edit = !mlr_menu_edit;" in r,
+    "red side key advances only menu selection": "if ((pressed & BOARD_KEY_A) && mlr_menu_open)" in r and "mlr_menu_selected + 1) % 7" in r,
+    "encoder rotation edits only while menu edit mode is active": "if (!mlr_menu_edit) return;" in r,
+    "menu renderer is connected to receiver draw path": "ui_draw_main_menu(theme, mlr_menu_selected, mlr_menu_edit, values);" in r,
+    "menu renderer is compiled into UI source": 'extern "C" void ui_draw_main_menu(' in u,
+    "S-meter has ten 3-pixel bars at y=82": "signalBarsWidth = 39" in u and "i * 4, 82, 3, 8" in u,
+    "signal details are drawn below the S-meter": "g.setCursor(x, 95)" in u,
+    "LW/MW maximum-gain override is in receiver configuration": "if (mlr_lw_mw) active_reception.gain = 0;" in r,
+}
+failed = [name for name, ok in generated_checks.items() if not ok]
+for name, ok in generated_checks.items():
+    print(("OK   " if ok else "FAIL ") + name)
+if failed:
+    raise SystemExit("Generated MI-MINO UI verification failed: " + "; ".join(failed))
+
+print("OK: generated V5A sources contain the MI-MINO menu, encoder, red-key, S-meter and LW/MW gain changes.")
