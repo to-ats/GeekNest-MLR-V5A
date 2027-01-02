@@ -147,26 +147,40 @@ if old not in r: raise SystemExit("draw call anchor missing")
 r = r.replace(old, new, 1)
 
 # Wide 30-segment S-meter. Remove the old narrow bar and its inline readouts.
-meter = """  constexpr int signalLeft = 8;
+meter = """  constexpr int signalLeft = 6, signalRight = rightControlX - 6, signalBarsWidth = 29;
   const int bars = stable ? constrain((signal.rssi * 30 + 63) / 127, 0, 30) : 0;
+  // Extended S-meter spans almost the entire display width; the text row below
+  // retains the tested status/readout spacing and clears the Step indicator.
   for (int i = 0; i < 30; ++i) {
     const uint16_t color = i < bars ? (i >= 27 ? theme.active : theme.status_positive) : theme.border_subtle;
-    g.fillRect(signalLeft + i * 10, 95, 8, 9, color);
+    g.fillRect(signalLeft + i * 8, 89, 6, 4, color);
   }
-  g.setTextColor(theme.text_muted, theme.background);
-  g.setTextDatum(lgfx::textdatum_t::top_left); g.drawString("S1", 8, 106);
-  g.setTextDatum(lgfx::textdatum_t::top_center); g.drawString("S5", 155, 106);
-  g.setTextDatum(lgfx::textdatum_t::top_right); g.drawString("S9+", 308, 106);
   char rssi[16], snr[16];
-  if (stable) { snprintf(rssi, sizeof rssi, "%udBuV", signal.rssi); snprintf(snr, sizeof snr, "SNR%udB", signal.snr); }
-  else { snprintf(rssi, sizeof rssi, "--dBuV"); snprintf(snr, sizeof snr, "SNR--dB"); }
-  g.setTextColor(theme.text_secondary, theme.background);
-  g.setTextDatum(lgfx::textdatum_t::top_left); g.drawString(rssi, 8, 118);
-  g.setTextDatum(lgfx::textdatum_t::top_center); g.drawString(snr, 160, 118);
-  g.setTextDatum(lgfx::textdatum_t::top_right);
-  g.drawString(failed ? "ERROR" : stable && signal.valid ? "VALID" : "--", 308, 118);
-  g.setTextDatum(lgfx::textdatum_t::top_left);
-"""
+  if (stable) {
+    snprintf(rssi, sizeof rssi, "%udBuV", signal.rssi); snprintf(snr, sizeof snr, "SNR%udB", signal.snr);
+  } else {
+    snprintf(rssi, sizeof rssi, "--dBuV"); snprintf(snr, sizeof snr, "SNR--dB");
+  }
+  const char* status = failed ? "ERROR" : pending ? (view->seeking ? "SEEK" : "TUNING") :
+                       stable ? (signal.valid ? "VALID" : "INVALID") : "--";
+  const struct { const char* text; uint16_t color; } readings[] = {
+    {rssi, theme.text_secondary}, {snr, theme.text_secondary},
+    {status, failed ? theme.status_danger : stable && signal.valid ? theme.status_positive : theme.text_muted},
+    {!stable ? "AFC --" : signal.afc_rail ? "AFC!" : "AFC OK", stable && signal.afc_rail ? theme.status_danger : theme.text_secondary},
+    {"RDS", !rdsVisible || !view->rds_synchronized ? theme.text_muted :
+            view->rds_receiving ? theme.status_positive : theme.active},
+  };
+  const int readingCount = band->fm ? 5 : 4;
+  int textWidth = 0;
+  for (int i = 0; i < readingCount; ++i) textWidth += g.textWidth(readings[i].text);
+  const int freeSpace = signalRight - signalLeft - signalBarsWidth - textWidth;
+  const int gap = freeSpace / readingCount, remainder = freeSpace % readingCount;
+  int x = signalLeft + signalBarsWidth;
+  for (int i = 0; i < readingCount; ++i) {
+    x += gap + (i < remainder ? 1 : 0);
+    g.setTextColor(readings[i].color, theme.background); g.setCursor(x, 95); g.print(readings[i].text);
+    x += g.textWidth(readings[i].text);
+  }
 start = u.find("  constexpr int signalLeft = 6, signalRight = rightControlX - 6, signalBarsWidth = 29;")
 end = u.find("\n  const auto stepStyle =", start)
 if start < 0 or end < 0: raise SystemExit("S-meter anchors missing")
