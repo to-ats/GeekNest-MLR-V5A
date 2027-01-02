@@ -1,0 +1,49 @@
+name: Build MI-MINO Windows Diagnostics
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'tools/mi_mino_diagnostics.py'
+      - 'tools/MI-MINO-DIAGNOSTICS-README.md'
+      - '.github/workflows/build-mi-mino-diagnostics.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build-diagnostics:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install packaging dependencies
+        run: python -m pip install --upgrade pyserial pyinstaller
+      - name: Compile and self-test
+        run: |
+          python -m py_compile tools/mi_mino_diagnostics.py
+          python tools/mi_mino_diagnostics.py --self-test
+      - name: Build standalone Windows application
+        run: pyinstaller --noconfirm --clean --onefile --windowed --name MI-MINO-Diagnostica tools/mi_mino_diagnostics.py
+      - name: Verify executable
+        shell: pwsh
+        run: |
+          if (!(Test-Path dist/MI-MINO-Diagnostica.exe)) { throw 'EXE non generato' }
+          if ((Get-Item dist/MI-MINO-Diagnostica.exe).Length -lt 1000000) { throw 'EXE troppo piccolo' }
+      - name: Package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path package | Out-Null
+          Copy-Item dist/MI-MINO-Diagnostica.exe package/
+          Copy-Item tools/MI-MINO-DIAGNOSTICS-README.md package/LEGGIMI.txt
+          Compress-Archive -Path package/* -DestinationPath MI-MINO-Diagnostica-Windows.zip -Force
+      - name: Upload diagnostics app
+        uses: actions/upload-artifact@v4
+        with:
+          name: MI-MINO-Diagnostica-Windows
+          path: MI-MINO-Diagnostica-Windows.zip
+          retention-days: 90
