@@ -38,20 +38,11 @@ jobs:
       - name: Install PlatformIO
         run: python -m pip install platformio==6.1.18
 
-      - name: Apply MI-MINO V5A overlay
-        run: python tools/apply_mlr.py
-
       - name: Verify TinyRadio ST7789 startup and add display self-test
         run: python tools/apply_mlr_display.py
 
-      - name: Add serial boot-stage diagnostics
-        run: python tools/apply_mlr_boot_diagnostics.py
-
-      - name: Apply MI-MINO menu, encoder and S-meter refinements
+      - name: Apply MI-MINO menu and encoder controls only
         run: python tools/apply_mlr_ui.py
-
-      - name: Restore safe V5A battery telemetry
-        run: python tools/apply_mlr_battery.py
 
       - name: Verify HF and AIR source contract
         run: python tools/verify_rf_contract.py
