@@ -193,10 +193,14 @@ if old not in r: raise SystemExit("draw call anchor missing")
 r = r.replace(old, new, 1)
 
 # Widen each S-meter segment while retaining ten segments and dynamically spacing signal labels.
-meter = """  constexpr int signalLeft = 6, signalRight = rightControlX - 6, signalBarsWidth = 39;
+meter = """  constexpr int signalLeft = 6, signalRight = rightControlX - 6;
+  constexpr int signalBarGap = 3;
+  const int signalBarsWidth = signalRight - signalLeft;
+  const int signalBarWidth = (signalBarsWidth - signalBarGap * 9) / 10;
   const int bars = stable ? constrain((signal.rssi + 2) / 12, 0, 10) : 0;
   for (int i = 0; i < 10; ++i)
-    g.fillRect(signalLeft + i * 4, 82, 3, 8, i < bars ? theme.status_positive : theme.border_subtle);
+    g.fillRect(signalLeft + i * (signalBarWidth + signalBarGap), 82, signalBarWidth, 8,
+               i < bars ? theme.status_positive : theme.border_subtle);
   char rssi[16], snr[16];
   if (stable) {
     snprintf(rssi, sizeof rssi, "%udBuV", signal.rssi); snprintf(snr, sizeof snr, "SNR%udB", signal.snr);
@@ -262,7 +266,7 @@ generated_checks = {
     "encoder rotation edits only while menu edit mode is active": "if (!mlr_menu_edit) return;" in r,
     "menu renderer is connected to receiver draw path": "ui_draw_main_menu(theme, mlr_menu_selected, mlr_menu_edit, values);" in r,
     "menu renderer is compiled into UI source": 'extern "C" void ui_draw_main_menu(' in u,
-    "S-meter has ten 3-pixel bars at y=82": "signalBarsWidth = 39" in u and "i * 4, 82, 3, 8" in u,
+    "S-meter spans available width with ten segments at y=82": "signalBarsWidth = signalRight - signalLeft" in u and "signalBarGap = 3" in u and "signalBarWidth" in u,
     "signal details are drawn below the S-meter": "g.setCursor(x, 95)" in u,
     "LW/MW maximum-gain override is in receiver configuration": "if (mlr_lw_mw) active_reception.gain = 0;" in r,
 }
