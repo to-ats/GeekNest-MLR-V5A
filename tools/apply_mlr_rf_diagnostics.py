@@ -73,7 +73,8 @@ bool board_rf_diagnostics(board_rf_diagnostics_t* d) {
 
     once(board_c,
          "    route = next;\n",
-         """    route = next;\n""",\n         "Keep frontend switching free of diagnostic readback")
+         """    route = next;\n""",
+         "Keep frontend switching free of diagnostic readback")
 
     # Add a periodic diagnostic snapshot to the existing serial report.
     once(receiver,
