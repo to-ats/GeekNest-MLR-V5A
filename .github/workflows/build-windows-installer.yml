@@ -1,9 +1,8 @@
-name: Build TO-ATS Windows installer
+name: Build TO-ATS MI-MINO V5A Windows installer
 
 on:
   push:
-    branches:
-      - work/mi-mino-boot-recovery-0.6.0
+    branches: [work/mi-mino-boot-recovery-0.6.0]
   workflow_dispatch:
 
 permissions:
@@ -13,9 +12,9 @@ permissions:
 jobs:
   build-installer:
     runs-on: windows-2022
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
-      - name: Checkout installer sources
+      - name: Checkout verified installer project
         uses: actions/checkout@v4
         with:
           ref: build-windows-installer
@@ -26,73 +25,72 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Restore installer sources
+      - name: Restore verified installer sources
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force installer-src | Out-Null
-          $parts = Get-ChildItem -Path "installer-repo/installer/source-b64" -Filter "part-*.txt" -File | Sort-Object Name
-          if (-not $parts -or $parts.Count -eq 0) { throw "Parti sorgenti installer non trovate." }
-          $encoded = ($parts | ForEach-Object { (Get-Content $_.FullName -Raw).Trim() }) -join ""
-          $archiveBytes = [Convert]::FromBase64String($encoded)
-          $archivePath = Join-Path $PWD "installer-sources-rebuilt.tar.gz"
-          [IO.File]::WriteAllBytes($archivePath, $archiveBytes)
-          tar -tzf $archivePath
-          if ($LASTEXITCODE -ne 0) { throw "Archivio sorgenti installer non valido." }
-          tar -xzf $archivePath -C installer-src
-          $requirements = Get-ChildItem -Path installer-src -Filter requirements.txt -File -Recurse | Select-Object -First 1
-          $builder = Get-ChildItem -Path installer-src -Filter build_windows.py -File -Recurse | Select-Object -First 1
-          $gui = Get-ChildItem -Path installer-src -Filter installer_gui.py -File -Recurse | Select-Object -First 1
-          if (-not $requirements -or -not $builder -or -not $gui) {
-            Get-ChildItem -Path installer-src -Recurse | Select-Object FullName
-            throw "Sorgenti installer incompleti: requirements.txt, build_windows.py o installer_gui.py mancanti."
-          }
-          $sourceRoot = $requirements.Directory.FullName
-          if ($sourceRoot -ne (Resolve-Path installer-src).Path) {
-            Get-ChildItem -Path $sourceRoot -Force | Copy-Item -Destination installer-src -Recurse -Force
-          }
-          if (-not (Test-Path "installer-src/build_windows.py") -or -not (Test-Path "installer-src/installer_gui.py")) {
-            throw "Impossibile preparare la directory radice dei sorgenti installer."
-          }
+          $src = Join-Path $env:GITHUB_WORKSPACE "installer-src"
+          New-Item -ItemType Directory -Force $src | Out-Null
+          $parts = Get-ChildItem "installer-repo/installer/source-b64" -Filter "part-*.txt" | Sort-Object Name
+          if ($parts.Count -ne 10) { throw "Archivio sorgenti incompleto: attesi 10 segmenti, trovati $($parts.Count)." }
+          $encoded = (($parts | ForEach-Object { (Get-Content $_.FullName -Raw).Trim() }) -join "")
+          if ($encoded.Length -ne 18076) { throw "Lunghezza base64 non valida: $($encoded.Length)." }
+          $archive = Join-Path $env:RUNNER_TEMP "mi-mino-installer-sources.tar.gz"
+          [System.IO.File]::WriteAllBytes($archive, [Convert]::FromBase64String($encoded))
+          $actual = (Get-FileHash $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+          $expected = "694eb17bfa11034ed9c88fd47a52be185281514e760418e7136d2e3a45ea6b94"
+          if ($actual -ne $expected) { throw "Archivio sorgenti non integro: SHA256 $actual" }
+          python -c "import tarfile,sys; t=tarfile.open(sys.argv[1],'r:gz'); names=t.getnames(); required={'installer_gui.py','build_windows.py','requirements.txt','geeknest-v5a-partitions-legacy.bin','test_payloads.py'}; missing=required-set(names); assert not missing, f'Sorgenti mancanti: {missing}'; t.extractall(sys.argv[2], filter='data'); t.close()" $archive $src
+          $requiredFiles = @("installer_gui.py","build_windows.py","requirements.txt","geeknest-v5a-partitions-legacy.bin","test_payloads.py")
+          foreach ($name in $requiredFiles) { if (-not (Test-Path (Join-Path $src $name))) { throw "Sorgente mancante dopo estrazione: $name" } }
+          "INSTALLER_SOURCE=$src" | Out-File -FilePath $env:GITHUB_ENV -Append
 
-      - name: Install pinned dependencies
-        run: python -m pip install -r installer-src/requirements.txt
-
-      - name: Download latest successful MI-MINO firmware artifact from this branch
+      - name: Download latest successful MI-MINO V5A build from this branch
         env:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
         run: |
           $branch = "work/mi-mino-boot-recovery-0.6.0"
           $runId = gh run list --repo ${{ github.repository }} --workflow validate-mi-mino-rf.yml --branch $branch --status success --limit 1 --json databaseId --jq '.[0].databaseId'
-          if (-not $runId) { throw "Nessuna build MI-MINO riuscita trovata sul ramo $branch." }
-          gh run download $runId --repo ${{ github.repository }} --dir firmware-artifact
-          $firmwareZip = Get-ChildItem -Path firmware-artifact -Filter geeknest-v5a-install.zip -File -Recurse | Select-Object -First 1
-          if (-not $firmwareZip) {
-            Get-ChildItem -Path firmware-artifact -Recurse | Select-Object FullName
-            throw "Artifact MI-MINO non valido: manca geeknest-v5a-install.zip"
+          if (-not $runId) { throw "Nessuna build MI-MINO V5A validata con successo sul ramo $branch." }
+          "Firmware sorgente: workflow validate-mi-mino-rf.yml, run $runId"
+          gh run download $runId --repo ${{ github.repository }} --name MI-MINO-V5A-BOOT-RECOVERY-0.6.0 --dir firmware-artifact
+          $install = Get-ChildItem firmware-artifact -Recurse -Filter geeknest-v5a-install.zip | Select-Object -First 1
+          if (-not $install) { throw "Artifact MI-MINO non valido: manca geeknest-v5a-install.zip." }
+          Expand-Archive -Path $install.FullName -DestinationPath "$env:INSTALLER_SOURCE" -Force
+          $payloads = @("geeknest-v5a-bootloader.bin","geeknest-v5a-partitions.bin","geeknest-v5a-firmware.bin","geeknest-v5a-full.bin","geeknest-v5a-build-info.json","geeknest-v5a-partitions-legacy.bin")
+          foreach ($name in $payloads) {
+            if (-not (Test-Path (Join-Path $env:INSTALLER_SOURCE $name))) {
+              if ($name -eq "geeknest-v5a-partitions-legacy.bin") { continue }
+              throw "Payload MI-MINO mancante: $name"
+            }
           }
-          Copy-Item $firmwareZip.FullName "firmware-artifact/geeknest-v5a-install.zip" -Force
-          Write-Host "Firmware MI-MINO selezionato: $($firmwareZip.FullName)"
+          python -c "import hashlib,pathlib; p=pathlib.Path(r'$env:INSTALLER_SOURCE'); ns=['geeknest-v5a-bootloader.bin','geeknest-v5a-partitions.bin','geeknest-v5a-partitions-legacy.bin','geeknest-v5a-firmware.bin','geeknest-v5a-full.bin']; (p/'geeknest-v5a-sha256sums.txt').write_text(''.join(hashlib.sha256((p/n).read_bytes()).hexdigest()+'  '+n+chr(10) for n in ns if (p/n).exists()),encoding='ascii')"
+          python "$env:INSTALLER_SOURCE/test_payloads.py"
 
-      - name: Build standalone Windows EXE and package
-        run: |
-          python installer-src/build_windows.py --artifact-dir firmware-artifact --source installer-src/installer_gui.py --output dist
+      - name: Install pinned dependencies
+        shell: pwsh
+        run: python -m pip install --disable-pip-version-check -r "$env:INSTALLER_SOURCE/requirements.txt"
 
-      - name: Verify Windows installer outputs
+      - name: Build and self-test Windows installer
         shell: pwsh
         run: |
-          foreach ($file in @("dist/INSTALLA_V5A.exe", "dist/TO-ATS-mi-mino-V5A-Installer-Windows.zip", "dist/TO-ATS-mi-mino-V5A-Installer-Windows-sha256sums.txt")) {
-            if (-not (Test-Path $file)) { throw "File installer mancante: $file" }
-          }
-          Get-FileHash dist/INSTALLA_V5A.exe -Algorithm SHA256
+          Push-Location "$env:INSTALLER_SOURCE"
+          try { python build_windows.py }
+          finally { Pop-Location }
+          $exe = Join-Path $env:INSTALLER_SOURCE "dist/INSTALLA_V5A.exe"
+          $zip = Join-Path $env:INSTALLER_SOURCE "dist/TO-ATS-mi-mino-V5A-Installer-Windows.zip"
+          if (-not (Test-Path $exe)) { throw "EXE Windows non generato." }
+          if (-not (Test-Path $zip)) { throw "ZIP Windows non generato." }
+          if ((Get-Item $exe).Length -lt 1000000) { throw "EXE Windows troppo piccolo: build non valida." }
+          Get-FileHash $exe -Algorithm SHA256
 
-      - name: Upload Windows installer
+      - name: Upload MI-MINO V5A Windows installer
         uses: actions/upload-artifact@v4
         with:
-          name: TO-ATS-mi-mino-V5A-Windows-Installer
+          name: TO-ATS-MI-MINO-V5A-Windows-Installer
           path: |
-            dist/INSTALLA_V5A.exe
-            dist/TO-ATS-mi-mino-V5A-Installer-Windows.zip
-            dist/TO-ATS-mi-mino-V5A-Installer-Windows-sha256sums.txt
+            installer-src/dist/INSTALLA_V5A.exe
+            installer-src/dist/TO-ATS-mi-mino-V5A-Installer-Windows.zip
+            installer-src/dist/TO-ATS-mi-mino-V5A-Installer-Windows-sha256sums.txt
           if-no-files-found: error
           retention-days: 90
