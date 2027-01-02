@@ -88,11 +88,16 @@ r = r[:start] + """static void key_input(uint32_t now) {
   uint8_t repeats;
   const uint8_t pressed = board_keys_read(now, &repeats);
   const uint8_t volume_keys = (pressed | repeats) & (BOARD_KEY_B | BOARD_KEY_C);
-  // Red side key advances only the highlighted row while the dropdown is visible.
-  if ((pressed & BOARD_KEY_A) && mlr_menu_open) {
-    mlr_menu_edit = false;
-    mlr_menu_selected = (uint8_t)((mlr_menu_selected + 1) % 7);
-    dirty = true;
+  // Red side key navigates the main display when the menu is closed,
+  // and advances the highlighted menu row while the dropdown is open.
+  if (pressed & BOARD_KEY_A) {
+    if (mlr_menu_open) {
+      mlr_menu_edit = false;
+      mlr_menu_selected = (uint8_t)((mlr_menu_selected + 1) % 7);
+      dirty = true;
+    } else {
+      short_press(); // Cycle the visible display control/field.
+    }
   }
   if (volume_keys) {
     volume = clamp(volume + (volume_keys & BOARD_KEY_B ? 2 : -2), 0, 63);
@@ -187,9 +192,9 @@ if old not in r: raise SystemExit("draw call anchor missing")
 r = r.replace(old, new, 1)
 
 # Wide 30-segment S-meter. Remove the old narrow bar and its inline readouts.
-meter = """  constexpr int signalLeft = 6, signalRight = rightControlX - 6, signalBarsWidth = 29;
-  const int bars = stable ? constrain((signal.rssi + 5) / 6, 0, 10) : 0;
-  for (int i = 0; i < 10; ++i)
+meter = """  constexpr int signalLeft = 6, signalRight = rightControlX - 6, signalBarsWidth = 89;
+  const int bars = stable ? constrain((signal.rssi + 2) / 4, 0, 30) : 0;
+  for (int i = 0; i < 30; ++i)
     g.fillRect(signalLeft + i * 3, 95, 2, 8, i < bars ? theme.status_positive : theme.border_subtle);
   char rssi[16], snr[16];
   if (stable) {
