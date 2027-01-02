@@ -77,7 +77,7 @@ r = r[:start] + """static void turn(int delta) {
 
 # The red side key (BOARD_KEY_A) toggles the menu; B/C remain volume down/up.
 start = r.find("static void key_input(uint32_t now) {")
-end = r.find("\\n#if BOARD_CAN_POWER_OFF", start)
+end = r.find("\n#if BOARD_CAN_POWER_OFF", start)
 if start < 0 or end < 0: raise SystemExit("key_input anchors missing")
 r = r[:start] + """static void key_input(uint32_t now) {
   uint8_t repeats;
