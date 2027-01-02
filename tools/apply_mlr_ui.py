@@ -176,7 +176,7 @@ step_start = u.find("  const auto stepStyle = controlStyle")
 step_end = u.find("\n  if (failed) {", step_start)
 if step_start >= 0 and step_end >= 0: u = u[:step_start] + u[step_end:]
 
-u = u.replace("  const uint32_t step = radio_model_step(&model);\\n", "")
+u = u.replace("  const uint32_t step = radio_model_step(&model);", "")
 u = u.replace("lgfx::textdatum_t::middle_right", "lgfx::textdatum_t::top_right")
 u = u.replace('g.drawString(values && values[i] ? values[i] : "--", 306, y + 8);',
               'g.drawString(values && values[i] ? values[i] : "--", 306, y + 3);')
