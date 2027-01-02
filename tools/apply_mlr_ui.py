@@ -95,13 +95,7 @@ r = r[:start] + """static void key_input(uint32_t now) {
   uint8_t repeats;
   const uint8_t pressed = board_keys_read(now, &repeats);
   const uint8_t volume_keys = (pressed | repeats) & (BOARD_KEY_B | BOARD_KEY_C);
-  // Red side key has a dedicated job: move to the next visible menu row.
-  // It never changes tuning, tuning step, or the selected value.
-  if ((pressed & BOARD_KEY_A) && mlr_menu_open) {
-    mlr_menu_edit = false;
-    mlr_menu_selected = (uint8_t)((mlr_menu_selected + 1) % 7);
-    dirty = true;
-  }
+  // Preserve the side-key behavior; menu navigation belongs to the encoder.
   if (volume_keys) {
     volume = clamp(volume + (volume_keys & BOARD_KEY_B ? 2 : -2), 0, 63);
     dirty = true;
@@ -171,7 +165,7 @@ extern "C" void ui_draw_main_menu(ui_theme_id_t theme_id, uint8_t selected, bool
   }
   g.setTextDatum(lgfx::textdatum_t::top_left);
   g.setTextColor(theme.text_secondary, theme.background);
-  g.drawString(editing ? "Ruota: cambia valore   Premi: conferma" : "Rosso: voce successiva   Encoder: entra/conferma", 8, 158);
+  g.drawString(editing ? "Ruota: cambia valore   Premi: conferma" : "Ruota: scorri   Premi: modifica   Lungo: esci", 8, 158);
   if (buffered) frame.pushSprite(0, 0);
 }
 '''
