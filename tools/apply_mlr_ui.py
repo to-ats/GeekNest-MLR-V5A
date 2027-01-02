@@ -210,5 +210,17 @@ u = u.replace("lgfx::textdatum_t::middle_right", "lgfx::textdatum_t::top_right")
 u = u.replace('g.drawString(values && values[i] ? values[i] : "--", 306, y + 8);',
               'g.drawString(values && values[i] ? values[i] : "--", 306, y + 3);')
 
+# LW/MW only: disable AM AGC and force minimum attenuation (index 0 = maximum gain).
+old_reception = """      if (!si473x_set_reception(&chip, settings())) fail(); else reception_dirty = false;"""
+new_reception = """      si473x_reception_t active_reception = *settings();
+      const uint32_t reception_rf_hz = radio_model_frequency(&model);
+      const bool mlr_lw_mw = radio_model_mode(&model) == SI473X_AM && reception_rf_hz < 1800000;
+      if (mlr_lw_mw) active_reception.gain = 0; // Minimum attenuation = maximum internal gain.
+      if (!si473x_set_reception(&chip, &active_reception)) fail(); else reception_dirty = false;"""
+if old_reception in r:
+    r = r.replace(old_reception, new_reception, 1)
+elif "const bool mlr_lw_mw = radio_model_mode(&model) == SI473X_AM && reception_rf_hz < 1800000;" not in r:
+    raise SystemExit("Cannot find reception configuration point for LW/MW gain patch")
+
 receiver.write_text(r); ui_h.write_text(h); ui_cpp.write_text(u)
 print("OK: red side key toggles menu; encoder rotation navigates/tunes and click confirms; 30-segment S-meter.")
