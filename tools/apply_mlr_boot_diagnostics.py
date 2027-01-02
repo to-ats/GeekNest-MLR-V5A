@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Add serial boot-stage markers without changing RF, display pins, or startup order."""
+"""Add serial boot-stage markers without changing RF, display pins, or startup order.
+
+This overlay is intentionally limited to receiver startup telemetry.
+"""
 from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
