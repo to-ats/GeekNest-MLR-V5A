@@ -69,7 +69,27 @@ body = r.find("\n  const si473x_mode_t mode =", start)
 if body < 0: raise SystemExit("turn body anchor missing")
 r = r[:start] + """static void turn(int delta) {
   if (mlr_menu_open) {
-    mlr_menu_selected = (uint8_t)((mlr_menu_selected + (delta > 0 ? 1 : 6)) % 7);
+    // Red key selects the function; encoder rotation adjusts its value.
+    switch (mlr_menu_selected) {
+      case 0: radio_model_turn_band(&model, delta); changed_configuration(); break;
+      case 1: radio_model_turn_mode(&model, delta); changed_configuration(); break;
+      case 2: radio_model_turn_step(&model, delta); break;
+      case 3: {
+        si473x_reception_t* current = settings(); int count = 0;
+        (void)si473x_bandwidths(radio_model_mode(&model), &count);
+        if (count > 0) current->bandwidth = (current->bandwidth + count + delta) % count;
+        reception_dirty = true; break;
+      }
+      case 4: {
+        si473x_reception_t* current = settings();
+        const int max_gain = si473x_max_gain_index(radio_model_mode(&model));
+        current->gain = clamp(current->gain + delta, -1, max_gain);
+        reception_dirty = true; break;
+      }
+      case 5: settings()->soft_mute_db = settings()->soft_mute_db ? 0 : 16; reception_dirty = true; break;
+      case 6: mlr_menu_open = false; break;
+      default: break;
+    }
     dirty = true; return;
   }
   tune_by(delta);
@@ -85,8 +105,13 @@ r = r[:start] + """static void key_input(uint32_t now) {
   const uint8_t pressed = board_keys_read(now, &repeats);
   const uint8_t volume_keys = (pressed | repeats) & (BOARD_KEY_B | BOARD_KEY_C);
   if (pressed & BOARD_KEY_A) {
-    mlr_menu_open = !mlr_menu_open;
-    mlr_menu_selected = 0;
+    // Red side key steps through the functions shown on the display.
+    if (!mlr_menu_open) {
+      mlr_menu_open = true;
+      mlr_menu_selected = 0;
+    } else {
+      mlr_menu_selected = (uint8_t)((mlr_menu_selected + 1) % 7);
+    }
     dirty = true;
   }
   if (volume_keys) {
@@ -143,7 +168,7 @@ extern "C" void ui_draw_main_menu(ui_theme_id_t theme_id, uint8_t selected, cons
   }
   g.setTextDatum(lgfx::textdatum_t::top_left);
   g.setTextColor(theme.text_secondary, theme.background);
-  g.drawString("Tasto rosso: menu   Ruota: scorri   Click: conferma", 8, 158);
+  g.drawString("Rosso: funzione successiva   Encoder: regola / conferma", 8, 158);
   if (buffered) frame.pushSprite(0, 0);
 }
 '''
