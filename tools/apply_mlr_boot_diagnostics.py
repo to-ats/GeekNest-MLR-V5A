@@ -30,7 +30,7 @@ old_candidates = [
     buffered = ui_begin(theme);
     ui_draw_mi_mino_splash();
     board_display_set_brightness(brightness);
-    delay(5000);
+    delay(8000);
   }
   supply = board_battery_read();"""
 ]
@@ -50,7 +50,7 @@ new = """  load_settings();
     serial_printf("BOOT: UI init done framebuffer=%d\\n", buffered);
     ui_draw_mi_mino_splash();
     board_display_set_brightness(brightness);
-    delay(5000);
+    delay(8000);
   }
   serial_println("BOOT: battery read start");
   supply = board_battery_read();
