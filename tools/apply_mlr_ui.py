@@ -11,7 +11,10 @@ r, h, u = receiver.read_text(), ui_h.read_text(), ui_cpp.read_text()
 # One global menu state. The encoder is no longer used to cycle screen widgets.
 if "static bool mlr_menu_open" not in r:
     r = r.replace("static bool screenshot_requested = false;",
-                  "static bool screenshot_requested = false;\nstatic bool mlr_menu_open = false;\nstatic uint8_t mlr_menu_selected = 0;")
+                  "static bool screenshot_requested = false;\nstatic bool mlr_menu_open = false;\nstatic bool mlr_menu_edit = false;\nstatic uint8_t mlr_menu_selected = 0;")
+elif "static bool mlr_menu_edit" not in r:
+    r = r.replace("static bool mlr_menu_open = false;",
+                  "static bool mlr_menu_open = false;\nstatic bool mlr_menu_edit = false;")
 
 # Long hold toggles the menu; no long-hold path can invoke software power-off.
 start = r.find("static void long_press(void) {")
@@ -20,6 +23,7 @@ if start < 0 or end < 0: raise SystemExit("long_press anchors missing")
 r = r[:start] + """static void long_press(void) {
   mlr_menu_open = !mlr_menu_open;
   mlr_menu_selected = 0;
+  mlr_menu_edit = false;
   dirty = true;
 }
 """ + r[end:]
@@ -54,8 +58,15 @@ if "static void mlr_menu_activate(void)" not in r:
 start = r.find("static void short_press(void) {")
 end = r.find("\nstatic void turn(int delta) {", start)
 r = r[:start] + """static void short_press(void) {
-  // A short press confirms the highlighted menu item. It never opens the menu.
-  if (mlr_menu_open) mlr_menu_activate();
+  // Short encoder press enters/leaves value-edit mode for the row selected by red key.
+  if (!mlr_menu_open) return;
+  if (mlr_menu_selected == 6) {
+    mlr_menu_open = false;
+    mlr_menu_edit = false;
+  } else {
+    mlr_menu_edit = !mlr_menu_edit;
+  }
+  dirty = true;
 }
 """ + r[end:]
 
@@ -66,8 +77,26 @@ body = r.find("\n  const si473x_mode_t mode =", start)
 if body < 0: raise SystemExit("turn body anchor missing")
 r = r[:start] + """static void turn(int delta) {
   if (mlr_menu_open) {
-    // While the dropdown is open, the encoder only moves the highlighted row.
-    mlr_menu_selected = (uint8_t)((mlr_menu_selected + 7 + delta) % 7);
+    if (!mlr_menu_edit) return;
+    si473x_reception_t* current = settings();
+    switch (mlr_menu_selected) {
+      case 0: radio_model_turn_band(&model, delta); changed_configuration(); break;
+      case 1: radio_model_turn_mode(&model, delta); changed_configuration(); break;
+      case 2: radio_model_turn_step(&model, delta); break;
+      case 3: {
+        int count = 0;
+        (void)si473x_bandwidths(radio_model_mode(&model), &count);
+        if (count > 0) current->bandwidth = (current->bandwidth + count + delta) % count;
+        reception_dirty = true; break;
+      }
+      case 4: {
+        const int max_gain = si473x_max_gain_index(radio_model_mode(&model));
+        current->gain = clamp(current->gain + delta, -1, max_gain);
+        reception_dirty = true; break;
+      }
+      case 5: current->soft_mute_db = current->soft_mute_db ? 0 : 16; reception_dirty = true; break;
+      default: break;
+    }
     dirty = true;
     return;
   }
@@ -83,7 +112,12 @@ r = r[:start] + """static void key_input(uint32_t now) {
   uint8_t repeats;
   const uint8_t pressed = board_keys_read(now, &repeats);
   const uint8_t volume_keys = (pressed | repeats) & (BOARD_KEY_B | BOARD_KEY_C);
-  // BOARD_KEY_A does not control the dropdown; menu navigation belongs to the encoder.
+  // Red side key advances only the highlighted row while the dropdown is visible.
+  if ((pressed & BOARD_KEY_A) && mlr_menu_open) {
+    mlr_menu_edit = false;
+    mlr_menu_selected = (uint8_t)((mlr_menu_selected + 1) % 7);
+    dirty = true;
+  }
   if (volume_keys) {
     volume = clamp(volume + (volume_keys & BOARD_KEY_B ? 2 : -2), 0, 63);
     dirty = true;
@@ -148,7 +182,7 @@ extern "C" void ui_draw_main_menu(ui_theme_id_t theme_id, uint8_t selected, cons
   }
   g.setTextDatum(lgfx::textdatum_t::top_left);
   g.setTextColor(theme.text_secondary, theme.background);
-  g.drawString("Rosso: funzione successiva   Encoder: regola / conferma", 8, 158);
+  g.drawString(mlr_menu_edit ? "Encoder ruota: modifica   Premi: conferma" : "Rosso: voce successiva   Encoder: modifica", 8, 158);
   if (buffered) frame.pushSprite(0, 0);
 }
 '''
