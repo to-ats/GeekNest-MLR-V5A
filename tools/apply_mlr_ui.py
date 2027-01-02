@@ -176,7 +176,7 @@ r = r[:start] + """static void short_press(void) {
   }
   if (failed) retry();
   else if (seek_mode || chip.seeking || pending_seek) stop_seek(true);
-  else { field = (ui_field_t)((field + 1) % UI_FIELD_COUNT); dirty = true; }
+  else { radio_model_turn_step(&model, 1); dirty = true; }
 }
 """ + r[end:]
 
