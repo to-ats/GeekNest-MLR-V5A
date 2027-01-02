@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""MI-MINO V5A encoder menu and extended signal meter."""
+"""MI-MINO V5A encoder and menu controls only."""
 from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
@@ -189,69 +189,6 @@ new = """  if (extras_only) ui_draw_extras(&view);
 if old not in r: raise SystemExit("draw call anchor missing")
 r = r.replace(old, new, 1)
 
-# Widen each S-meter segment while retaining ten segments and dynamically spacing signal labels.
-meter = """  constexpr int signalLeft = 6, signalRight = rightControlX - 6;
-  constexpr int labelLeft = 36;
-  constexpr int signalBarGap = 3;
-  const int signalBarsWidth = signalRight - signalLeft;
-  const int signalBarWidth = (signalBarsWidth - signalBarGap * 9) / 10;
-  const int bars = stable ? constrain((signal.rssi + 2) / 12, 0, 10) : 0;
-  for (int i = 0; i < 10; ++i)
-    g.fillRect(signalLeft + i * (signalBarWidth + signalBarGap), 82, signalBarWidth, 8,
-               i < bars ? theme.status_positive : theme.border_subtle);
-  char rssi[16], snr[16];
-  if (stable) {
-    snprintf(rssi, sizeof rssi, "RF%u", signal.rssi); snprintf(snr, sizeof snr, "SNR%udB", signal.snr);
-  } else {
-    snprintf(rssi, sizeof rssi, "RF--"); snprintf(snr, sizeof snr, "SNR--dB");
-  }
-  const char* status = failed ? "ERROR" : pending ? (view->seeking ? "SEEK" : "TUNE") :
-                       stable ? (signal.valid ? "VALID" : "INVALID") : "--";
-  const struct { const char* text; uint16_t color; } readings[] = {
-    {rssi, theme.text_secondary}, {snr, theme.text_secondary},
-    {status, failed ? theme.status_danger : stable && signal.valid ? theme.status_positive : theme.text_muted},
-    {!stable ? "AFC--" : signal.afc_rail ? "AFC!" : "AFC OK", stable && signal.afc_rail ? theme.status_danger : theme.text_secondary},
-    {"RDS", !rdsVisible || !view->rds_synchronized ? theme.text_muted :
-            view->rds_receiving ? theme.status_positive : theme.active},
-  };
-  const int readingCount = band->fm ? 5 : 4;
-  int textWidth = 0;
-  for (int i = 0; i < readingCount; ++i) textWidth += g.textWidth(readings[i].text);
-  // Keep the readings clear of the left controls and align the final label to the step control.
-  const int gap = readingCount > 1 ? (signalRight - labelLeft - textWidth) / (readingCount - 1) : 0;
-  int x = labelLeft;
-  for (int i = 0; i < readingCount; ++i) {
-    if (i == readingCount - 1) x = signalRight - g.textWidth(readings[i].text);
-    g.setTextColor(readings[i].color, theme.background); g.setCursor(x, 95); g.print(readings[i].text);
-    x += g.textWidth(readings[i].text) + gap;
-  }
-"""
-
-start = u.find("  constexpr int signalLeft = 6, signalRight = rightControlX - 6, signalBarsWidth = 29;")
-end = u.find("\n  const auto stepStyle =", start)
-if start < 0 or end < 0: raise SystemExit("S-meter anchors missing")
-u = u[:start] + meter + u[end:]
-# Keep the compact step readout on the main screen; it is now informational only.
-u = u.replace("lgfx::textdatum_t::middle_right", "lgfx::textdatum_t::top_right")
-u = u.replace('g.drawString(values && values[i] ? values[i] : "--", 306, y + 8);',
-              'g.drawString(values && values[i] ? values[i] : "--", 306, y + 3);')
-
-# LW/MW only: disable AM AGC and force minimum attenuation (index 0 = maximum gain).
-old_reception = """      if (!si473x_set_reception(&chip, settings())) fail(); else reception_dirty = false;"""
-new_reception = """      si473x_reception_t active_reception = *settings();
-      const uint32_t reception_rf_hz = radio_model_frequency(&model);
-      const bool mlr_lw_mw = radio_model_mode(&model) == SI473X_AM && reception_rf_hz < 1800000;
-      if (mlr_lw_mw) active_reception.gain = 0; // Minimum attenuation = maximum internal gain.
-      if (!si473x_set_reception(&chip, &active_reception)) fail(); else reception_dirty = false;"""
-if old_reception in r:
-    r = r.replace(old_reception, new_reception, 1)
-elif "const bool mlr_lw_mw = radio_model_mode(&model) == SI473X_AM && reception_rf_hz < 1800000;" not in r:
-    raise SystemExit("Cannot find reception configuration point for LW/MW gain patch")
-
-receiver.write_text(r, encoding="utf-8")
-ui_h.write_text(h, encoding="utf-8")
-ui_cpp.write_text(u, encoding="utf-8")
-
 # Fail closed against the *generated firmware sources*, not just this patch script.
 generated_checks = {
     "menu state is present in receiver": "static bool mlr_menu_open = false;" in r and "static bool mlr_menu_edit = false;" in r,
@@ -262,9 +199,6 @@ generated_checks = {
     "encoder rotation navigates menu rows and edits selected values": "mlr_menu_selected = (uint8_t)((mlr_menu_selected + 7 + (delta > 0 ? 1 : -1)) % 7);" in r and "if (!mlr_menu_edit)" in r,
     "menu renderer is connected to receiver draw path": "ui_draw_main_menu(theme, mlr_menu_selected, mlr_menu_edit, values);" in r,
     "menu renderer is compiled into UI source": 'extern "C" void ui_draw_main_menu(' in u,
-    "S-meter spans available width with ten segments at y=82": "signalBarsWidth = signalRight - signalLeft" in u and "signalBarGap = 3" in u and "signalBarWidth" in u,
-    "signal details are drawn below the S-meter without overlap": "g.setCursor(x, 95)" in u and "labelLeft = 36" in u and "signalRight - labelLeft - textWidth" in u and "signalRight - g.textWidth(readings[i].text)" in u,
-    "LW/MW maximum-gain override is in receiver configuration": "if (mlr_lw_mw) active_reception.gain = 0;" in r,
 }
 failed = [name for name, ok in generated_checks.items() if not ok]
 for name, ok in generated_checks.items():
