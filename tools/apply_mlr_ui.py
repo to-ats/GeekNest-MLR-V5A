@@ -55,9 +55,10 @@ start = r.find("static void short_press(void) {")
 end = r.find("\nstatic void turn(int delta) {", start)
 r = r[:start] + """static void short_press(void) {
   if (mlr_menu_open) { mlr_menu_activate(); return; }
-  if (failed) retry();
-  else if (seek_mode || chip.seeking || pending_seek) stop_seek(true);
-  else { radio_model_turn_step(&model, 1); dirty = true; }
+  // A click opens the menu; it must never silently change the tuning step.
+  mlr_menu_open = true;
+  mlr_menu_selected = 0;
+  dirty = true;
 }
 """ + r[end:]
 
