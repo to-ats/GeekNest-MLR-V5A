@@ -194,6 +194,7 @@ r = r.replace(old, new, 1)
 
 # Widen each S-meter segment while retaining ten segments and dynamically spacing signal labels.
 meter = """  constexpr int signalLeft = 6, signalRight = rightControlX - 6;
+  constexpr int labelLeft = 36;
   constexpr int signalBarGap = 3;
   const int signalBarsWidth = signalRight - signalLeft;
   const int signalBarWidth = (signalBarsWidth - signalBarGap * 9) / 10;
@@ -203,28 +204,27 @@ meter = """  constexpr int signalLeft = 6, signalRight = rightControlX - 6;
                i < bars ? theme.status_positive : theme.border_subtle);
   char rssi[16], snr[16];
   if (stable) {
-    snprintf(rssi, sizeof rssi, "R%u", signal.rssi); snprintf(snr, sizeof snr, "S%u", signal.snr);
+    snprintf(rssi, sizeof rssi, "RF%u", signal.rssi); snprintf(snr, sizeof snr, "SNR%udB", signal.snr);
   } else {
-    snprintf(rssi, sizeof rssi, "R-"); snprintf(snr, sizeof snr, "S-");
+    snprintf(rssi, sizeof rssi, "RF--"); snprintf(snr, sizeof snr, "SNR--dB");
   }
-  const char* status = failed ? "E" : pending ? (view->seeking ? "S" : "T") :
-                       stable ? (signal.valid ? "V" : "I") : "-";
+  const char* status = failed ? "ERROR" : pending ? (view->seeking ? "SEEK" : "TUNE") :
+                       stable ? (signal.valid ? "VALID" : "INVALID") : "--";
   const struct { const char* text; uint16_t color; } readings[] = {
     {rssi, theme.text_secondary}, {snr, theme.text_secondary},
     {status, failed ? theme.status_danger : stable && signal.valid ? theme.status_positive : theme.text_muted},
-    {!stable ? "A-" : signal.afc_rail ? "A!" : "A", stable && signal.afc_rail ? theme.status_danger : theme.text_secondary},
-    {"D", !rdsVisible || !view->rds_synchronized ? theme.text_muted :
+    {!stable ? "AFC--" : signal.afc_rail ? "AFC!" : "AFC OK", stable && signal.afc_rail ? theme.status_danger : theme.text_secondary},
+    {"RDS", !rdsVisible || !view->rds_synchronized ? theme.text_muted :
             view->rds_receiving ? theme.status_positive : theme.active},
   };
   const int readingCount = band->fm ? 5 : 4;
   int textWidth = 0;
   for (int i = 0; i < readingCount; ++i) textWidth += g.textWidth(readings[i].text);
-  // The meter occupies its own full-width row; labels are spaced independently below it.
-  // Measured text widths prevent overlap for AM/FM and long status strings.
-  const int freeSpace = signalRight - signalLeft - textWidth;
-  const int gap = readingCount > 1 ? freeSpace / (readingCount - 1) : 0;
-  int x = signalLeft;
+  // Keep the readings clear of the left controls and align the final label to the step control.
+  const int gap = readingCount > 1 ? (signalRight - labelLeft - textWidth) / (readingCount - 1) : 0;
+  int x = labelLeft;
   for (int i = 0; i < readingCount; ++i) {
+    if (i == readingCount - 1) x = signalRight - g.textWidth(readings[i].text);
     g.setTextColor(readings[i].color, theme.background); g.setCursor(x, 95); g.print(readings[i].text);
     x += g.textWidth(readings[i].text) + gap;
   }
