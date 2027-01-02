@@ -2,7 +2,8 @@ name: Build TO-ATS Windows installer
 
 on:
   push:
-    branches: [main]
+    branches:
+      - work/mi-mino-boot-recovery-0.6.0
   workflow_dispatch:
 
 permissions:
@@ -46,21 +47,34 @@ jobs:
       - name: Install pinned dependencies
         run: python -m pip install -r installer-src/requirements.txt
 
-      - name: Download latest successful V5A firmware artifact
+      - name: Download latest successful MI-MINO firmware artifact from this branch
         env:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
         run: |
-          $runId = gh run list --repo ${{ github.repository }} --workflow build-v5a.yml --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId'
-          if (-not $runId) { throw "Nessuna build firmware V5A riuscita trovata sul ramo main." }
+          $branch = "work/mi-mino-boot-recovery-0.6.0"
+          $runId = gh run list --repo ${{ github.repository }} --workflow validate-mi-mino-rf.yml --branch $branch --status success --limit 1 --json databaseId --jq '.[0].databaseId'
+          if (-not $runId) { throw "Nessuna build MI-MINO riuscita trovata sul ramo $branch." }
           gh run download $runId --repo ${{ github.repository }} --dir firmware-artifact
-          if (-not (Test-Path "firmware-artifact/geeknest-v5a-install.zip")) {
-            throw "Artifact firmware non valido: manca geeknest-v5a-install.zip"
+          $firmwareZip = Get-ChildItem -Path firmware-artifact -Filter geeknest-v5a-install.zip -File -Recurse | Select-Object -First 1
+          if (-not $firmwareZip) {
+            Get-ChildItem -Path firmware-artifact -Recurse | Select-Object FullName
+            throw "Artifact MI-MINO non valido: manca geeknest-v5a-install.zip"
           }
+          Copy-Item $firmwareZip.FullName "firmware-artifact/geeknest-v5a-install.zip" -Force
+          Write-Host "Firmware MI-MINO selezionato: $($firmwareZip.FullName)"
 
       - name: Build standalone Windows EXE and package
         run: |
           python installer-src/build_windows.py --artifact-dir firmware-artifact --source installer-src/installer_gui.py --output dist
+
+      - name: Verify Windows installer outputs
+        shell: pwsh
+        run: |
+          foreach ($file in @("dist/INSTALLA_V5A.exe", "dist/TO-ATS-mi-mino-V5A-Installer-Windows.zip", "dist/TO-ATS-mi-mino-V5A-Installer-Windows-sha256sums.txt")) {
+            if (-not (Test-Path $file)) { throw "File installer mancante: $file" }
+          }
+          Get-FileHash dist/INSTALLA_V5A.exe -Algorithm SHA256
 
       - name: Upload Windows installer
         uses: actions/upload-artifact@v4
