@@ -2,7 +2,7 @@ name: Build and publish GeekNest V5A firmware
 
 on:
   push:
-    branches: [main, develop-lw-mw-sw-encoder-digital]
+    branches: [main, develop-lw-mw-sw-encoder-digital, fix/mi-mino-boot-stage-diagnostics]
   workflow_dispatch:
 
 permissions:
