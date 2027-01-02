@@ -181,6 +181,7 @@ meter = """  constexpr int signalLeft = 6, signalRight = rightControlX - 6, sign
     g.setTextColor(readings[i].color, theme.background); g.setCursor(x, 95); g.print(readings[i].text);
     x += g.textWidth(readings[i].text);
   }
+"""
 start = u.find("  constexpr int signalLeft = 6, signalRight = rightControlX - 6, signalBarsWidth = 29;")
 end = u.find("\n  const auto stepStyle =", start)
 if start < 0 or end < 0: raise SystemExit("S-meter anchors missing")
