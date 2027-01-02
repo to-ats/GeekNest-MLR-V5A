@@ -52,10 +52,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
         run: |
-          $runId = gh run list --repo ${{ github.repository }} --workflow validate-mi-mino-rf.yml --branch work/mi-mino-rf-contract-0.5.0 --status success --limit 1 --json databaseId --jq '.[0].databaseId'
+          $runId = gh run list --repo ${{ github.repository }} --workflow validate-mi-mino-rf.yml --branch work/mi-mino-boot-recovery-0.6.0 --status success --limit 1 --json databaseId --jq '.[0].databaseId'
           if (-not $runId) { throw "Nessuna build MI-MINO V5A con validazione RF riuscita trovata." }
           "Firmware sorgente: workflow validate-mi-mino-rf.yml, run $runId"
-          gh run download $runId --repo ${{ github.repository }} --name MI-MINO-V5A-RF-CONTRACT-0.5.0 --dir firmware-artifact
+          gh run download $runId --repo ${{ github.repository }} --name MI-MINO-V5A-BOOT-RECOVERY-0.6.0 --dir firmware-artifact
           $install = Get-ChildItem firmware-artifact -Recurse -Filter geeknest-v5a-install.zip | Select-Object -First 1
           if (-not $install) { throw "Artifact MI-MINO non valido: manca geeknest-v5a-install.zip." }
           Expand-Archive -Path $install.FullName -DestinationPath "$env:INSTALLER_SOURCE" -Force
