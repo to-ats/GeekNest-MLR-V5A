@@ -73,7 +73,7 @@ checks = {
     "S-meter generated geometry is 10 wide segments at y=82":
         "signalBarsWidth = signalRight - signalLeft" in ui and "signalBarGap = 3" in ui and "signalBarWidth" in ui,
     "RSSI/SNR/status labels are rendered below S-meter":
-        "g.setCursor(x, 95)" in ui,
+        "g.setCursor(x, 95)" in ui and "signalRight - signalLeft - textWidth" in ui and "freeSpace / (readingCount - 1)" in ui,
 }
 
 failed = [name for name, ok in checks.items() if not ok]
