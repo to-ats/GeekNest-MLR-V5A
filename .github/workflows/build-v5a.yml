@@ -2,7 +2,7 @@ name: Build and publish GeekNest V5A firmware
 
 on:
   push:
-    branches: [main, review/digital-tools-foundation, fix/mi-mino-rf-encoder-splash, fix/mi-mino-hf-digit-encoder, fix/mi-mino-hf-original-profile, fix/mi-mino-clean-mainline, fix/mi-mino-preserve-air-rf]
+    branches: [main, review/digital-tools-foundation, fix/mi-mino-rf-encoder-splash, fix/mi-mino-hf-digit-encoder, fix/mi-mino-hf-original-profile, fix/mi-mino-clean-mainline, fix/mi-mino-preserve-air-rf, fix/mi-mino-rclk-startup-guard]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -35,6 +35,9 @@ jobs:
 
       - name: Apply MLR V5A customization
         run: python tools/apply_mlr.py
+
+      - name: Guard SI4732 startup on the external 32.768 kHz reference clock
+        run: python tools/apply_mlr_rclk_guard.py
 
       - name: Align V5A HF antenna path with the SW tuning range
         run: python tools/apply_mlr_rf_path.py
@@ -83,6 +86,9 @@ jobs:
           assert "hf_digit_tuning" not in source and "tune_hf_digit" not in source
           print("Native encoder focus, menu activation/navigation, 2-second menu gesture and tuning-step control verified.")
           PY
+
+      - name: Check RF diagnostics patch syntax
+        run: python -m py_compile tools/apply_mlr_rf_diagnostics.py tools/apply_mlr_rclk_guard.py
 
       - name: Add RF switch, LO and SI4732 diagnostics
         run: python tools/apply_mlr_rf_diagnostics.py
