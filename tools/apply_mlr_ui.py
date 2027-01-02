@@ -30,9 +30,7 @@ r = r[:start] + """static void long_press(void) {
 
 # Menu item selection changes radio settings. All options are reachable in the menu.
 anchor = "static void short_press(void) {"
-if "static void mlr_menu_activate(void)" not in r:
-    if anchor not in r: raise SystemExit("short_press anchor missing")
-    r = r.replace(anchor, activate + anchor, 1)
+if anchor not in r: raise SystemExit("short_press anchor missing")
 start = r.find("static void short_press(void) {")
 end = r.find("\nstatic void turn(int delta) {", start)
 r = r[:start] + """static void short_press(void) {
