@@ -49,6 +49,9 @@ checks = {
         and "EXPANDER_LNA_POWER = 0x10" in pins,
     "HF upper/lower tuning limits are constrained to the selected SI4732 profile":
         bool(re.search(r'\{"SW",\s*2300000,\s*26100000,', model)),
+    "LW/MW AM forces SI4732 minimum attenuation for maximum internal gain":
+        "const bool mlr_lw_mw = radio_model_mode(&model) == SI473X_AM && reception_rf_hz < 1800000" in receiver
+        and "if (mlr_lw_mw) active_reception.gain = 0" in receiver,
     "serial telemetry reports RSSI and SNR":
         "RSSI=%u SNR=%u" in receiver and "si473x_read_signal(&chip)" in receiver,
 }
