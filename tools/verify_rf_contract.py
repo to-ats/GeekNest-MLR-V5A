@@ -37,10 +37,11 @@ checks = {
         "if (!fm && hz >= 1800000) bytes[5] = 1" in si,
     "LW/MW remain direct and SW uses the LNA route":
         "rf_hz >= 110000000 ? ROUTE_AIR : rf_hz >= 2000000 ? ROUTE_LNA : ROUTE_DIRECT" in board_c,
-    "AIR remains on the original 10.7 MHz low-side LO path":
+    "AIR uses MI-MINO 10.7 MHz high-side LO path":
         "enum { AIR_IF_HZ = 10700000 }" in board_c
-        and "rf_hz - AIR_IF_HZ" in board_c
-        and "rf_hz + AIR_IF_HZ" not in board_c,
+        and "const uint32_t air_lo_hz = rf_hz + AIR_IF_HZ" in board_c
+        and "si5351_set_clk0(&clock_generator, air_lo_hz)" in board_c
+        and "rf_hz - AIR_IF_HZ" not in board_c,
     "AIR mixer and LNA control bits remain the V5A hardware mapping":
         "EXPANDER_RF_MIXER = 0x20" in pins
         and "EXPANDER_RF_LNA = 0x40" in pins
