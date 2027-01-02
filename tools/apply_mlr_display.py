@@ -39,7 +39,7 @@ extern "C" void ui_draw_mi_mino_splash(void) {
   g.drawFastHLine(195, 88, 69, 0xF800);
   g.drawRect(42, 101, 236, 56, 0x07FF);
   g.setTextColor(0xFFFF, 0x0000); g.drawString("MI-MINO", 160, 129);
-  g.setTextColor(0x07FF, 0x0000); g.drawString("by TO-ATS", 160, 184);
+  g.setTextColor(0x07FF, 0x0000); g.drawString("TO-ATS", 160, 184);
   g.setTextSize(1); g.drawString("V5A  /  SDR RECEIVER", 160, 211);
 }
 '''
@@ -50,10 +50,10 @@ replace = """  if (lcd) {
     buffered = ui_begin(theme);
     ui_draw_mi_mino_splash();
     board_display_set_brightness(brightness);
-    delay(5000);
+    delay(8000);
   }"""
 if "ui_draw_mi_mino_splash();" not in r:
     if r.count(call) != 1: raise SystemExit("receiver UI init anchor missing/ambiguous")
     r = r.replace(call,replace,1)
 receiver.write_text(r,encoding="utf-8"); ui_h.write_text(h,encoding="utf-8"); ui_cpp.write_text(u,encoding="utf-8")
-print("OK: MI-MINO splash now draws after ui_begin and remains visible for 5 seconds.")
+print("OK: MI-MINO splash now draws after ui_begin and remains visible for 8 seconds.")
