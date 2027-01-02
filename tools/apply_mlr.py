@@ -202,3 +202,30 @@ if ("radio_model_frequency(&model) == 29999800" in test_text or
 test_file.write_text(test_text)
 
 print("MLR overlay applied: original controls preserved; SW 2.3–26.1 MHz; DX locator helpers added.")
+
+
+# Restore the previously tested MI-MINO AIR high-side conversion. Keep the
+# 10.7 MHz IF and all XL9555/mixer switching unchanged; only the Si5351 LO
+# side is changed, moving the mixer image to RF + 21.4 MHz.
+board_c = upstream / "src" / "boards" / "v5a" / "board.c"
+board_text = board_c.read_text()
+old_air = """  if (next != ROUTE_AIR || lo_hz == rf_hz - AIR_IF_HZ) return true;
+  // Low-side injection: LO = RF - IF.
+  lo_hz = 0;
+  if (!si5351_set_clk0(&clock_generator, rf_hz - AIR_IF_HZ)) return false;
+  lo_hz = rf_hz - AIR_IF_HZ;
+  return true;"""
+new_air = """  // MI-MINO AIR: high-side injection; IF remains 10.7 MHz.
+  // LO = RF + IF moves the corresponding image to RF + 21.4 MHz.
+  const uint32_t air_lo_hz = rf_hz + AIR_IF_HZ;
+  if (next != ROUTE_AIR || lo_hz == air_lo_hz) return true;
+  lo_hz = 0;
+  if (!si5351_set_clk0(&clock_generator, air_lo_hz)) return false;
+  lo_hz = air_lo_hz;
+  return true;"""
+if old_air in board_text:
+    board_text = board_text.replace(old_air, new_air, 1)
+elif new_air not in board_text:
+    raise SystemExit("Cannot find expected AIR LO block; refusing an unsafe partial patch")
+board_c.write_text(board_text)
+print("MI-MINO AIR: high-side Si5351 LO = RF + 10.7 MHz; IF and XL9555 switching unchanged.")
