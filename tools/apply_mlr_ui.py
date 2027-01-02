@@ -151,14 +151,14 @@ r = r[:start] + """static void button_input(uint32_t now) {
 decl = """#ifdef __cplusplus
 extern \"C\" {
 #endif
-void ui_draw_main_menu(ui_theme_id_t theme, uint8_t selected, const char* const values[7]);
+void ui_draw_main_menu(ui_theme_id_t theme, uint8_t selected, bool editing, const char* const values[7]);
 #ifdef __cplusplus
 }
 #endif
 """
 if "ui_draw_main_menu" not in h: h += "\n" + decl
 renderer = r'''
-extern "C" void ui_draw_main_menu(ui_theme_id_t theme_id, uint8_t selected, const char* const values[7]) {
+extern "C" void ui_draw_main_menu(ui_theme_id_t theme_id, uint8_t selected, bool editing, const char* const values[7]) {
   const auto& theme = *ui_theme_get(theme_id);
   lgfx::LGFXBase& g = buffered ? static_cast<lgfx::LGFXBase&>(frame)
                               : static_cast<lgfx::LGFXBase&>(board_display_device());
@@ -182,7 +182,7 @@ extern "C" void ui_draw_main_menu(ui_theme_id_t theme_id, uint8_t selected, cons
   }
   g.setTextDatum(lgfx::textdatum_t::top_left);
   g.setTextColor(theme.text_secondary, theme.background);
-  g.drawString(mlr_menu_edit ? "Encoder ruota: modifica   Premi: conferma" : "Rosso: voce successiva   Encoder: modifica", 8, 158);
+  g.drawString(editing ? "Encoder ruota: modifica   Premi: conferma" : "Rosso: seleziona   Encoder: modifica", 8, 158);
   if (buffered) frame.pushSprite(0, 0);
 }
 '''
@@ -200,7 +200,7 @@ new = """  if (extras_only) ui_draw_extras(&view);
     snprintf(mute, sizeof mute, "%s", settings()->soft_mute_db ? "ON" : "OFF");
     const char* values[7] = {radio_model_band(&model)->name, si473x_mode_name(radio_model_mode(&model)),
                              step, filter, gain, mute, "Chiudi"};
-    ui_draw_main_menu(theme, mlr_menu_selected, values);
+    ui_draw_main_menu(theme, mlr_menu_selected, mlr_menu_edit, values);
   } else ui_draw(&view);"""
 if old not in r: raise SystemExit("draw call anchor missing")
 r = r.replace(old, new, 1)
@@ -208,7 +208,7 @@ r = r.replace(old, new, 1)
 # Wide 30-segment S-meter. Remove the old narrow bar and its inline readouts.
 meter = """  constexpr int signalLeft = 6, signalRight = 314, signalBarsWidth = 300;
   const int bars = stable ? constrain((signal.rssi * 30 + 63) / 127, 0, 30) : 0;
-  // Full-width, taller S-meter: 30 broad segments across nearly the whole LCD.
+  // Wider S-meter: 30 broad segments across nearly the whole LCD, original height.
   for (int i = 0; i < 30; ++i) {
     const uint16_t color = i < bars ? (i >= 27 ? theme.active : theme.status_positive) : theme.border_subtle;
     g.fillRect(signalLeft + i * 10, 89, 9, 4, color);
