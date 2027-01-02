@@ -24,16 +24,23 @@ if "DISPLAY TEST" not in text:
         raise SystemExit("Cannot locate unique TinyRadio V5A display rotation anchor")
     splash = marker + """  // MI-MINO boot check: draw before RTC/radio initialization can obscure the fault.
   panel.fillScreen(0x0000);
-  panel.setTextColor(0xFFFF, 0x0000);
   panel.setTextDatum(lgfx::textdatum_t::middle_center);
-  panel.drawFastHLine(72, 76, 176, 0x07FF);
-  panel.drawFastHLine(72, 164, 176, 0x07FF);
-  panel.drawRect(92, 88, 136, 64, 0x07FF);
+  // Stylized MI_MINO radio identity: blue RF waves and Italian tricolour.
+  panel.drawLine(105, 78, 124, 57, 0x07FF); panel.drawLine(124, 57, 143, 78, 0x07FF);
+  panel.drawLine(177, 78, 196, 57, 0x07FF); panel.drawLine(196, 57, 215, 78, 0x07FF);
+  panel.drawLine(91, 88, 111, 63, 0x07FF); panel.drawLine(111, 63, 131, 88, 0x07FF);
+  panel.drawLine(189, 88, 209, 63, 0x07FF); panel.drawLine(209, 63, 229, 88, 0x07FF);
+  panel.drawFastHLine(58, 96, 68, 0x07E0);
+  panel.drawFastHLine(126, 96, 68, 0xFFFF);
+  panel.drawFastHLine(194, 96, 68, 0xF800);
+  panel.drawRect(42, 105, 236, 55, 0x07FF);
   panel.setTextColor(0xFFFF, 0x0000);
-  panel.drawString("MI-MINO", 160, 112);
+  panel.drawString("MI_MINO", 160, 128);
+  panel.drawFastHLine(64, 169, 192, 0x07FF);
   panel.setTextColor(0x07FF, 0x0000);
-  panel.drawString("TO-ATS  |  V5A", 160, 139);
-  delay(5500);
+  panel.drawString("by TO_ATS", 160, 190);
+  panel.drawFastHLine(104, 207, 112, 0x07FF);
+  delay(5000);
 """
     text = text.replace(marker, splash, 1)
 display.write_text(text, encoding="utf-8")
