@@ -89,11 +89,17 @@ r = r[:start] + """static void button_input(uint32_t now) {
 }
 """ + r[end:]
 
-decl = """void ui_draw_main_menu(ui_theme_id_t theme, uint8_t selected, const char* const values[7]);
+decl = """#ifdef __cplusplus
+extern \"C\" {
+#endif
+void ui_draw_main_menu(ui_theme_id_t theme, uint8_t selected, const char* const values[7]);
+#ifdef __cplusplus
+}
+#endif
 """
 if "ui_draw_main_menu" not in h: h += "\n" + decl
 renderer = r'''
-void ui_draw_main_menu(ui_theme_id_t theme_id, uint8_t selected, const char* const values[7]) {
+extern "C" void ui_draw_main_menu(ui_theme_id_t theme_id, uint8_t selected, const char* const values[7]) {
   const auto& theme = *ui_theme_get(theme_id);
   lgfx::LGFXBase& g = buffered ? static_cast<lgfx::LGFXBase&>(frame)
                               : static_cast<lgfx::LGFXBase&>(board_display_device());
