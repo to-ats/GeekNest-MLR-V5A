@@ -1,6 +1,13 @@
 name: MI-MINO V5A RF contract validation
 
 on:
+  push:
+    branches: [work/mi-mino-boot-recovery-0.6.0]
+    paths:
+      - "tools/**"
+      - "mlr/**"
+      - "test/**"
+      - ".github/workflows/validate-mi-mino-rf.yml"
   pull_request:
     branches: [main]
     paths:
@@ -39,6 +46,12 @@ jobs:
       - name: Apply MI-MINO V5A overlay
         run: python tools/apply_mlr.py
 
+      - name: Verify TinyRadio ST7789 startup and add display self-test
+        run: python tools/apply_mlr_display.py
+
+      - name: Add serial boot-stage diagnostics
+        run: python tools/apply_mlr_boot_diagnostics.py
+
       - name: Verify HF and AIR source contract
         run: python tools/verify_rf_contract.py
 
@@ -54,7 +67,7 @@ jobs:
       - name: Upload validation artifact
         uses: actions/upload-artifact@v4
         with:
-          name: MI-MINO-V5A-RF-CONTRACT-0.5.0
+          name: MI-MINO-V5A-BOOT-RECOVERY-0.6.0
           path: |
             upstream/dist/geeknest-v5a-firmware.bin
             upstream/dist/geeknest-v5a-install.zip
