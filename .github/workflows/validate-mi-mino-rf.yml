@@ -47,6 +47,12 @@ jobs:
       - name: Add serial boot-stage diagnostics
         run: python tools/apply_mlr_boot_diagnostics.py
 
+      - name: Apply MI-MINO menu, encoder and S-meter refinements
+        run: python tools/apply_mlr_ui.py
+
+      - name: Restore safe V5A battery telemetry
+        run: python tools/apply_mlr_battery.py
+
       - name: Verify HF and AIR source contract
         run: python tools/verify_rf_contract.py
 
