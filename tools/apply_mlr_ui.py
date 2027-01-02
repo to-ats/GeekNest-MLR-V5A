@@ -83,16 +83,7 @@ r = r[:start] + """static void key_input(uint32_t now) {
   uint8_t repeats;
   const uint8_t pressed = board_keys_read(now, &repeats);
   const uint8_t volume_keys = (pressed | repeats) & (BOARD_KEY_B | BOARD_KEY_C);
-  if (pressed & BOARD_KEY_A) {
-    // Red side key steps through the functions shown on the display.
-    if (!mlr_menu_open) {
-      mlr_menu_open = true;
-      mlr_menu_selected = 0;
-    } else {
-      mlr_menu_selected = (uint8_t)((mlr_menu_selected + 1) % 7);
-    }
-    dirty = true;
-  }
+  // BOARD_KEY_A does not control the dropdown; menu navigation belongs to the encoder.
   if (volume_keys) {
     volume = clamp(volume + (volume_keys & BOARD_KEY_B ? 2 : -2), 0, 63);
     dirty = true;
