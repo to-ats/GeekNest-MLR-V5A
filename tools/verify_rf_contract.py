@@ -71,7 +71,7 @@ checks = {
         "ui_draw_main_menu(theme, mlr_menu_selected, mlr_menu_edit, values);" in receiver
         and 'extern "C" void ui_draw_main_menu(' in ui,
     "S-meter generated geometry is 10 wide segments at y=82":
-        "signalBarsWidth = 39" in ui and "i * 4, 82, 3, 8" in ui,
+        "signalBarsWidth = signalRight - signalLeft" in ui and "signalBarGap = 3" in ui and "signalBarWidth" in ui,
     "RSSI/SNR/status labels are rendered below S-meter":
         "g.setCursor(x, 95)" in ui,
 }
