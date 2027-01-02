@@ -29,28 +29,6 @@ r = r[:start] + """static void long_press(void) {
 """ + r[end:]
 
 # Menu item selection changes radio settings. All options are reachable in the menu.
-activate = """static void mlr_menu_activate(void) {
-  si473x_reception_t* current = settings();
-  const si473x_mode_t mode = radio_model_mode(&model);
-  switch (mlr_menu_selected) {
-    case 0: radio_model_turn_band(&model, 1); changed_configuration(); break;
-    case 1: radio_model_turn_mode(&model, 1); changed_configuration(); break;
-    case 2: radio_model_turn_step(&model, 1); break;
-    case 3: {
-      int count = 0; (void)si473x_bandwidths(mode, &count);
-      if (count > 0) current->bandwidth = (current->bandwidth + 1) % count;
-      reception_dirty = true; break;
-    }
-    case 4:
-      current->gain = current->gain >= si473x_max_gain_index(mode) ? -1 : current->gain + 1;
-      reception_dirty = true; break;
-    case 5: current->soft_mute_db = current->soft_mute_db ? 0 : 16; reception_dirty = true; break;
-    case 6: mlr_menu_open = false; break;
-    default: break;
-  }
-  dirty = true;
-}
-"""
 anchor = "static void short_press(void) {"
 if "static void mlr_menu_activate(void)" not in r:
     if anchor not in r: raise SystemExit("short_press anchor missing")
@@ -94,7 +72,7 @@ r = r[:start] + """static void turn(int delta) {
         current->gain = clamp(current->gain + delta, -1, max_gain);
         reception_dirty = true; break;
       }
-      case 5: current->soft_mute_db = current->soft_mute_db ? 0 : 16; reception_dirty = true; break;
+      case 5: current->soft_mute_db = clamp((int)current->soft_mute_db + delta, 0, 31); reception_dirty = true; break;
       default: break;
     }
     dirty = true;
@@ -136,14 +114,19 @@ r = r[:start] + """static void button_input(uint32_t now) {
     pressed_at = now;
     held = false;
   }
-  // Open/close the dropdown only after a deliberate 3-second hold.
+  // 3 seconds: open/close MI-MINO menu. 8 seconds: deliberate hardware power-off.
   if (pressed && !held && (uint32_t)(now - pressed_at) >= 3000U) {
     held = true;
     long_press();
   }
-  // Releasing before 3 seconds confirms the highlighted row, if the menu is open.
+#if BOARD_CAN_POWER_OFF
+  if (pressed && (uint32_t)(now - pressed_at) >= 8000U) power_pending = true;
+  if (!pressed && previous_pressed && power_pending) power_off();
+  else if (!pressed && previous_pressed && !held) short_press();
+#else
   if (!pressed && previous_pressed && !held) short_press();
-  if (!pressed) held = false;
+#endif
+  if (!pressed) { held = false; power_pending = false; }
   previous_pressed = pressed;
 }
 """ + r[end:]
@@ -182,7 +165,7 @@ extern "C" void ui_draw_main_menu(ui_theme_id_t theme_id, uint8_t selected, bool
   }
   g.setTextDatum(lgfx::textdatum_t::top_left);
   g.setTextColor(theme.text_secondary, theme.background);
-  g.drawString(editing ? "Encoder ruota: modifica   Premi: conferma" : "Rosso: seleziona   Encoder: modifica", 8, 158);
+  g.drawString(editing ? "Ruota: cambia valore   Premi: conferma" : "Rosso: voce successiva   Encoder: entra/conferma", 8, 158);
   if (buffered) frame.pushSprite(0, 0);
 }
 '''
