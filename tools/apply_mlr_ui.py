@@ -95,7 +95,8 @@ r = r[:start] + """static void key_input(uint32_t now) {
   uint8_t repeats;
   const uint8_t pressed = board_keys_read(now, &repeats);
   const uint8_t volume_keys = (pressed | repeats) & (BOARD_KEY_B | BOARD_KEY_C);
-  // Preserve the side-key behavior; menu navigation belongs to the encoder.
+  // Preserve the upstream side-key bindings: A=short action, B/C=volume.
+  if (pressed & BOARD_KEY_A) short_press();
   if (volume_keys) {
     volume = clamp(volume + (volume_keys & BOARD_KEY_B ? 2 : -2), 0, 63);
     dirty = true;
@@ -257,7 +258,7 @@ generated_checks = {
     "two-second encoder hold toggles the menu": ">= 2000U" in r and "long_press();" in r,
     "short encoder click cycles step outside menu": "radio_model_turn_step(&model, 1);" in r,
     "short encoder click enters/confirms edit mode": "mlr_menu_edit = !mlr_menu_edit;" in r,
-    "red side key advances only menu selection": "if ((pressed & BOARD_KEY_A) && mlr_menu_open)" in r and "mlr_menu_selected + 1) % 7" in r,
+    "original side-key bindings are preserved": "if (pressed & BOARD_KEY_A) short_press();" in r and "const uint8_t volume_keys = (pressed | repeats) & (BOARD_KEY_B | BOARD_KEY_C);" in r,
     "encoder rotation navigates menu rows and edits selected values": "mlr_menu_selected = (uint8_t)((mlr_menu_selected + 7 + (delta > 0 ? 1 : -1)) % 7);" in r and "if (!mlr_menu_edit)" in r,
     "menu renderer is connected to receiver draw path": "ui_draw_main_menu(theme, mlr_menu_selected, mlr_menu_edit, values);" in r,
     "menu renderer is compiled into UI source": 'extern "C" void ui_draw_main_menu(' in u,
